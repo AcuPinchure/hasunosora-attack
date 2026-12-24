@@ -1,6 +1,7 @@
 // 場景、鏡頭與光。鏡頭是固定角度的正交投影，只會跟著角色平移。
 import * as THREE from 'three';
 import { CAMERA } from '../config.js';
+import { createShake } from './shake.js';
 
 const RAD = Math.PI / 180;
 const DISTANCE = 30; // 正交投影下只影響前後裁切
@@ -28,6 +29,8 @@ export function createStage(canvas) {
   const offset = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   offset.multiplyScalar(DISTANCE);
   const center = new THREE.Vector3(0, CAMERA.lookY, 0);
+  const shake = createShake();
+  const nudge = new THREE.Vector3();
   let width = CAMERA.viewHeight;
 
   function place() {
@@ -58,7 +61,15 @@ export function createStage(canvas) {
     scene,
     camera,
     resize,
-    render: () => renderer.render(scene, camera),
+    shake,
+    // 震動只移動畫面，不影響 view()，瞄準才不會跟著晃
+    render(dt = 0) {
+      const { x, y } = shake.update(dt);
+      nudge.set(x, y, 0).applyQuaternion(camera.quaternion);
+      camera.position.add(nudge);
+      renderer.render(scene, camera);
+      camera.position.sub(nudge);
+    },
     // 平順地跟著角色；快慢與幀率無關
     follow({ x, z }, dt) {
       const share = 1 - Math.exp(-CAMERA.follow * dt);

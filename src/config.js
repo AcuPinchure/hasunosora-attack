@@ -38,9 +38,8 @@ export const WEAPON = {
   clickRate: 8, // 滑鼠與空白鍵：每秒最多幾發，按一下一發
   autoRate: 6, // 觸控拖曳瞄準時每秒幾發
   bulletSpeed: 32,
-  muzzleHeight: 0.55,
-  muzzleAhead: 0.5,
-  muzzleSide: 0.12,
+  muzzleHeight: 0.73, // 由真實的骨架量出來的
+  muzzleAhead: 0.5, // 槍口離身體中心多遠
 };
 
 // 靶子：幾發擊倒、倒下幾秒後立起來、位置
@@ -51,3 +50,16 @@ export const FACING = { hold: 0.5, turnRate: 14 };
 
 // 出場、倒下、慶祝的秒數。期間不能操作
 export const ACTS = { spawn: 0.6, down: 1.5, cheer: 1.5 };
+
+// 射擊與命中的手感
+export const FEEL = {
+  hitStop: 0.04, // 命中時靶子與特效停頓的秒數
+  recoil: 0.35, // 後座力讓手臂抬起的角度
+  recoilRise: 0.018,
+  recoilSeconds: 0.1,
+  flashSeconds: 0.05,
+  shakeShot: 0.025, // 鏡頭震動的距離
+  shakeHurt: 0.09,
+  shakeSeconds: 0.12,
+  tracer: 0.9, // 曳光彈的長度
+};
