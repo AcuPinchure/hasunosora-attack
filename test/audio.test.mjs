@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createAudio, SOUNDS } from '../src/audio.js';
+
+// 假的 AudioContext：記錄正在播放的聲音
+function fake() {
+  const context = {
+    sampleRate: 8000, currentTime: 0, state: 'suspended', destination: {}, live: new Set(), started: 0, gains: [],
+    resume() { this.state = 'running'; return Promise.resolve(); },
+    suspend() { this.state = 'suspended'; return Promise.resolve(); },
+    createBuffer: (channels, length, rate) => ({ duration: length / rate, data: new Float32Array(length), getChannelData() { return this.data; } }),
+    createGain() { const node = { gain: { value: 1 }, connect() {}, disconnect() {} }; this.gains.push(node); return node; },
+    createDynamicsCompressor: () => ({ connect() {} }),
+    createBufferSource() {
+      const context = this;
+      return { playbackRate: { value: 1 }, connect() {}, disconnect() {}, start() { context.live.add(this); context.started++; this.end = context.currentTime + this.buffer.duration / this.playbackRate.value; }, stop() { context.live.delete(this); this.onended?.(); } };
+    },
+    advance(dt) { this.currentTime += dt; for (const s of [...this.live]) if (s.end <= this.currentTime) { this.live.delete(s); s.onended?.(); } },
+  };
+  return context;
+}
+
+test('unlock 之前 play 不丟出例外也不排隊', () => {
+  const context = fake();
+  const audio = createAudio(() => context);
+  audio.play('shot');
+  audio.unlock();
+  assert.equal(context.started, 0);
+  audio.play('shot');
+  assert.equal(context.started, 1);
+});
+
+test('每秒 8 發持續 10 秒，同時存在的聲音不超過 24 個', () => {
+  const context = fake();
+  const audio = createAudio(() => context);
+  audio.unlock();
+  let most = 0;
+  for (let i = 0; i < 80; i++) {
+    for (const name of ['shot', 'shell', 'hit', 'targetDown']) audio.play(name);
+    most = Math.max(most, context.live.size);
+    context.advance(1 / 8);
+  }
+  assert.ok(most <= 24, `${most}`);
+  assert.ok(context.started > 200);
+});
+
+test('每種聲音都算得出來：有聲音、不爆音、結尾歸零', () => {
+  for (const [name, { seconds, make }] of Object.entries(SOUNDS)) {
+    const data = make(8000, Math.round(8000 * seconds));
+    const peak = data.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+    assert.ok(peak > 0.1 && peak <= 1, `${name} ${peak}`);
+    assert.ok(Math.abs(data.at(-1)) < 0.02, name);
+  }
+  assert.deepEqual(Object.keys(SOUNDS).sort(), ['button', 'clear', 'down', 'hit', 'hurt', 'shell', 'shot', 'targetDown']);
+  assert.ok(SOUNDS.shot.seconds <= 0.2);
+});
+
+test('音量 0 時主音量為 0；解鎖前設定的音量也有效', () => {
+  const context = fake();
+  const audio = createAudio(() => context);
+  audio.setVolume(0);
+  audio.unlock();
+  assert.equal(context.gains[0].gain.value, 0);
+  audio.setVolume(1);
+  assert.ok(context.gains[0].gain.value > 0);
+});
+
+test('沒有 AudioContext 時全部無作用', () => {
+  const audio = createAudio(() => { throw new Error('不支援'); });
+  audio.unlock();
+  audio.play('shot');
+  audio.setVolume(0.5);
+  audio.suspend();
+  audio.resume();
+});

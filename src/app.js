@@ -1,5 +1,6 @@
 // 載入素材、主迴圈，並把流程、規則、畫面與輸入接起來。
 import { createHero } from './anim/hero.js';
+import { createAudio } from './audio.js';
 import { decodeChar } from './char-format.js';
 import { ARENA, FEEL, MAX_FRAME } from './config.js';
 import { createFlow, escapeAction } from './flow.js';
@@ -51,6 +52,8 @@ export function createApp({ canvas, ui }) {
   const save = createSave(openStorage());
   const i18n = createI18n(save.data.language ?? pickLanguage(navigator.languages));
   const flow = createFlow();
+  const audio = createAudio(() => new AudioContext({ latencyHint: 'interactive' }));
+  audio.setVolume(save.data.volume);
   const touchView = createTouchView(ui);
   const hud = createHud(ui, { i18n });
   let picture = '';
@@ -83,6 +86,7 @@ export function createApp({ canvas, ui }) {
   function applySetting(key, value) {
     save.update({ [key]: value });
     if (key === 'language') i18n.set(value);
+    if (key === 'volume') audio.setVolume(value);
     if (key === 'shake') stage.shake.scale = SHAKES[value];
   }
 
@@ -128,10 +132,14 @@ export function createApp({ canvas, ui }) {
     stage.snap(TITLE.hero);
   }
 
+  const SOUND = new Set(['shot', 'hit', 'targetDown', 'hurt', 'down', 'clear']);
+
   // 推進一格：規則、角色、特效都在同一格更新，按下去的下一個畫面就看得到結果
   function step(dt, sample) {
     const events = game.step(dt, sample);
     for (const { type, hand } of events) if (type === 'shot') hero.kick(hand);
+    for (const { type } of events) if (SOUND.has(type)) audio.play(type);
+    if (events.some(({ type }) => type === 'shot')) audio.play('shell');
     hero.update(game.player, dt);
     for (const event of events) show[event.type]?.(event);
     effects.sync(game.bullets, hero.muzzle);
@@ -184,6 +192,8 @@ export function createApp({ canvas, ui }) {
     if (action === 'play' || action === 'restart') startLevel();
     if (action === 'keepPlaying') game.resume();
     if (action === 'loaded' || (inLevel && screen === 'levels')) showTitle();
+    if (screen === 'paused') audio.suspend();
+    else audio.resume();
     input.enabled = screen === 'playing';
     document.documentElement.dataset.screen = screen;
     hud.setVisible(inLevel, screen === 'playing');
@@ -203,11 +213,18 @@ export function createApp({ canvas, ui }) {
     const action = escapeAction(flow.screen);
     if (action) flow.send(action);
   });
+  // 啟用聲音必須在玩家的操作當下。系統中斷（來電等）之後也由下一次操作恢復
+  for (const type of ['pointerdown', 'pointerup', 'keydown'])
+    addEventListener(type, () => {
+      audio.unlock();
+      if (flow.screen !== 'paused') audio.resume();
+    }, { capture: true });
+  ui.addEventListener('click', (event) => event.target.closest('button') && audio.play('button'));
   showMode();
   load();
 
   return {
-    flow, i18n, save, stage, input, effects, step,
+    flow, i18n, save, stage, input, effects, audio, step,
     get hero() {
       return hero;
     },

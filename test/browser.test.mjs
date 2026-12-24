@@ -1,7 +1,7 @@
 // 以正式打包的頁面測試鍵盤與滑鼠操作。需要 Chrome 與已轉好的角色檔。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { open, pause, play, playerOf, skip } from './open-game.mjs';
+import { click, open, pause, play, playerOf, skip, title } from './open-game.mjs';
 
 test('頁面能開啟且沒有錯誤，也沒有對外請求', { skip }, async (t) => {
   const { errors, requests, origin } = await open(t);
@@ -32,4 +32,18 @@ test('按住 W 時切換視窗再繼續，角色會停下', { skip }, async (t) 
   await pause(300);
   const { vx, vz } = await playerOf(page);
   assert.equal(Math.hypot(vx, vz), 0);
+});
+
+test('第一次點擊後聲音啟用，暫停時停止、繼續後恢復', { skip }, async (t) => {
+  const { page, errors } = await title(t);
+  const state = () => page.evaluate(() => window.__app.audio.state);
+  assert.notEqual(await state(), 'running');
+  await click(page, 'start');
+  await page.waitForFunction(() => window.__app.audio.state === 'running');
+  await click(page, 'play');
+  await click(page, 'pause');
+  await page.waitForFunction(() => window.__app.audio.state === 'suspended');
+  await click(page, 'resume');
+  await page.waitForFunction(() => window.__app.audio.state === 'running');
+  assert.deepEqual(errors, []);
 });
