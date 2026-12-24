@@ -12,6 +12,7 @@ function blinking(t) {
 }
 
 const FACE = {
+  title: () => ({ smile: 0.5 }),
   spawn: (t) => ({ surprised: 0.4 * (1 - ease(0.2, 0.5, t)), mouthO: 0.25 * (1 - ease(0.2, 0.5, t)) }),
   active: (t, firing) => (firing ? { pout: 0.2 } : { smile: 0.4 }),
   down: (t) => ({ troubled: 0.8, mouthO: 0.4 * (1 - ease(0.8, 1.3, t)), blink: ease(0.4, 0.9, t) }),

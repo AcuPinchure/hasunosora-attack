@@ -23,11 +23,12 @@ test('按住 D 時角色往畫面右方跑，速度是每秒 3 單位', { skip }
   assert.deepEqual(errors, []);
 });
 
-test('按住 W 時切換視窗，角色會停下', { skip }, async (t) => {
+test('按住 W 時切換視窗再繼續，角色會停下', { skip }, async (t) => {
   const { page } = await play(t);
   await page.keyboard.down('KeyW');
   await pause(200);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.evaluate(() => window.__app.flow.send('resume'));
   await pause(300);
   const { vx, vz } = await playerOf(page);
   assert.equal(Math.hypot(vx, vz), 0);

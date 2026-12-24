@@ -25,13 +25,12 @@ export function createStage(canvas) {
   scene.add(new THREE.AmbientLight('#ffffff', 1.5), sun, sun.target);
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, DISTANCE * 2);
-  const [yaw, pitch] = [CAMERA.yawDeg * RAD, CAMERA.pitchDeg * RAD];
-  const offset = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-  offset.multiplyScalar(DISTANCE);
-  const center = new THREE.Vector3(0, CAMERA.lookY, 0);
+  const offset = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  let framing;
   const shake = createShake();
   const nudge = new THREE.Vector3();
-  let width = CAMERA.viewHeight;
+  let width = 1;
 
   function place() {
     camera.position.copy(center).add(offset);
@@ -48,19 +47,29 @@ export function createStage(canvas) {
     if (!clientWidth || !clientHeight) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
     renderer.setSize(clientWidth, clientHeight, false);
-    width = (CAMERA.viewHeight * clientWidth) / clientHeight;
-    Object.assign(camera, { left: -width / 2, right: width / 2, top: CAMERA.viewHeight / 2, bottom: -CAMERA.viewHeight / 2 });
+    const { height, shift } = framing;
+    width = (height * clientWidth) / clientHeight;
+    const side = -width * shift;
+    Object.assign(camera, { left: side - width / 2, right: side + width / 2, top: height / 2, bottom: -height / 2 });
     camera.updateProjectionMatrix();
   }
+  // 取景：畫面高度、俯角、看向的高度，以及主角往畫面右方偏多少（寬度的比例）。不給就是戰鬥中的鏡頭
+  function look({ height = CAMERA.viewHeight, pitchDeg = CAMERA.pitchDeg, lookY = CAMERA.lookY, shift = 0 } = {}) {
+    framing = { height, lookY, shift };
+    const [yaw, pitch] = [CAMERA.yawDeg * RAD, pitchDeg * RAD];
+    offset.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(DISTANCE);
+    center.y = lookY;
+    resize();
+    place();
+  }
   addEventListener('resize', resize);
-  resize();
-  place();
+  look();
 
   return {
     renderer,
     scene,
     camera,
-    resize,
+    look,
     shake,
     // 震動只移動畫面，不影響 view()，瞄準才不會跟著晃
     render(dt = 0) {
@@ -78,8 +87,17 @@ export function createStage(canvas) {
       place();
     },
     snap({ x, z }) {
-      center.set(x, CAMERA.lookY, z);
+      center.set(x, framing.lookY, z);
       place();
+    },
+    // 把目前的畫面存成小圖
+    snapshot(w, h) {
+      renderer.render(scene, camera);
+      const copy = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const { width: from, height: tall } = canvas;
+      const scale = Math.max(w / from, h / tall);
+      copy.getContext('2d').drawImage(canvas, (w - from * scale) / 2, (h - tall * scale) / 2, from * scale, tall * scale);
+      return copy.toDataURL('image/jpeg', 0.85);
     },
     // 畫面涵蓋的範圍，格式同 iso.js 的 view
     view: () => ({ width, height: CAMERA.viewHeight, center }),

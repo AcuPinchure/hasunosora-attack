@@ -171,6 +171,12 @@ export function createEffects({ scene, camera }) {
       });
     },
 
+    // 立刻清掉所有特效
+    reset() {
+      this.sync([]);
+      this.update(10);
+    },
+
     alive: () => shells.alive() + stars.alive() + bits.alive(),
   };
 }

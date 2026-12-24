@@ -1,25 +1,14 @@
 // 以正式打包的頁面測試觸控操作。需要 Chrome 與已轉好的角色檔。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pause, play, playerOf, skip } from './open-game.mjs';
+import { countShots, pause, play, playerOf, skip } from './open-game.mjs';
 
 const shown = (page) => page.evaluate(() => getComputedStyle(document.querySelector('.sticks')).display !== 'none');
-const shots = (page) =>
-  page.evaluate(() => {
-    const { game } = window.__app;
-    const step = game.step;
-    window.__shots = 0;
-    game.step = (...args) => {
-      const events = step(...args);
-      window.__shots += events.filter(({ type }) => type === 'shot').length;
-      return events;
-    };
-  });
 
 test('觸控：左右手同時操作時邊跑邊連射', { skip }, async (t) => {
   const { page, errors } = await play(t, { width: 844, height: 390, touch: true });
   assert.equal(await shown(page), true);
-  await shots(page);
+  await countShots(page);
   const left = await page.touchscreen.touchStart(150, 250);
   const right = await page.touchscreen.touchStart(700, 250);
   await left.move(150, 200);
@@ -40,7 +29,7 @@ test('觸控：左右手同時操作時邊跑邊連射', { skip }, async (t) => 
 
 test('觸控：輕點只打一發', { skip }, async (t) => {
   const { page } = await play(t, { width: 844, height: 390, touch: true });
-  await shots(page);
+  await countShots(page);
   await page.touchscreen.tap(700, 250);
   await pause(500);
   assert.equal(await page.evaluate(() => window.__shots), 1);

@@ -1,0 +1,87 @@
+// 標題、選關、設定等選單。每次換畫面或換語言時重新產生內容。
+import { LANGUAGES } from './strings.js';
+
+const MODEL_URL = 'https://www.deviantart.com/mmdblackcat/art/.%3AMMD-x-Love-Live%3A.-Rummy-Nijigasaki-DOWNLOAD-1003783615';
+const LEVELS = ['test', '3f', '2f', '1f']; // 只有測試場已經做好
+const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>';
+
+// onSetting(key, value)：language、volume、shake。thumbnail() 為測試場的縮圖網址
+export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) {
+  const { t } = i18n;
+  const element = document.createElement('div');
+  element.className = 'screen';
+  const rotate = document.createElement('div');
+  rotate.className = 'rotate';
+  root.append(element, rotate);
+  let screen = 'loading';
+  let detail;
+
+  const button = (action, key, style = '') => `<button type="button" class="sign ${style}" data-action="${action}">${t(key)}</button>`;
+  const menu = (key, ...buttons) => `<div class="panel menu"><h2>${t(key)}</h2>${buttons.join('')}</div>`;
+  const choices = (name, values, current, label) =>
+    `<div class="choices" role="group">${values
+      .map((value) => `<button type="button" class="sign ${value === current ? 'primary' : ''}" aria-pressed="${value === current}" data-${name}="${value}">${label(value)}</button>`)
+      .join('')}</div>`;
+
+  const SCREENS = {
+    loading: () => `<div class="panel plain"><h1>${t('title')}</h1><p class="percent">${t('loading', { percent: detail ?? 0 })}</p><div class="bar progress"><i style="width:${detail ?? 0}%"></i></div></div>`,
+    error: () => `<div class="panel menu"><h2>${t(detail === 'noWebgl' ? 'noWebgl' : 'loadError')}</h2>${detail === 'noWebgl' ? '' : button('retryLoad', 'reload', 'primary')}</div>`,
+    title: () => `<div class="titles"><h1>${t('title')}</h1>${i18n.language === 'en' ? '' : `<p>Hasunosora's Attack</p>`}<div class="stack">${button('start', 'start', 'primary')}${button('openSettings', 'settings')}${button('openCredits', 'credits')}</div></div>`,
+    levels() {
+      const cards = LEVELS.map((id) => {
+        const open = id === 'test';
+        const done = save.data.cleared.includes(id);
+        const picture = open ? `<span class="picture" style="background-image:url(${thumbnail()})"></span>` : `<span class="picture">${LOCK}</span>`;
+        return `<button type="button" class="level ${done ? 'done' : ''}" data-level="${id}" ${open ? 'data-action="play"' : 'disabled'}>${picture}<b>${t(`level.${id}`)}</b><small>${t(!open ? 'soon' : done ? 'done' : 'playable')}</small></button>`;
+      });
+      return `<div class="wide"><h2>${t('levels')}</h2><div class="levels">${cards.join('')}</div>${button('back', 'back')}</div>`;
+    },
+    settings: () => `<div class="wide"><h2>${t('settings')}</h2><div class="panel settings">
+      <span>${t('language')}</span>${choices('language', Object.keys(LANGUAGES), i18n.language, (id) => LANGUAGES[id])}
+      <label for="volume">${t('volume')}</label><input id="volume" type="range" min="0" max="1" step="0.05" value="${save.data.volume}">
+      <span>${t('shake')}</span>${choices('shake', ['off', 'weak', 'normal'], save.data.shake, t)}
+      </div>${button('back', 'back')}</div>`,
+    credits: () => `<div class="wide"><h2>${t('credits')}</h2><div class="panel credits"><p>${t('credit.model')}<br><a href="${MODEL_URL}" target="_blank" rel="noopener noreferrer">${t('credit.source')}</a></p><p>${t('credit.libs')}</p><p>${t('credit.fan')}</p></div>${button('back', 'back')}</div>`,
+    playing: () => '',
+    paused: () => menu('paused', button('resume', 'resume', 'primary'), button('restart', 'restart'), button('toLevels', 'levels'), button('openSettings', 'settings')),
+    cleared: () => menu('cleared', button('toLevels', 'levels', 'primary'), button('keepPlaying', 'keepPlaying')),
+    downed: () => menu('downed', button('restart', 'retry', 'primary'), button('toLevels', 'levels')),
+  };
+
+  function render() {
+    element.dataset.screen = screen;
+    element.innerHTML = SCREENS[screen]();
+    rotate.innerHTML = `<p>${t('rotate')}</p>`;
+    document.title = t('title');
+    document.documentElement.lang = i18n.language;
+  }
+
+  element.addEventListener('click', (event) => {
+    const target = event.target.closest('button');
+    if (!target) return;
+    const { action, language, shake } = target.dataset;
+    if (action) return send(action);
+    const [key, value] = language ? ['language', language] : ['shake', shake];
+    onSetting(key, value);
+    render();
+    element.querySelector(`[data-${key}="${value}"]`).focus({ preventScroll: true });
+  });
+  element.addEventListener('input', (event) => onSetting('volume', Number(event.target.value)));
+  i18n.onChange(render);
+  render();
+
+  return {
+    show(next, payload) {
+      screen = next;
+      detail = payload;
+      render();
+      // 讓鍵盤可以直接操作選單；進入戰鬥時按鈕已經消失，空白鍵只會射擊
+      (element.querySelector('.primary') ?? element.querySelector('button'))?.focus({ preventScroll: true });
+    },
+    progress(percent) {
+      if (screen !== 'loading' || detail === percent) return;
+      detail = percent;
+      render();
+    },
+  };
+}

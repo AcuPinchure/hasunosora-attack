@@ -10,7 +10,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 
 /* 用滑鼠時的準星 */
-[data-mode='desktop'] canvas {
+[data-screen='playing'][data-mode='desktop'] canvas {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' fill='none'%3E%3Cg stroke='%23fff' stroke-width='5' stroke-linecap='round'%3E%3Ccircle cx='20' cy='20' r='11'/%3E%3Cpath d='M20 3v6M20 31v6M3 20h6M31 20h6'/%3E%3C/g%3E%3Cg stroke='%23e8506f' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='20' cy='20' r='11'/%3E%3Cpath d='M20 3v6M20 31v6M3 20h6M31 20h6'/%3E%3C/g%3E%3Ccircle cx='20' cy='20' r='2.5' fill='%23e8506f' stroke='%23fff'/%3E%3C/svg%3E") 20 20, crosshair;
 }
 
@@ -27,3 +27,75 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   position: absolute; right: calc(env(safe-area-inset-right) + var(--radius) * 3.1); bottom: calc(env(safe-area-inset-bottom) + var(--radius) * 0.35);
   width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 3px solid var(--navy); background: #dfe5f2; color: #8b97b4; font-size: 26px; line-height: 1; opacity: 0.6; pointer-events: auto;
 }
+
+@font-face { font-family: 'Huninn'; src: url('./assets/huninn-subset.woff2') format('woff2'); font-display: swap; }
+#ui {
+  font: 700 clamp(13px, 3.3vmin, 28px)/1.35 'Huninn', 'Hiragino Maru Gothic ProN', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  color: var(--navy);
+  --edge-x: max(2.2vmin, env(safe-area-inset-left), env(safe-area-inset-right));
+  --edge-y: max(2.2vmin, env(safe-area-inset-top), env(safe-area-inset-bottom));
+}
+h1, h2, p { margin: 0; }
+
+/* 指示牌樣式的按鈕 */
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+.sign { min-height: 2.6em; padding: 0.35em 1.1em; background: #fff; border: 0.13em solid var(--navy); border-radius: 0.5em; transition: transform 0.08s, background 0.12s; }
+.sign.primary { background: var(--orange); color: #fff; text-shadow: 0 0.06em 0 rgb(150 62 10 / 0.75); }
+.sign:hover { background: #fff1e6; }
+.sign.primary:hover { background: #ff9c5f; }
+.sign:active { transform: scale(0.96); }
+.sign:focus-visible, .level:focus-visible, a:focus-visible, input:focus-visible { outline: 0.18em solid var(--pink); outline-offset: 0.15em; }
+
+.bar { height: 0.85em; background: #fff; border: 0.13em solid var(--navy); border-radius: 0.5em; overflow: hidden; }
+.bar i { display: block; height: 100%; transition: width 0.15s; }
+
+/* 選單 */
+.screen { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--edge-y) var(--edge-x); box-sizing: border-box; pointer-events: auto; }
+.screen[data-screen='playing'] { display: none; }
+.screen:is([data-screen='levels'], [data-screen='settings'], [data-screen='credits'], [data-screen='paused']) { background: rgb(38 58 110 / 0.6); }
+.screen:is([data-screen='cleared'], [data-screen='downed']) { background: linear-gradient(90deg, transparent 45%, rgb(38 58 110 / 0.65)); justify-items: end; padding-right: max(7vw, var(--edge-x)); }
+.screen h1 { font-size: 3.1em; line-height: 1.1; -webkit-text-stroke: 0.16em #fff; paint-order: stroke fill; }
+.screen h2 { font-size: 1.7em; line-height: 1.2; color: #fff; text-align: center; }
+.panel { display: grid; gap: 0.7em; }
+.menu { width: 14em; }
+.menu h2 { margin-bottom: 0.2em; }
+.plain { width: 22em; text-align: center; }
+.progress i { background: var(--orange); }
+.titles { justify-self: start; margin-left: 5vw; }
+.titles p { font-size: 1.15em; margin-top: 0.3em; -webkit-text-stroke: 0.22em #fff; paint-order: stroke fill; }
+.stack { display: grid; gap: 0.6em; width: 13em; margin-top: 1.6em; }
+.wide { display: grid; gap: 1em; justify-items: center; width: min(94%, 46em); }
+.wide > .sign { min-width: 9em; }
+.levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9em; width: 100%; }
+.level { display: grid; padding: 0 0 0.5em; background: #fff; border: 0.13em solid var(--navy); border-radius: 0.6em; overflow: hidden; }
+.level small { font-size: 0.8em; }
+.level:not(:disabled):hover { background: #fff1e6; }
+.level:disabled { background: #cfd8ea; color: #60708f; cursor: default; }
+.level.done small { color: #c4551a; }
+.picture { display: grid; place-items: center; aspect-ratio: 4 / 3; margin-bottom: 0.4em; background: #8fa6d6 center / cover; }
+.picture svg { width: 26%; fill: #fff; }
+.settings, .credits { box-sizing: border-box; padding: 1.3em; background: #fff; border: 0.13em solid var(--navy); border-radius: 0.8em; }
+.settings { grid-template-columns: auto minmax(0, 24em); align-items: center; gap: 0.9em 1.4em; }
+.settings input { width: 100%; margin: 0; accent-color: var(--orange); height: 2em; }
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5em; }
+.choices .sign { padding: 0.35em 0.2em; }
+.credits { max-width: 34em; }
+.credits a { color: #b9480f; }
+
+/* 戰鬥中 */
+.hud > * { position: absolute; top: var(--edge-y); }
+.status { left: var(--edge-x); display: grid; gap: 0.3em; width: 13em; }
+.status b { -webkit-text-stroke: 0.25em #fff; paint-order: stroke fill; }
+.hp i { background: #e23b4e; }
+.sp { width: 78%; height: 0.65em; box-sizing: border-box; }
+.sp i { width: 0; background: #3b8ef0; }
+.goal { left: 50%; translate: -50%; padding: 0.35em 1em; white-space: nowrap; background: #fff; border: 0.13em solid var(--navy); border-radius: 0.5em; }
+.goal.done { background: #e4f5e2; }
+.tools { right: var(--edge-x); display: grid; justify-items: end; gap: 0.45em; }
+.tools .sign { pointer-events: auto; }
+.square { padding: 0; width: 2.9em; height: 2.9em; min-height: 44px; min-width: 44px; display: grid; place-items: center; }
+.square svg { width: 62%; fill: currentColor; }
+.small { font-size: 0.78em; opacity: 0.9; white-space: nowrap; }
+
+.rotate { position: absolute; inset: 0; display: none; place-items: center; text-align: center; font-size: 1.5em; color: #fff; background: var(--navy); pointer-events: auto; }
+@media (orientation: portrait) and (pointer: coarse) { .rotate { display: grid; } }

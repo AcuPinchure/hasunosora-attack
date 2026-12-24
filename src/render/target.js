@@ -29,7 +29,8 @@ function build(radius) {
   };
 }
 
-export function createTargetView(target) {
+export function createTargetView(first) {
+  let target = first;
   shared ??= build(target.r);
   const material = toon({ vertexColors: true });
   const board = new THREE.Mesh(shared.board, material);
@@ -52,6 +53,11 @@ export function createTargetView(target) {
   return {
     group,
     hinge,
+    // 重新開始時換成新的一局，不留下晃動
+    bind(next) {
+      target = next;
+      angle = speed = flash = 0;
+    },
     hit(from) {
       heading = from;
       speed += WOBBLE.push;

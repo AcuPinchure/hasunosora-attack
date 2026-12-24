@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { FEEL } from '../config.js';
 import { clamp, clamp01 } from '../math.js';
 import { createPistol } from '../render/pistol.js';
-import { cheer, down, spawn } from './acts.js';
+import { cheer, down, spawn, title } from './acts.js';
 import { measureBody } from './body.js';
 import { faceMorphs } from './face.js';
 import { createHips, ready, scurry } from './locomotion.js';
@@ -17,7 +17,7 @@ const MOST_TWIST = 1.4; // 瞄準突然反轉時，等骨盆跟上之前上半�
 const CHANGE = 0.14; // 換動作時，由目前的姿勢接過去的秒數
 const FIRING = 0.6; // 開火後維持認真表情的秒數
 const HURT = { seconds: 0.25, lean: 0.26, flicker: 0.4, rate: 12 };
-const ACT = { spawn, down, cheer };
+const ACT = { spawn, down, cheer, title };
 
 const SIDES = { L: '左', R: '右' };
 const GRIP = 0.55; // 握把離手腕多遠（PMD 單位）

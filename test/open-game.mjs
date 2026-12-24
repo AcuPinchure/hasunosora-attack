@@ -19,11 +19,36 @@ export async function open(t, options) {
   return opened;
 }
 
-// 開啟並等到可以操作
-export async function play(t, options) {
+// 開啟並停在標題
+export async function title(t, options) {
   const opened = await open(t, { path: '?test', ...options });
-  await opened.page.waitForFunction(() => window.__app?.game.player.state === 'active', { timeout: 15000 });
+  await opened.page.waitForFunction(() => window.__app?.flow.screen === 'title', { timeout: 15000 });
   return opened;
 }
+
+// 開啟並進入測試場，等到可以操作
+export async function play(t, options) {
+  const opened = await title(t, options);
+  await opened.page.evaluate(() => ['start', 'play'].forEach((action) => window.__app.flow.send(action)));
+  await opened.page.waitForFunction(() => window.__app.game.player.state === 'active', { timeout: 15000 });
+  return opened;
+}
+
+export const screenOf = (page) => page.evaluate(() => window.__app.flow.screen);
+export const until = (page, screen) => page.waitForFunction((wanted) => window.__app?.flow.screen === wanted, { timeout: 15000 }, screen);
+export const click = (page, action) => page.click(`[data-action="${action}"]:not([hidden])`);
+
+// 記錄射出幾發，之後以 window.__shots 取得
+export const countShots = (page) =>
+  page.evaluate(() => {
+    const { game } = window.__app;
+    const { step } = game;
+    window.__shots = 0;
+    game.step = (...args) => {
+      const events = step(...args);
+      window.__shots += events.filter(({ type }) => type === 'shot').length;
+      return events;
+    };
+  });
 
 export const playerOf = (page) => page.evaluate(() => ({ ...window.__app.game.player }));

@@ -2,7 +2,7 @@
 import { ACTS } from '../config.js';
 import { lerp } from '../math.js';
 import { foot, setArms, setHead, setSkirt } from './parts.js';
-import { curve, ease, lerpAll } from './motion.js';
+import { curve, ease, lerpAll, wave } from './motion.js';
 
 const AIMING = [-1.6, 0, -0.93, 0, 0]; // 同 locomotion.js 的舉槍
 const RELAXED = [-0.12, 0, -0.62, 0, 0]; // 垂在身側，槍口朝下
@@ -61,6 +61,15 @@ export function cheer(at, context) {
     arms,
     skirt: 0.02 + 0.05 * flying,
   });
+}
+
+// 標題畫面：一手叉腰，一手把槍舉在肩旁
+export function title(t, context) {
+  const breath = wave(t, 3.4);
+  const pose = standing({ ...context, twist: 0.12 }, { y: -0.012 + 0.003 * breath, lean: -0.02 + 0.01 * breath, head: 0.12, spread: 0.02 });
+  setArms(pose.bones, [-0.75, 0.1, -0.75 + 0.015 * breath, -0.1, 1.9], [-0.1, 0, -0.55 + 0.015 * breath, 0, 0]);
+  setHead(pose.bones, [0.14, 0.05 * wave(t, 7), 0.07 + 0.03 * wave(t, 5.2)]);
+  return pose;
 }
 
 // ---- 倒下：膝蓋一軟跪坐下去，上半身往前垂 ----

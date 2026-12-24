@@ -1,5 +1,5 @@
 // 打包前端到 dist/。角色檔由 convert.mjs 產生，要先執行。
-import { copyFileSync, existsSync, mkdirSync, readdirSync, realpathSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
@@ -23,7 +23,7 @@ export async function build({ outDir = DIST } = {}) {
     target: ['es2022'],
     loader: { '.woff2': 'file' },
     assetNames: 'assets/[name].[hash]',
-    define: { __MODEL__: JSON.stringify(`assets/${model}`) },
+    define: { __MODEL__: JSON.stringify({ url: `assets/${model}`, size: statSync(join(assets, model)).size }) },
   });
   copyFileSync(join(SRC, 'index.html'), join(outDir, 'index.html'));
   const license = join(SRC, 'assets/OFL.txt');
