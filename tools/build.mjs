@@ -16,7 +16,7 @@ export async function build({ outDir = DIST } = {}) {
     entryPoints: [join(SRC, 'main.js'), join(SRC, 'style.css')],
     outdir: outDir,
     bundle: true,
-    format: 'iife',
+    format: 'esm',
     minify: true,
     target: ['es2022'],
     loader: { '.woff2': 'file' },

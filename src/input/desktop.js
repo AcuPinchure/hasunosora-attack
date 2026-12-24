@@ -1,0 +1,49 @@
+// 鍵盤與滑鼠的狀態。不碰 DOM，由 input.js 餵入事件。
+// 一律用按鍵的位置（event.code）判斷，開著中文、日文輸入法或大寫鎖定時才不會失效。
+import { WEAPON } from '../config.js';
+import { keysToWorld, pointerAim } from '../sim/iso.js';
+
+const MOVES = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
+
+export function createDesktop() {
+  const held = new Set();
+  let pointer = null; // 滑鼠在畫面上的位置，-1..1
+  let aim = null;
+  let presses = 0;
+
+  return {
+    // 回傳是否為遊戲按鍵
+    key(code, down, repeat) {
+      const move = MOVES[code];
+      if (!move && code !== 'Space') return false;
+      // 系統自動重複的按鍵不算，否則按住空白鍵會連射，暫停後也會自己跑起來
+      if (down && repeat) return true;
+      if (move) {
+        if (down) held.add(move);
+        else held.delete(move);
+      } else if (down) presses++;
+      return true;
+    },
+
+    pointer(ndc) {
+      pointer = ndc;
+    },
+
+    press() {
+      presses++;
+    },
+
+    sample({ view, player }) {
+      const axis = (positive, negative) => held.has(positive) - held.has(negative);
+      if (pointer) aim = pointerAim(pointer, view, player, WEAPON.muzzleHeight) ?? aim;
+      const input = { move: keysToWorld(axis('right', 'left'), axis('up', 'down')), aim: aim ?? player.aim, presses, auto: false };
+      presses = 0;
+      return input;
+    },
+
+    reset() {
+      held.clear();
+      presses = 0;
+    },
+  };
+}

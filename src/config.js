@@ -33,3 +33,12 @@ export const GAIT = {
   hipRate: 14, // 骨盆轉動的最快速度（rad/s）
   turnAt: 0.6, // 站著時扭轉超過這個角度才移動腳步
 };
+
+export const WEAPON = {
+  clickRate: 8, // 滑鼠與空白鍵：每秒最多幾發，按一下一發
+  autoRate: 6, // 觸控拖曳瞄準時每秒幾發
+  bulletSpeed: 32,
+  muzzleHeight: 0.55,
+  muzzleAhead: 0.5,
+  muzzleSide: 0.12,
+};
