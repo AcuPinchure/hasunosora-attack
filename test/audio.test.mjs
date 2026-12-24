@@ -73,3 +73,15 @@ test('沒有 AudioContext 時全部無作用', () => {
   audio.suspend();
   audio.resume();
 });
+
+test('stop 會停掉正在播放的聲音，之後仍可播放', () => {
+  const context = fake();
+  const audio = createAudio(() => context);
+  audio.unlock();
+  audio.play('clear');
+  audio.play('shot');
+  audio.stop();
+  assert.equal(context.live.size, 0);
+  audio.play('button');
+  assert.equal(context.live.size, 1);
+});

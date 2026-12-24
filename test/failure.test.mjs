@@ -20,9 +20,28 @@ describe('錯誤處理', { concurrency: 3 }, () => {
     });
     await until(page, 'error');
     assert.equal(await page.$eval('h2', (heading) => heading.textContent), 'Failed to load');
+    assert.match(await page.$eval('.reason', (reason) => reason.textContent), /connection/);
     await click(page, 'retryLoad');
     await until(page, 'title');
   });
+
+  for (const [name, response, expected] of [
+    ['伺服器回應錯誤', { status: 503, body: '' }, /503/],
+    ['檔案不完整', { status: 200, body: 'broken' }, /damaged/],
+  ])
+    test(`${name}時說明原因`, { skip }, async (t) => {
+      const { page } = await open(t, {
+        path: '?test',
+        async prepare(page) {
+          await page.setRequestInterception(true);
+          page.on('request', (request) => (request.url().endsWith('.bin') ? request.respond(response) : request.continue()));
+          await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'languages', { value: ['en'] }));
+        },
+      });
+      await until(page, 'error');
+      assert.match(await page.$eval('.reason', (reason) => reason.textContent), expected);
+      assert.ok(await page.$('[data-action=retryLoad]'));
+    });
 
   test('載入時進度會增加，最後不超過 100', { skip }, async (t) => {
     const { page } = await title(t, {
@@ -64,6 +83,10 @@ describe('錯誤處理', { concurrency: 3 }, () => {
       window.lost.loseContext();
     });
     await until(page, 'paused');
+    // 還沒恢復之前不能繼續，否則遊戲會在沒有畫面時進行
+    await click(page, 'resume');
+    await page.keyboard.press('Escape');
+    assert.equal(await screenOf(page), 'paused');
     await page.evaluate(() => window.lost.restoreContext());
     await page.waitForFunction(() => !window.__app.stage.renderer.getContext().isContextLost());
     await click(page, 'resume');

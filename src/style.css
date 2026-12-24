@@ -56,8 +56,11 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .screen:is([data-screen='cleared'], [data-screen='downed']) { background: linear-gradient(90deg, transparent 45%, rgb(38 58 110 / 0.65)); justify-items: end; padding-right: max(7vw, var(--edge-x)); }
 .screen h1 { font-size: 3.1em; line-height: 1.1; -webkit-text-stroke: 0.16em #fff; paint-order: stroke fill; }
 .screen h2 { font-size: 1.7em; line-height: 1.2; color: #fff; text-align: center; }
+.lost [data-action]:is([data-action='play'], [data-action='restart'], [data-action='resume'], [data-action='keepPlaying']) { opacity: 0.5; } /* 等 WebGL 恢復 */
 .panel { display: grid; gap: 0.7em; }
 .menu { width: 14em; }
+.screen[data-screen='error'] .menu { width: min(24em, 90vw); justify-items: center; text-align: center; }
+.screen[data-screen='error'] h2 { color: inherit; }
 .menu h2 { margin-bottom: 0.2em; }
 .plain { width: 22em; text-align: center; }
 .progress i { background: var(--orange); }

@@ -34,18 +34,59 @@ test('按住 W 時切換視窗再繼續，角色會停下', { skip }, async (t) 
   assert.equal(Math.hypot(vx, vz), 0);
 });
 
-test('第一次點擊後聲音啟用，暫停時停止、繼續後恢復', { skip }, async (t) => {
+test('第一次點擊後聲音啟用；暫停與繼續的按鈕都有完整的音效；切到背景才停止', { skip }, async (t) => {
   const { page, errors } = await title(t);
   const state = () => page.evaluate(() => window.__app.audio.state);
   assert.notEqual(await state(), 'running');
   await click(page, 'start');
   await page.waitForFunction(() => window.__app.audio.state === 'running');
   await click(page, 'play');
+  await pause(300); // 等前一個按鈕的聲音播完
+  await page.evaluate(() => {
+    window.__ended = 0;
+    window.__stopped = 0;
+    const { start, stop } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      this.addEventListener('ended', () => window.__ended++);
+      return start.apply(this, args);
+    };
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      window.__stopped++;
+      return stop.apply(this, args);
+    };
+  });
   await click(page, 'pause');
-  await page.waitForFunction(() => window.__app.audio.state === 'suspended');
+  await pause(300);
+  assert.deepEqual(await page.evaluate(() => [window.__ended, window.__stopped]), [1, 0]);
   await click(page, 'resume');
+  await pause(300);
+  assert.deepEqual(await page.evaluate(() => [window.__ended, window.__stopped]), [2, 0]);
+  const hide = (hidden) => page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  await hide(true);
+  await page.waitForFunction(() => window.__app.audio.state === 'suspended');
+  await hide(false);
   await page.waitForFunction(() => window.__app.audio.state === 'running');
   assert.deepEqual(errors, []);
+});
+
+test('瀏覽器不支援 canvas 濾鏡時（Safari），地板的窗光邊緣仍是柔和的', { skip }, async (t) => {
+  const { page } = await title(t, {
+    prepare: (page) => page.evaluateOnNewDocument(() => Object.defineProperty(CanvasRenderingContext2D.prototype, 'filter', { get: () => 'none', set() {} })),
+  });
+  const steepest = await page.evaluate(() => {
+    let most = -1;
+    window.__app.stage.scene.traverse(({ material }) => {
+      if (!material?.transparent || !material.map) return;
+      const { image } = material.map;
+      const { data } = image.getContext('2d').getImageData(0, 256, image.width, 1);
+      for (let x = 60; x < image.width - 1; x++) most = Math.max(most, Math.abs(data[x * 4 + 3] - data[x * 4 + 7]));
+    });
+    return most;
+  });
+  assert.ok(steepest > 0 && steepest <= 14, `相鄰兩點的透明度差 ${steepest}`);
 });
 
 test('戰鬥中的繪製次數不超過 80，換場地後不增加', { skip }, async (t) => {

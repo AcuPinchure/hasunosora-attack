@@ -30,7 +30,7 @@ export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) 
 
   const SCREENS = {
     loading: () => `<div class="panel plain"><h1>${t('title')}</h1><p class="percent">${t('loading', { percent: detail ?? 0 })}</p><div class="bar progress"><i style="width:${detail ?? 0}%"></i></div></div>`,
-    error: () => `<div class="panel menu"><h2>${t(detail === 'noWebgl' ? 'noWebgl' : 'loadError')}</h2>${detail === 'noWebgl' ? '' : button('retryLoad', 'reload', 'primary')}</div>`,
+    error: () => `<div class="panel menu"><h2>${t(detail === 'noWebgl' ? 'noWebgl' : 'loadError')}</h2>${detail?.reason ? `<p class="reason">${t(`loadError.${detail.reason}`, detail)}</p>` : ''}${detail === 'noWebgl' ? '' : button('retryLoad', 'reload', 'primary')}</div>`,
     title: () => `<div class="titles"><h1>${t('title')}</h1>${i18n.language === 'en' ? '' : `<p>Hasunosora's Attack</p>`}<div class="stack">${button('start', 'start', 'primary')}${button('openSettings', 'settings')}${button('openCredits', 'credits')}</div></div>`,
     levels() {
       const cards = LEVELS.map((id) => {

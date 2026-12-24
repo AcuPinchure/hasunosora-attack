@@ -19,6 +19,7 @@ import { createScreens } from './ui/screens.js';
 import { createTouchView } from './ui/touch-view.js';
 
 const LEVEL = 'test';
+const STARTS = new Set(['play', 'restart', 'resume', 'keepPlaying']); // 會進入戰鬥的操作
 // 標題畫面：步夢站在牆角前面，鏡頭拉近放低，人物在畫面右側
 const CORNER = -ARENA.size / 2 + 2.6;
 const TITLE = { hero: { x: CORNER, z: CORNER, vx: 0, vz: 0, aim: Math.PI / 4 - 0.35, state: 'title' }, view: { height: 2.15, pitchDeg: 9, lookY: 0.76, shift: 0.2 } };
@@ -31,20 +32,27 @@ function openStorage() {
   }
 }
 
+// 載入失敗的原因，顯示給玩家看。reason 對應 strings.js 的 loadError.*
+const failure = (reason, cause, params) => Object.assign(new Error(reason, { cause }), { payload: { reason, ...params } });
+
 // 下載模型並回報百分比
 async function download({ url, size }, report) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const offline = (error) => {
+    throw failure('offline', error);
+  };
+  const response = await fetch(url).catch(offline);
+  if (!response.ok) throw failure('http', null, { status: response.status });
   const bytes = new Uint8Array(size);
   let received = 0;
   for (const reader = response.body.getReader(); ; ) {
-    const { done, value } = await reader.read();
+    const { done, value } = await reader.read().catch(offline);
     if (done) break;
+    if (received + value.length > size) throw failure('damaged');
     bytes.set(value, received);
     received += value.length;
     report(Math.floor((received / size) * 100));
   }
-  if (received !== size) throw new Error('檔案不完整');
+  if (received !== size) throw failure('damaged');
   return bytes.buffer;
 }
 
@@ -56,9 +64,15 @@ export function createApp({ canvas, ui }) {
   audio.setVolume(save.data.volume);
   const touchView = createTouchView(ui);
   const hud = createHud(ui, { i18n });
+  // WebGL 中斷期間不能進入戰鬥，否則遊戲會在沒有畫面時進行
+  let lost = false;
+  const send = (action) => {
+    if (!lost || !STARTS.has(action)) flow.send(action);
+  };
+  // 先換畫面再播放：進入暫停會停掉所有聲音，按鈕的音效要留著
   const press = (action) => {
+    send(action);
     audio.play('button');
-    flow.send(action);
   };
   let picture = '';
   const screens = createScreens(ui, { i18n, save, send: press, onSetting: applySetting, thumbnail: () => picture });
@@ -170,7 +184,10 @@ export function createApp({ canvas, ui }) {
 
   async function load() {
     try {
-      const mesh = await createCharacterMesh(decodeChar(await download(__MODEL__, screens.progress)));
+      const file = await download(__MODEL__, screens.progress);
+      const mesh = await (async () => createCharacterMesh(decodeChar(file)))().catch((error) => {
+        throw failure('damaged', error);
+      });
       mesh.group.children[0].castShadow = true;
       hero = createHero(mesh);
       stage.scene.add(hero.group);
@@ -181,7 +198,7 @@ export function createApp({ canvas, ui }) {
       stage.renderer.setAnimationLoop(frame);
     } catch (error) {
       console.warn(error);
-      flow.send('failed');
+      flow.send('failed', error.payload);
     }
   }
 
@@ -199,8 +216,8 @@ export function createApp({ canvas, ui }) {
     if (action === 'loaded' || (inLevel && screen === 'levels')) showTitle();
     if (screen === 'paused') {
       game.holdFire();
-      audio.suspend();
-    } else audio.resume();
+      audio.stop();
+    }
     input.enabled = screen === 'playing';
     document.documentElement.dataset.screen = screen;
     hud.setVisible(inLevel, screen === 'playing');
@@ -214,18 +231,28 @@ export function createApp({ canvas, ui }) {
   hud.onPause(() => press('pause'));
   hud.onHurt(() => game.hurt());
   hud.onKnockOut(() => game.knockOut());
-  canvas.addEventListener('webglcontextlost', pause); // 恢復由 three.js 處理
+  // 恢復由 three.js 處理
+  const setLost = (value) => {
+    lost = value;
+    document.documentElement.classList.toggle('lost', value);
+  };
+  canvas.addEventListener('webglcontextlost', () => {
+    setLost(true);
+    pause();
+  });
+  canvas.addEventListener('webglcontextrestored', () => setLost(false));
   portrait.addEventListener('change', () => portrait.matches && pause());
   addEventListener('keydown', (event) => {
     if (event.code !== 'Escape' || event.repeat) return;
     const action = escapeAction(flow.screen);
-    if (action) flow.send(action);
+    if (action) send(action);
   });
+  document.addEventListener('visibilitychange', () => (document.hidden ? audio.suspend() : audio.resume()));
   // 啟用聲音必須在玩家的操作當下。系統中斷（來電等）之後也由下一次操作恢復
   for (const type of ['pointerdown', 'pointerup', 'keydown'])
     addEventListener(type, () => {
       audio.unlock();
-      if (flow.screen !== 'paused') audio.resume();
+      audio.resume();
     }, { capture: true });
   showMode();
   load();

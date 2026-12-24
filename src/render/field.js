@@ -59,16 +59,20 @@ function lighting() {
   const size = 512;
   return paint(size, size, (g) => {
     const unit = size / ARENA.size;
-    g.filter = 'blur(5px)';
-    g.fillStyle = 'rgb(255 247 225 / 0.2)';
+    // 先畫在很小的畫布再放大，邊緣就會柔和。Safari 不支援 canvas 的 filter
+    const small = Object.assign(document.createElement('canvas'), { width: size / 8, height: size / 8 });
+    const s = small.getContext('2d');
+    s.scale(1 / 8, 1 / 8);
+    s.fillStyle = 'rgb(255 247 225 / 0.2)';
     for (let i = -1; i < 5; i++)
       for (const part of [0, 1]) {
         const x = (i * 7 + 1 + part * 1.9) * unit;
-        g.beginPath();
-        for (const [dx, y] of [[0, 3], [1.6, 3], [8.6, 27], [7, 27]]) g.lineTo(x + dx * unit, y * unit);
-        g.fill();
+        s.beginPath();
+        for (const [dx, y] of [[0, 3], [1.6, 3], [8.6, 27], [7, 27]]) s.lineTo(x + dx * unit, y * unit);
+        s.fill();
       }
-    g.filter = 'none';
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(small, 0, 0, size, size);
     for (const [x, y] of [[1, 0], [0, 1]]) {
       const shade = g.createLinearGradient(0, 0, x * unit * 2.4, y * unit * 2.4);
       shade.addColorStop(0, 'rgb(48 42 92 / 0.42)');

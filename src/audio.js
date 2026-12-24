@@ -90,6 +90,11 @@ export function createAudio(makeContext) {
       source.start();
     },
 
+    // 停掉還在播放的聲音，之後仍可播放
+    stop() {
+      for (const source of [...playing]) source.stop();
+    },
+
     setVolume(value) {
       volume = value;
       apply();
