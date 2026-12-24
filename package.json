@@ -1,0 +1,23 @@
+{
+  "name": "hasunosora-attack",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "convert": "node tools/convert.mjs",
+    "build": "node tools/build.mjs",
+    "dev": "npm run build && node tools/serve.mjs",
+    "test": "node --test \"test/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "pngjs": "7.0.0",
+    "puppeteer-core": "26.3.0",
+    "subset-font": "2.10.0"
+  }
+}
