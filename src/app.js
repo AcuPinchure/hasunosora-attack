@@ -207,6 +207,7 @@ export function createApp({ canvas, ui }) {
   hud.onPause(pause);
   hud.onHurt(() => game.hurt());
   hud.onKnockOut(() => game.knockOut());
+  canvas.addEventListener('webglcontextlost', pause); // 恢復由 three.js 處理
   portrait.addEventListener('change', () => portrait.matches && pause());
   addEventListener('keydown', (event) => {
     if (event.code !== 'Escape' || event.repeat) return;

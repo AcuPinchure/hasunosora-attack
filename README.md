@@ -1,0 +1,75 @@
+# 蓮之空的攻擊（Hasunosora's Attack）
+
+LoveLive! 粉絲自製的 2.5D 網頁射擊遊戲，用電腦或手機的瀏覽器就能玩。非商用，與官方無關。
+
+目前完成第一階段：遊戲的框架、上原步夢與她的雙槍，以及沒有殭屍的「測試場」。大招與殭屍還沒有做。
+
+## 操作
+
+| | 鍵盤滑鼠 | 觸控（橫向） |
+|---|---|---|
+| 移動 | WASD | 左半邊拖曳 |
+| 瞄準 | 滑鼠 | 右半邊拖曳，會自動連射 |
+| 射擊 | 左鍵或空白鍵，按一下一發 | 右半邊輕點，朝目前的面向打一發 |
+| 暫停 | Esc | 右上角的按鈕 |
+
+用鍵盤時觸控按鈕會隱藏，碰一下螢幕又會出現。
+
+## 第一次準備
+
+需要 Node.js 22 以上。執行測試另外需要 Google Chrome。
+
+1. 從[模型作者的頁面](https://www.deviantart.com/mmdblackcat/art/.%3AMMD-x-Love-Live%3A.-Rummy-Nijigasaki-DOWNLOAD-1003783615)下載模型，解壓縮到 `ref/`。貼圖和 `.pmd` 要放在同一層：
+
+   ```
+   ref/D-Nijigasaki/Uehara Ayumu.pmd …
+   ```
+
+   模型放在別處時，用環境變數指定，例如 `REF_DIR=/path/to/ref npm run convert`。
+
+2. 安裝、轉檔、啟動：
+
+   ```sh
+   npm install
+   npm run convert   # 模型 → dist/assets/，只需要做一次
+   npm run dev       # 打包並啟動
+   ```
+
+3. 用瀏覽器開啟 <http://127.0.0.1:8080>。執行期間不要關掉終端機；改了程式要重新執行 `npm run dev`。
+
+用手機試玩時改執行 `npm run build && node tools/serve.mjs --lan`，手機連同一個 Wi-Fi，開啟畫面上列出的網址。
+
+## 調整手感
+
+速度、射速、後座力、震動、搖桿大小、鏡頭遠近等數值都在 `src/config.js`，每一項都有說明。
+
+## 程式的結構
+
+| 位置 | 內容 |
+|---|---|
+| `src/sim/` | 遊戲規則：移動、碰撞、射擊、過關。不碰畫面，可直接在 Node 測試 |
+| `src/anim/` | 角色的動作與表情，全部由程式計算 |
+| `src/render/` | three.js 的場景、槍、靶子與特效 |
+| `src/input/` | 鍵盤滑鼠與觸控，輸出相同格式的操作 |
+| `src/ui/` | 選單、戰鬥資訊、三種語言的文字 |
+| `src/flow.js`、`src/app.js` | 畫面之間的流程；把以上各部分接起來 |
+| `tools/` | 轉檔、打包、字型、開發伺服器、動作總表 |
+
+- 改了 `src/ui/strings.js` 的文字，要執行 `node tools/font.mjs` 更新內附字型。原始字型 [Huninn](https://github.com/google/fonts/tree/main/ofl/huninn) 要先放在 `ref/fonts/Huninn-Regular.ttf`。
+- `node tools/sheet.mjs run out.png` 會把動作從八個方向畫成一張圖，調整動作時很方便。可用的動作：`run idle spawn hurt down cheer`。
+- `npm test` 會先打包再執行所有測試。沒有模型或 Chrome 時，相關的測試會略過並說明原因。
+
+效能（Apple M3、CPU 降速 4 倍、844×390、像素比 2，邊跑邊連射 20 秒）：每格的程式時間中位數 1.0 ms、第 95 百分位 3.3 ms，每格繪製約 53 次。尚未在實體手機上量測。
+
+## 部署
+
+`dist/` 是純靜態檔案，使用相對路徑，放在任何子目錄都可以執行。
+
+**公開之前，請先詢問模型作者。** 轉檔後的模型會隨網頁一起被下載，而作者的規則不允許重新散布未修改的模型。`ref/` 與 `dist/` 都不進 git，也請不要放到公開的 repository。
+
+## 授權與來源
+
+- 3D 模型：SheeplyWaltz（MMDblackcat）、Rummy。必須註明作者，不可商用，不可用於 R-18 或血腥內容，規則以下載檔內的 `0. README-Rules.txt` 為準。
+- 字型：Huninn（SIL Open Font License 1.1），授權全文在 `src/assets/OFL.txt`。
+- three.js（MIT）。
+- LoveLive! 的角色與名稱屬於其權利人。
