@@ -40,7 +40,10 @@ export async function createApp({ canvas, ui }) {
       hitStop.hit();
     },
     wall: ({ x, z }) => effects.spark({ x, y: hero.muzzle('L').y, z }, 0.5),
-    hurt: () => stage.shake.kick(FEEL.shakeHurt),
+    hurt() {
+      hero.hurt();
+      stage.shake.kick(FEEL.shakeHurt);
+    },
   };
 
   const input = createInput({ canvas, getView: stage.view, getPlayer: () => player });

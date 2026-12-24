@@ -1,0 +1,132 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { cheer, down, spawn } from '../src/anim/acts.js';
+import { faceMorphs } from '../src/anim/face.js';
+import { createHero } from '../src/anim/hero.js';
+import { ACTS, PLAYER } from '../src/config.js';
+import { largestTurn, makeMesh, snapshot } from './fake-mesh.mjs';
+import { exposed, heights, load } from './real-mesh.mjs';
+
+const FRAME = 1 / 60;
+const LENGTH = { ...ACTS, active: 0.5 };
+const playerAt = (over) => ({ x: 0, z: 0, vx: 0, vz: 0, aim: 0, state: 'active', stateTime: 0, ...over });
+
+function step(hero, player, dt = FRAME) {
+  player.x += player.vx * dt;
+  player.z += player.vz * dt;
+  player.stateTime += dt;
+  hero.update(player, dt);
+}
+
+test('每個動作與前後的銜接都連續', async () => {
+  const mesh = await makeMesh();
+  for (const [name, before] of [['spawn', null], ['down', PLAYER.speed], ['down', 0], ['cheer', PLAYER.speed]]) {
+    const hero = createHero(mesh);
+    const player = playerAt({ state: before === null ? name : 'active', vx: before ?? 0, aim: 0.9 });
+    for (let i = 0; i < 40 && before !== null; i++) step(hero, player);
+    let last = null;
+    const check = (label) => {
+      const now = { turns: snapshot(mesh), y: mesh.bones.get('センター').position.y / 10 };
+      if (last) {
+        const turn = largestTurn(last.turns, now.turns);
+        assert.ok(turn < 0.6, `${label} 骨頭轉了 ${turn.toFixed(2)}`);
+        assert.ok(Math.abs(now.y - last.y) < 0.08, `${label} 高度變了 ${(now.y - last.y).toFixed(3)}`);
+      }
+      last = now;
+    };
+    if (before !== null) check('');
+    for (const state of [name, 'active']) {
+      Object.assign(player, { state, stateTime: 0, vx: 0 });
+      for (let t = 0; t < LENGTH[state] + 0.2; t += FRAME) {
+        step(hero, player);
+        check(`${name}→${state} ${t.toFixed(2)}`);
+      }
+    }
+  }
+});
+
+test('動作做完後停在最後的姿勢', async () => {
+  const { body } = createHero(await makeMesh());
+  for (const act of [spawn, down, cheer]) {
+    const name = act.name;
+    const end = act(ACTS[name], { body, twist: 0 });
+    assert.deepEqual({ ...act(ACTS[name] + 5, { body, twist: 0 }), morphs: null }, { ...end, morphs: null }, name);
+  }
+});
+
+test('倒下後坐在地板上、上身垂下，身體與槍都不陷進地板', { skip: !load && '沒有角色檔' }, async () => {
+  const mesh = await load();
+  const hero = createHero(mesh);
+  const player = playerAt();
+  for (let i = 0; i < 20; i++) step(hero, player);
+  Object.assign(player, { state: 'down', stateTime: 0 });
+  for (let i = 0; i < ACTS.down / FRAME + 30; i++) step(hero, player);
+  const { low, high } = heights(mesh);
+  assert.ok(low >= -0.045, `最低點 ${low.toFixed(3)}`);
+  assert.ok(high <= 0.95, `最高點 ${high.toFixed(3)}`);
+  for (const { group } of Object.values(hero.guns)) {
+    const { min } = new THREE.Box3().setFromObject(group.children[0], true);
+    assert.ok(min.y > -0.02 && min.y < 0.2, `槍的高度 ${min.y.toFixed(3)}`);
+  }
+});
+
+test('受傷時腳步與瞄準不中斷', async () => {
+  const [hero, plain] = [createHero(await makeMesh()), createHero(await makeMesh())];
+  const [a, b] = [playerAt({ vx: PLAYER.speed }), playerAt({ vx: PLAYER.speed })];
+  for (let i = 0; i < 30; i++) step(hero, a), step(plain, b);
+  hero.hurt();
+  const barrel = (at) => new THREE.Vector3(0, 0, 1).applyQuaternion(at.guns.L.group.getWorldQuaternion(new THREE.Quaternion()));
+  let leaned = 0;
+  let blinked = 0;
+  for (let i = 0; i < 30; i++) {
+    step(hero, a);
+    step(plain, b);
+    assert.deepEqual(hero.pose.feet, plain.pose.feet);
+    assert.ok(barrel(hero).angleTo(barrel(plain)) < (10 * Math.PI) / 180);
+    leaned = Math.max(leaned, plain.pose.bones.上半身[0] - hero.pose.bones.上半身[0]);
+    if (!hero.group.children[0].visible) blinked++;
+  }
+  assert.ok(leaned > 0.15, `${leaned}`);
+  assert.ok(blinked > 5);
+  assert.equal(hero.group.children[0].visible, true);
+});
+
+test('閉眼的表情加總不超過 1，每個表情都在 0..1', () => {
+  for (const state of ['spawn', 'active', 'down', 'cheer'])
+    for (const hurtTime of [0.1, Infinity])
+      for (const firing of [false, true])
+        for (let clock = 0; clock < 12; clock += FRAME) {
+          const morphs = faceMorphs({ state, stateTime: clock, firing, hurtTime, clock });
+          const shut = ['blink', 'happy', 'hau', 'calm'].reduce((sum, key) => sum + (morphs[key] ?? 0), 0);
+          assert.ok(shut <= 1 + 1e-9, `${state} ${shut}`);
+          assert.ok(Object.values(morphs).every((value) => value >= 0 && value <= 1));
+        }
+  assert.ok(faceMorphs({ state: 'cheer', stateTime: 1, firing: false, hurtTime: Infinity, clock: 1 }).happy > 0.8);
+  assert.equal(faceMorphs({ state: 'down', stateTime: 1.5, firing: false, hurtTime: Infinity, clock: 1 }).blink, 1);
+});
+
+// 遊戲鏡頭固定，角色可能朝任何方向，等於由四周以同樣的俯角看
+const CAMERA_DIRECTIONS = Array.from({ length: 8 }, (_, i) => {
+  const [yaw, pitch] = [(i * Math.PI) / 4, Math.PI / 6];
+  return new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+});
+
+for (const state of ['active', 'spawn', 'down', 'cheer'])
+  test(`${state}：裙子從各個方向看都蓋得住，鞋子不陷進地板`, { skip: !load && '沒有角色檔' }, async () => {
+    const mesh = await load();
+    const hero = createHero(mesh);
+    const running = state === 'active';
+    const player = playerAt(state === 'spawn' ? { state } : { vz: running ? PLAYER.speed : 0 });
+    if (state !== 'spawn') for (let i = 0; i < 20; i++) step(hero, player);
+    if (!running) Object.assign(player, { state, stateTime: 0 });
+    const problems = [];
+    for (let i = 1; i <= LENGTH[state] / FRAME; i++) {
+      step(hero, player);
+      if (i % 6) continue;
+      const share = exposed(mesh, CAMERA_DIRECTIONS);
+      const { low } = heights(mesh);
+      if (share > 0.015 || low < -0.045) problems.push(`${(i * FRAME).toFixed(1)}s 露出 ${(share * 100).toFixed(1)}% 最低 ${low.toFixed(3)}`);
+    }
+    assert.deepEqual(problems, []);
+  });
