@@ -42,3 +42,12 @@ export const WEAPON = {
   muzzleAhead: 0.5,
   muzzleSide: 0.12,
 };
+
+// 靶子：幾發擊倒、倒下幾秒後立起來、位置
+export const TARGET = { hits: 3, downSeconds: 2, radius: 0.42, at: [[3.5, -1.5], [-1.5, -4], [-4, 1.5], [1.5, 4]] };
+
+// 觸控沒有在瞄準時的面向：先保持原方向 hold 秒，再以 turnRate（rad/s）轉向移動的方向
+export const FACING = { hold: 0.5, turnRate: 14 };
+
+// 出場、倒下、慶祝的秒數。期間不能操作
+export const ACTS = { spawn: 0.6, down: 1.5, cheer: 1.5 };

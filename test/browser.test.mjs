@@ -27,7 +27,7 @@ test('頁面能開啟且沒有錯誤，也沒有對外請求', { skip }, async (
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const ready = async (options) => {
   const opened = await open({ path: '?test', ...options });
-  await opened.page.waitForFunction(() => window.__app);
+  await opened.page.waitForFunction(() => window.__app?.game.player.state === 'active');
   return opened;
 };
 const playerOf = (page) => page.evaluate(() => ({ ...window.__app.game.player }));
