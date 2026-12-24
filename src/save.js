@@ -1,0 +1,30 @@
+// 進度與設定，存在瀏覽器裡。內容可能是舊版或壞掉的，逐欄檢查；不能存檔時只留在記憶體中。
+import { STRINGS } from './ui/strings.js';
+
+const KEY = 'hasunosora-attack';
+export const SHAKES = { off: 0, weak: 0.5, normal: 1 };
+
+const READ = {
+  cleared: (value) => (Array.isArray(value) ? value.filter((id) => typeof id === 'string') : []),
+  language: (value) => (Object.hasOwn(STRINGS, value) ? value : null),
+  volume: (value) => (typeof value === 'number' && value >= 0 && value <= 1 ? value : 0.7),
+  shake: (value) => (Object.hasOwn(SHAKES, value) ? value : 'normal'),
+};
+
+export function createSave(storage) {
+  let stored = null;
+  try {
+    stored = JSON.parse(storage.getItem(KEY));
+  } catch {}
+  const data = { version: 1 };
+  for (const key in READ) data[key] = READ[key](stored?.[key] ?? '');
+  return {
+    data,
+    update(patch) {
+      Object.assign(data, patch);
+      try {
+        storage.setItem(KEY, JSON.stringify(data));
+      } catch {}
+    },
+  };
+}

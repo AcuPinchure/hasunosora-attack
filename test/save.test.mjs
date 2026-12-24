@@ -1,0 +1,37 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createSave } from '../src/save.js';
+
+const DEFAULTS = { version: 1, cleared: [], language: null, volume: 0.7, shake: 'normal' };
+function memory(text = null) {
+  return { text, getItem: () => text, setItem(key, value) { this.key = key; text = this.text = value; } };
+}
+
+test('存檔後重新讀取會還原', () => {
+  const storage = memory();
+  const save = createSave(storage);
+  assert.deepEqual(save.data, DEFAULTS);
+  save.update({ cleared: ['test'], volume: 0.3 });
+  assert.equal(storage.key, 'hasunosora-attack');
+  assert.deepEqual(createSave(storage).data, { ...DEFAULTS, cleared: ['test'], volume: 0.3 });
+});
+
+test('壞掉的 JSON 使用預設值', () => {
+  for (const text of ['{', 'null', '3', '[]']) assert.deepEqual(createSave(memory(text)).data, DEFAULTS, text);
+});
+
+test('只有壞掉的欄位回到預設值', () => {
+  const text = JSON.stringify({ version: 1, cleared: ['test', 3], language: 'xx', volume: 'x', shake: 'earthquake' });
+  assert.deepEqual(createSave(memory(text)).data, { ...DEFAULTS, cleared: ['test'] });
+  assert.equal(createSave(memory(JSON.stringify({ volume: 7, shake: 'off' }))).data.volume, 0.7);
+  assert.equal(createSave(memory(JSON.stringify({ volume: 7, shake: 'off' }))).data.shake, 'off');
+});
+
+test('不能存檔時仍可使用', () => {
+  const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('full'); } };
+  for (const storage of [null, broken]) {
+    const save = createSave(storage);
+    save.update({ cleared: ['test'] });
+    assert.deepEqual(save.data.cleared, ['test']);
+  }
+});
