@@ -82,6 +82,7 @@ describe('錯誤處理', { concurrency: 3 }, () => {
         for (let n = 0; n < 90 && !target.done; n++) step(1 / 60, { move: { x: 0, z: 0 }, aim: Math.atan2(target.x - game.player.x, target.z - game.player.z), presses: 0, auto: true });
     });
     await until(page, 'cleared');
+    await pause(600);
     await click(page, 'toLevels');
     assert.equal(await page.$eval('[data-level=test]', (card) => card.classList.contains('done')), true);
     assert.deepEqual(errors, []);

@@ -1,10 +1,12 @@
 // 觸控的雙搖桿。不碰 DOM，座標為 CSS px、y 向下。
 // 右搖桿就是攻擊：拖曳為瞄準並連射，輕點為朝目前的面向打一發。
+// 拖出死區算按下一次，之後才靠連射；快速甩一下就放開時，也一定會朝那個方向打出一發。
 import { headingOf, screenToWorld } from '../sim/iso.js';
 
 export function createSticks({ radius, deadZone }) {
   const view = { move: null, aim: null };
   let taps = 0;
+  let flick = null; // 上一格之後才放開的瞄準方向
 
   const sideOf = (id) => Object.keys(view).find((side) => view[side]?.id === id);
   function direction(stick) {
@@ -28,13 +30,18 @@ export function createSticks({ radius, deadZone }) {
       const [dx, dy] = [x - stick.baseX, y - stick.baseY];
       const share = Math.min(1, radius / (Math.hypot(dx, dy) || 1));
       Object.assign(stick, { x: stick.baseX + dx * share, y: stick.baseY + dy * share });
-      if (direction(stick)) stick.dragged = true;
+      if (stick.dragged || !direction(stick)) return;
+      stick.dragged = true;
+      if (stick === view.aim) taps++;
     },
 
     up(id) {
       const side = sideOf(id);
       if (!side) return;
-      if (side === 'aim' && !view.aim.dragged) taps++;
+      if (side === 'aim') {
+        if (view.aim.dragged) flick = direction(view.aim);
+        else taps++;
+      }
       view[side] = null;
     },
 
@@ -45,14 +52,16 @@ export function createSticks({ radius, deadZone }) {
     },
 
     sample() {
-      const aim = direction(view.aim);
-      const input = { move: direction(view.move) ?? { x: 0, z: 0 }, aim: aim && headingOf(aim), presses: taps, auto: aim !== null };
+      const held = direction(view.aim);
+      const aim = held ?? (taps > 0 ? flick : null);
+      const input = { move: direction(view.move) ?? { x: 0, z: 0 }, aim: aim && headingOf(aim), presses: taps, auto: held !== null };
       taps = 0;
+      flick = null;
       return input;
     },
 
     reset() {
-      view.move = view.aim = null;
+      view.move = view.aim = flick = null;
       taps = 0;
     },
   };

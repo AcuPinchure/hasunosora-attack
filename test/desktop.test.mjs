@@ -54,6 +54,16 @@ test('reset 之後，之前按住的鍵與還沒處理的點擊都不再有作�
   same(d.sample(ctx).move, { x: 0, z: 0 });
 });
 
+test('按下 Cmd 時放開所有移動鍵：macOS 之後不會再通知放開', () => {
+  const d = createDesktop();
+  d.key('KeyW', true, false);
+  assert.equal(d.key('MetaLeft', true, false), false);
+  same(d.sample(ctx).move, { x: 0, z: 0 });
+  d.key('KeyD', true, false); // 按著 Cmd 的期間又按下
+  d.key('MetaLeft', false, false);
+  same(d.sample(ctx).move, { x: 0, z: 0 });
+});
+
 test('滑鼠不動、角色移動時，瞄準方向會跟著更新', () => {
   const d = createDesktop();
   d.pointer(over(0, 3));

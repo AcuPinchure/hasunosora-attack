@@ -56,8 +56,12 @@ export function createApp({ canvas, ui }) {
   audio.setVolume(save.data.volume);
   const touchView = createTouchView(ui);
   const hud = createHud(ui, { i18n });
+  const press = (action) => {
+    audio.play('button');
+    flow.send(action);
+  };
   let picture = '';
-  const screens = createScreens(ui, { i18n, save, send: flow.send, onSetting: applySetting, thumbnail: () => picture });
+  const screens = createScreens(ui, { i18n, save, send: press, onSetting: applySetting, thumbnail: () => picture });
 
   let stage;
   try {
@@ -87,6 +91,7 @@ export function createApp({ canvas, ui }) {
     save.update({ [key]: value });
     if (key === 'language') i18n.set(value);
     if (key === 'volume') audio.setVolume(value);
+    else audio.play('button');
     if (key === 'shake') stage.shake.scale = SHAKES[value];
   }
 
@@ -192,8 +197,10 @@ export function createApp({ canvas, ui }) {
     if (action === 'play' || action === 'restart') startLevel();
     if (action === 'keepPlaying') game.resume();
     if (action === 'loaded' || (inLevel && screen === 'levels')) showTitle();
-    if (screen === 'paused') audio.suspend();
-    else audio.resume();
+    if (screen === 'paused') {
+      game.holdFire();
+      audio.suspend();
+    } else audio.resume();
     input.enabled = screen === 'playing';
     document.documentElement.dataset.screen = screen;
     hud.setVisible(inLevel, screen === 'playing');
@@ -204,7 +211,7 @@ export function createApp({ canvas, ui }) {
   });
   input.onMode(showMode);
   input.onPause(pause);
-  hud.onPause(pause);
+  hud.onPause(() => press('pause'));
   hud.onHurt(() => game.hurt());
   hud.onKnockOut(() => game.knockOut());
   canvas.addEventListener('webglcontextlost', pause); // 恢復由 three.js 處理
@@ -220,7 +227,6 @@ export function createApp({ canvas, ui }) {
       audio.unlock();
       if (flow.screen !== 'paused') audio.resume();
     }, { capture: true });
-  ui.addEventListener('click', (event) => event.target.closest('button') && audio.play('button'));
   showMode();
   load();
 

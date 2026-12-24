@@ -14,6 +14,8 @@ export function createDesktop() {
   return {
     // 回傳是否為遊戲按鍵
     key(code, down, repeat) {
+      // macOS 在按著 Cmd 時不會通知其他鍵放開，乾脆全部放開，免得角色自己一直跑
+      if (code.startsWith('Meta')) held.clear();
       const move = MOVES[code];
       if (!move && code !== 'Space') return false;
       // 系統自動重複的按鍵不算，否則按住空白鍵會連射，暫停後也會自己跑起來

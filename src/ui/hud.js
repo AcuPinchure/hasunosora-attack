@@ -1,4 +1,6 @@
 // 戰鬥中的資訊與按鈕。按鈕蓋在 canvas 上面，點它們不會射擊。
+import { onPress } from './press.js';
+
 export function createHud(root, { i18n }) {
   const element = document.createElement('div');
   element.className = 'hud';
@@ -15,9 +17,7 @@ export function createHud(root, { i18n }) {
   const listeners = {};
   let shown = '';
 
-  element.addEventListener('click', (event) => {
-    const button = event.target.closest('button');
-    if (!button) return;
+  onPress(element, (button) => {
     button.blur(); // 之後按空白鍵才不會又按到它
     listeners[button.dataset.action]?.();
   });

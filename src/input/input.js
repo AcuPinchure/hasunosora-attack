@@ -34,10 +34,11 @@ export function createInput({ canvas, getView, getPlayer }) {
   const byMouse = ({ pointerType }) => pointerType === 'mouse';
 
   addEventListener('keydown', (event) => {
+    if (event.key === 'Meta') desktop.key(event.code, true, false);
     if (!enabled || event.metaKey || event.ctrlKey || event.altKey) return;
     if (!desktop.key(event.code, true, event.repeat)) return;
     event.preventDefault();
-    use('desktop');
+    if (!event.repeat) use('desktop'); // 一直按著的鍵不算重新改用鍵盤
   });
   addEventListener('keyup', (event) => desktop.key(event.code, false, false));
 
@@ -55,7 +56,14 @@ export function createInput({ canvas, getView, getPlayer }) {
     sticks.down(event.pointerId, event.clientX < innerWidth / 2 ? 'move' : 'aim', event.clientX, event.clientY);
   });
   addEventListener('pointermove', (event) => {
-    if (byMouse(event)) place(event);
+    if (byMouse(event)) {
+      place(event);
+      // 已經按著其他滑鼠鍵時，左鍵按下只會以 pointermove 通知
+      if (enabled && event.button === 0 && event.buttons & 1 && event.target === canvas) {
+        use('desktop');
+        desktop.press();
+      }
+    }
     else sticks.move(event.pointerId, event.clientX, event.clientY);
   });
   addEventListener('pointerup', (event) => sticks.up(event.pointerId));

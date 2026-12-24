@@ -1,7 +1,7 @@
 // 以正式打包的頁面測試鍵盤與滑鼠操作。需要 Chrome 與已轉好的角色檔。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { click, open, pause, play, playerOf, skip, title } from './open-game.mjs';
+import { click, countShots, open, pause, play, playerOf, skip, title } from './open-game.mjs';
 
 test('頁面能開啟且沒有錯誤，也沒有對外請求', { skip }, async (t) => {
   const { errors, requests, origin } = await open(t);
@@ -66,4 +66,18 @@ test('戰鬥中的繪製次數不超過 80，換場地後不增加', { skip }, a
   await pause(200);
   assert.deepEqual(await memory(), before);
   assert.deepEqual(errors, []);
+});
+
+test('按著右鍵時，左鍵每一下都打出一發', { skip }, async (t) => {
+  const { page } = await play(t);
+  await countShots(page);
+  await page.mouse.move(900, 300);
+  await page.mouse.down({ button: 'right' });
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.down();
+    await pause(40);
+    await page.mouse.up();
+    await pause(140);
+  }
+  assert.equal(await page.evaluate(() => window.__shots), 4);
 });

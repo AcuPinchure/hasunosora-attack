@@ -171,3 +171,22 @@ test('沒有瞄準時面向跟著移動，射擊後先保持 0.5 秒', () => {
   run(game, 1); // 停下時維持最後的面向
   assert.ok(Math.abs(game.player.aim) < 1e-6);
 });
+
+test('暫停時清掉排隊中的一發', () => {
+  const game = playing();
+  game.step(FRAME, input({ presses: 2, aim: 0 }));
+  game.holdFire();
+  assert.equal(count(run(game, 0.5), 'shot'), 0);
+});
+
+test('倒下之後，還在飛的子彈打倒最後一個靶子也不算過關', () => {
+  const game = playing();
+  for (const i of [1, 2, 3]) game.targets[i].done = true;
+  game.targets[0].hits = TARGET.hits - 1;
+  game.step(FRAME, input({ presses: 1, aim: headingTo(game.player, game.targets[0]) }));
+  game.knockOut();
+  const events = run(game, 1);
+  assert.equal(count(events, 'targetDown'), 1);
+  assert.equal(count(events, 'clear'), 0);
+  assert.equal(game.player.state, 'down');
+});

@@ -72,7 +72,7 @@ export function createGame() {
     if (++target.hits < TARGET.hits) return;
     Object.assign(target, { state: 'down', stateTime: 0, done: true });
     emit('targetDown', { target: i });
-    if (game.cleared || !targets.every(({ done }) => done)) return;
+    if (game.cleared || player.state !== 'active' || !targets.every(({ done }) => done)) return;
     game.cleared = true;
     emit('clear');
     enter('cheer');
@@ -176,6 +176,12 @@ export function createGame() {
       player.hp = 0;
       enter('down');
       emit('down');
+    },
+
+    // 暫停時取消還沒打出的一發，繼續後才不會自己開槍
+    holdFire() {
+      pressed = 0;
+      weapon.reset();
     },
 
     // 過關後留下來繼續練習

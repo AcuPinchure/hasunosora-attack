@@ -99,3 +99,5 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 
 .rotate { position: absolute; inset: 0; display: none; place-items: center; text-align: center; font-size: 1.5em; color: #fff; background: var(--navy); pointer-events: auto; }
 @media (orientation: portrait) and (pointer: coarse) { .rotate { display: grid; } }
+/* 比 3:2 更窄的視窗，上方放不下一整排，目標改到血條下面 */
+@media (max-aspect-ratio: 3/2) { .hud .goal { left: var(--edge-x); top: calc(var(--edge-y) + 4.2em); translate: none; } }

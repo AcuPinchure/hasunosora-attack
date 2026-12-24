@@ -31,9 +31,22 @@ test('拖出死區立刻連射，畫面方向與手指一致', () => {
 test('拖曳後放開不會多打一發', () => {
   s.down(1, 'aim', 500, 300);
   s.move(1, 540, 300);
+  assert.equal(s.sample().presses, 1); // 拖出死區就是第一發，之後靠連射
+  s.move(1, 545, 300);
+  assert.equal(s.sample().presses, 0);
   s.up(1);
   const { presses, auto, aim } = s.sample();
   assert.deepEqual([presses, auto, aim], [0, false, null]);
+});
+
+test('一格之內按下、甩動、放開，仍朝甩動的方向打一發', () => {
+  s.down(1, 'aim', 500, 300);
+  s.move(1, 540, 300);
+  s.up(1);
+  const { presses, auto, aim } = s.sample();
+  assert.deepEqual([presses, auto], [1, false]);
+  near(aim, (3 * Math.PI) / 4);
+  assert.equal(s.sample().aim, null);
 });
 
 test('拖回死區內停止連射，這時放開也不算輕點', () => {
@@ -58,6 +71,7 @@ test('系統中斷後停止連射，也不打出一發', () => {
 test('同側第二根手指不影響第一根', () => {
   s.down(1, 'aim', 500, 300);
   s.move(1, 540, 300);
+  s.sample();
   s.down(2, 'aim', 600, 100);
   s.move(2, 600, 200);
   s.up(2);

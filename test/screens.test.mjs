@@ -26,6 +26,7 @@ test('標題 → 選關 → 擊倒四靶 → 過關 → 重新載入後選關顯
   await page.waitForFunction(() => window.__app.game.player.state === 'active');
   assert.deepEqual(await knockAll(page), { done: 4, total: 4 });
   await until(page, 'cleared');
+  await pause(600); // 剛跳出時不接受點擊
   await click(page, 'keepPlaying');
   assert.equal(await screenOf(page), 'playing');
   assert.equal((await playerOf(page)).state, 'active');
@@ -42,6 +43,7 @@ test('受傷按五次後倒下，再試一次回到滿血與 0 / 4', { skip }, a
   for (let i = 0; i < 5; i++) await click(page, 'hurt');
   assert.equal((await playerOf(page)).hp, 0);
   await until(page, 'downed');
+  await pause(600);
   await click(page, 'restart');
   assert.equal(await screenOf(page), 'playing');
   const state = await page.evaluate(() => ({ hp: __app.game.player.hp, ...__app.game.progress, life: document.querySelector('.hp i').style.width }));
@@ -112,7 +114,7 @@ const ROUTES = {
   title: [], levels: ['start'], settings: ['openSettings'], credits: ['openCredits'], playing: ['start', 'play'],
   paused: ['start', 'play', 'pause'], cleared: ['start', 'play', 'clearShown'], downed: ['start', 'play', 'downShown'],
 };
-for (const [width, height] of [[844, 390], [1280, 720], [667, 375]])
+for (const [width, height] of [[844, 390], [1280, 720], [667, 375], [1024, 768], [820, 1180], [600, 900]])
   test(`${width}×${height}：三種語言的每個畫面都放得下`, { skip }, async (t) => {
     const { page } = await title(t, { width, height });
     const problems = await page.evaluate((routes) => {
@@ -150,4 +152,27 @@ test('製作名單有模型來源的連結', { skip }, async (t) => {
   assert.match(rel, /noopener/);
   assert.equal(target, '_blank');
 });
+
+for (const [screen, action] of [['cleared', 'clearShown'], ['downed', 'downShown']])
+  test(`${screen}：射擊中的空白鍵、點擊不會按到剛跳出的選單，之後可以正常按`, { skip }, async (t) => {
+    const { page } = await play(t);
+    const show = () => page.evaluate((name) => window.__app.flow.send(name), action);
+    // 一直按住空白鍵，跳出選單後才放開
+    await page.keyboard.down('Space');
+    await show();
+    await page.keyboard.down('Space');
+    await pause(700);
+    await page.keyboard.up('Space');
+    assert.equal(await screenOf(page), screen);
+    // 選單跳出後馬上連點主按鈕與空白鍵
+    await page.evaluate(() => { const { flow } = window.__app; flow.send('keepPlaying'); flow.send('restart'); });
+    await page.waitForFunction(() => window.__app.flow.screen === 'playing');
+    await show();
+    await page.click('.screen .primary');
+    await page.keyboard.press('Space');
+    assert.equal(await screenOf(page), screen);
+    await pause(600);
+    await page.keyboard.press('Space');
+    assert.notEqual(await screenOf(page), screen);
+  });
 });

@@ -1,9 +1,13 @@
 // 標題、選關、設定等選單。每次換畫面或換語言時重新產生內容。
+import { createGuard, onPress } from './press.js';
 import { LANGUAGES } from './strings.js';
 
 const MODEL_URL = 'https://www.deviantart.com/mmdblackcat/art/.%3AMMD-x-Love-Live%3A.-Rummy-Nijigasaki-DOWNLOAD-1003783615';
 const LEVELS = ['test', '3f', '2f', '1f']; // 只有測試場已經做好
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>';
+
+// 射擊途中會突然跳出來的畫面，先不接受按鈕（毫秒）
+const SUDDEN = { cleared: 500, downed: 500 };
 
 // onSetting(key, value)：language、volume、shake。thumbnail() 為測試場的縮圖網址
 export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) {
@@ -13,6 +17,7 @@ export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) 
   const rotate = document.createElement('div');
   rotate.className = 'rotate';
   root.append(element, rotate);
+  const guard = createGuard();
   let screen = 'loading';
   let detail;
 
@@ -56,10 +61,8 @@ export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) 
     document.documentElement.lang = i18n.language;
   }
 
-  element.addEventListener('click', (event) => {
-    const target = event.target.closest('button');
-    if (!target) return;
-    const { action, language, shake } = target.dataset;
+  onPress(element, ({ dataset: { action, language, shake } }) => {
+    if (!guard.accepts()) return;
     if (action) return send(action);
     const [key, value] = language ? ['language', language] : ['shake', shake];
     onSetting(key, value);
@@ -74,6 +77,7 @@ export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) 
     show(next, payload) {
       screen = next;
       detail = payload;
+      guard.open(SUDDEN[screen] ?? 0);
       render();
       // 讓鍵盤可以直接操作選單；進入戰鬥時按鈕已經消失，空白鍵只會射擊
       (element.querySelector('.primary') ?? element.querySelector('button'))?.focus({ preventScroll: true });
