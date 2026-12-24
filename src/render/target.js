@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ease } from '../anim/motion.js';
+import { wrap } from '../math.js';
 import { merged, toon } from './toon.js';
 
 const CENTER_Y = 0.78;
@@ -68,6 +69,9 @@ export function createTargetView(target) {
       const total = Math.max(-0.5, Math.min(FALL.angle, fallen * FALL.angle + angle * (1 - 0.7 * fallen)));
       axis.set(Math.cos(heading), 0, -Math.sin(heading));
       hinge.quaternion.setFromAxisAngle(axis, total);
+      // 倒下時靶面轉向倒下的方向（正面或背面，取較近的），才會平躺而不是側著插進地板
+      const turn = wrap(heading - FACING);
+      board.rotation.y = FACING + fallen * (Math.abs(turn) > Math.PI / 2 ? wrap(turn + Math.PI) : turn);
       flash = Math.max(0, flash - dt);
       material.emissive.setScalar(flash > 0 ? 0.35 : 0);
     },

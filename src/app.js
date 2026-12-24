@@ -10,8 +10,9 @@ import { createMarker } from './render/marker.js';
 import { createStage } from './render/stage.js';
 import { createTargetView } from './render/target.js';
 import { createGame } from './sim/game.js';
+import { createTouchView } from './ui/touch-view.js';
 
-export async function createApp({ canvas }) {
+export async function createApp({ canvas, ui }) {
   const stage = createStage(canvas);
   const response = await fetch(__MODEL__);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -43,6 +44,13 @@ export async function createApp({ canvas }) {
   };
 
   const input = createInput({ canvas, getView: stage.view, getPlayer: () => player });
+  const touchView = createTouchView(ui);
+  const showMode = (mode) => {
+    document.documentElement.dataset.mode = mode;
+    touchView.setVisible(mode === 'touch');
+  };
+  input.onMode(showMode);
+  showMode(input.mode);
   stage.snap(player);
 
   let last = null;
@@ -59,6 +67,7 @@ export async function createApp({ canvas }) {
     for (const target of targets) target.update(paced);
     effects.update(paced);
     marker.update(player);
+    touchView.update(input.sticks);
     stage.follow(player, dt);
     stage.render(dt);
   });

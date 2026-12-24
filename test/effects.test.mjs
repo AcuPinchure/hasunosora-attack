@@ -98,3 +98,19 @@ test('靶子中彈時往子彈的方向晃，倒下後平躺，立起後回到�
   run(90);
   assert.ok(tilt().y > 0.999);
 });
+
+test('不論從哪個方向擊倒，靶子都平躺在地板上，不會陷進去', () => {
+  for (let i = 0; i < 16; i++) {
+    const target = { x: 0, z: 0, r: 0.42, state: 'up', stateTime: 5 };
+    const view = createTargetView(target);
+    view.hit((i * Math.PI) / 8);
+    Object.assign(target, { state: 'down', stateTime: 0 });
+    for (let n = 0; n < 60; n++) {
+      target.stateTime += FRAME;
+      view.update(FRAME);
+    }
+    view.group.updateMatrixWorld(true);
+    const { min } = new THREE.Box3().setFromObject(view.hinge, true);
+    assert.ok(min.y > -0.03, `方向 ${i}：最低點 ${min.y.toFixed(2)}`);
+  }
+});

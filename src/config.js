@@ -63,3 +63,6 @@ export const FEEL = {
   shakeSeconds: 0.12,
   tracer: 0.9, // 曳光彈的長度
 };
+
+// 觸控搖桿：半徑（CSS px），以及死區占半徑的比例
+export const TOUCH = { radius: 56, deadZone: 0.2 };

@@ -7,10 +7,12 @@ import * as esbuild from 'esbuild';
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 export const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 
+const findModel = (assets) => existsSync(assets) && readdirSync(assets).find((name) => /^ayumu\..*\.bin$/.test(name));
+
 export async function build({ outDir = DIST } = {}) {
   const assets = join(outDir, 'assets');
   mkdirSync(assets, { recursive: true });
-  const model = readdirSync(assets).find((name) => /^ayumu\..*\.bin$/.test(name));
+  const model = findModel(assets);
   if (!model) throw new Error('dist/assets/ 沒有角色檔，請先執行 npm run convert');
   await esbuild.build({
     entryPoints: [join(SRC, 'main.js'), join(SRC, 'style.css')],
@@ -28,4 +30,8 @@ export async function build({ outDir = DIST } = {}) {
   if (existsSync(license)) copyFileSync(license, join(assets, 'OFL.txt'));
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) await build();
+if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
+  // npm test 用：沒有角色檔時略過，不需要畫面的測試仍可執行
+  if (process.argv.includes('--if-converted') && !findModel(join(DIST, 'assets'))) console.log('沒有角色檔，略過打包');
+  else await build();
+}

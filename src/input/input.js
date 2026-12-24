@@ -1,42 +1,81 @@
 // 把瀏覽器的事件交給目前的操作方式，每格取一次輸入。
+// 用鍵盤或滑鼠就是 desktop，碰螢幕就是 touch，隨時可以換。
+import { TOUCH } from '../config.js';
 import { createDesktop } from './desktop.js';
+import { createSticks } from './sticks.js';
 
 const IDLE = { move: { x: 0, z: 0 }, aim: null, presses: 0, auto: false };
 
 export function createInput({ canvas, getView, getPlayer }) {
   const desktop = createDesktop();
-  const pausing = [];
+  const sticks = createSticks(TOUCH);
+  const listeners = { pause: [], mode: [] };
+  let mode = matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop';
   let enabled = true;
 
-  const reset = () => desktop.reset();
+  const reset = () => {
+    desktop.reset();
+    sticks.reset();
+  };
   const pause = () => {
     reset();
-    for (const listener of pausing) listener();
+    for (const listener of listeners.pause) listener();
   };
+  function use(next) {
+    if (mode === next) return;
+    (mode === 'touch' ? sticks : desktop).reset();
+    mode = next;
+    for (const listener of listeners.mode) listener(mode);
+  }
   const place = ({ clientX, clientY }) => {
     const { left, top, width, height } = canvas.getBoundingClientRect();
     desktop.pointer({ x: ((clientX - left) / width) * 2 - 1, y: 1 - ((clientY - top) / height) * 2 });
   };
+  const byMouse = ({ pointerType }) => pointerType === 'mouse';
 
   addEventListener('keydown', (event) => {
     if (!enabled || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (desktop.key(event.code, true, event.repeat)) event.preventDefault();
+    if (!desktop.key(event.code, true, event.repeat)) return;
+    event.preventDefault();
+    use('desktop');
   });
   addEventListener('keyup', (event) => desktop.key(event.code, false, false));
-  addEventListener('pointermove', place);
+
   canvas.addEventListener('pointerdown', (event) => {
+    if (byMouse(event)) {
+      place(event);
+      if (!enabled) return;
+      use('desktop');
+      if (event.button === 0) desktop.press();
+      return;
+    }
     if (!enabled) return;
-    place(event);
-    if (event.button === 0) desktop.press();
+    event.preventDefault();
+    use('touch');
+    sticks.down(event.pointerId, event.clientX < innerWidth / 2 ? 'move' : 'aim', event.clientX, event.clientY);
   });
+  addEventListener('pointermove', (event) => {
+    if (byMouse(event)) place(event);
+    else sticks.move(event.pointerId, event.clientX, event.clientY);
+  });
+  addEventListener('pointerup', (event) => sticks.up(event.pointerId));
+  addEventListener('pointercancel', (event) => sticks.cancel(event.pointerId));
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   addEventListener('blur', pause);
   document.addEventListener('visibilitychange', () => document.hidden && pause());
 
   return {
-    sample: () => (enabled ? desktop.sample({ view: getView(), player: getPlayer() }) : IDLE),
-    onPause: (listener) => pausing.push(listener),
+    sample() {
+      if (!enabled) return IDLE;
+      return mode === 'touch' ? sticks.sample() : desktop.sample({ view: getView(), player: getPlayer() });
+    },
+    sticks: sticks.view,
+    onPause: (listener) => listeners.pause.push(listener),
+    onMode: (listener) => listeners.mode.push(listener),
     reset,
+    get mode() {
+      return mode;
+    },
     get enabled() {
       return enabled;
     },
