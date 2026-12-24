@@ -21,6 +21,7 @@ export function createStage(canvas) {
   sun.shadow.mapSize.set(SHADOW.size, SHADOW.size);
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.02;
+  sun.shadow.intensity = 0.6;
   Object.assign(sun.shadow.camera, { left: -SHADOW.half, right: SHADOW.half, top: SHADOW.half, bottom: -SHADOW.half, near: 0.1, far: 40 });
   scene.add(new THREE.AmbientLight('#ffffff', 1.5), sun, sun.target);
 

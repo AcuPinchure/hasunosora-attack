@@ -47,3 +47,23 @@ test('第一次點擊後聲音啟用，暫停時停止、繼續後恢復', { ski
   await page.waitForFunction(() => window.__app.audio.state === 'running');
   assert.deepEqual(errors, []);
 });
+
+test('戰鬥中的繪製次數不超過 80，換場地後不增加', { skip }, async (t) => {
+  const { page, errors } = await play(t);
+  await page.mouse.move(900, 300);
+  await page.keyboard.down('KeyA');
+  let most = 0;
+  for (let i = 0; i < 12; i++) {
+    await page.mouse.down();
+    await page.mouse.up();
+    await pause(60);
+    most = Math.max(most, await page.evaluate(() => window.__app.stage.renderer.info.render.calls));
+  }
+  assert.ok(most > 5 && most <= 80, `${most}`);
+  const memory = () => page.evaluate(() => { const { geometries, textures } = window.__app.stage.renderer.info.memory; return [geometries, textures]; });
+  const before = await memory();
+  for (let i = 0; i < 3; i++) await page.evaluate(() => ['pause', 'restart'].forEach((action) => window.__app.flow.send(action)));
+  await pause(200);
+  assert.deepEqual(await memory(), before);
+  assert.deepEqual(errors, []);
+});

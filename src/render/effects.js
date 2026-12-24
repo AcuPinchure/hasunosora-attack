@@ -76,8 +76,8 @@ export function createEffects({ scene, camera }) {
 
   // 曳光彈：頭在原點，往 -Z 拖出長度 1
   const streak = merged([
-    [new THREE.CylinderGeometry(0.02, 0.004, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), '#ffe38a'],
-    [new THREE.SphereGeometry(0.026, 8, 6).scale(1, 1, 0.06), '#ffffff'],
+    [new THREE.CylinderGeometry(0.026, 0.005, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), '#ff9d2e'],
+    [new THREE.SphereGeometry(0.034, 8, 6).scale(1, 1, 0.1), '#fff6c8'],
   ]);
   const tracers = new THREE.InstancedMesh(streak, glow({ vertexColors: true }), POOL.tracers);
   tracers.frustumCulled = false;
