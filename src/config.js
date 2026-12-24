@@ -19,13 +19,13 @@ export const MORPHS = {
 export const CAMERA = { yawDeg: 45, pitchDeg: 30, viewHeight: 7.4, lookY: 0.5, follow: 10 };
 
 export const ARENA = { size: 30, spawn: { x: 0, z: 0, heading: Math.PI / 4 } };
-export const PLAYER = { speed: 4, accelTime: 0.1, radius: 0.3, hp: 100, testDamage: 20 };
+export const PLAYER = { speed: 3, accelTime: 0.1, radius: 0.3, hp: 100, testDamage: 20 };
 
 export const MAX_STEP = 1 / 60; // 規則一次最多計算這麼久，較長的一格會切開
 export const MAX_FRAME = 0.1; // 卡頓時最多補算這麼久
 
 export const GAIT = {
-  cycle: [0.53, 1.1], // 一個循環（左右各一步）前進的距離：慢速、全速
+  cycle: [0.53, 0.95], // 一個循環（左右各一步）前進的距離：慢速、全速
   reach: 0.18, // 著地的腳前後各伸多遠。距離固定，所以全速時有一段騰空
   lift: [0.04, 0.09],
   maxTwist: Math.PI / 4, // 穩定時上半身最多相對骨盆扭轉 45 度

@@ -11,7 +11,7 @@ const STIFFNESS = 90; // 約每秒 1.5 下
 const DAMPING = 6.5;
 const STEP = 1 / 60; // 每次最多計算這麼久，切得夠細才穩定
 const MAX_DT = 1;
-const JUMP = 12; // 比這更快（world unit／秒）就是瞬間移動，不算在內。全速跑是 4
+const JUMP = 12; // 比這更快（world unit／秒）就是瞬間移動，不算在內。全速跑是 3
 const SPIN = 6; // 轉身的影響最多算到這麼快（rad／秒），瞄準甩動時頭髮才不會亂飛
 
 export function createSway(mesh) {

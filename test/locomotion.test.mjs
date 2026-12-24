@@ -131,9 +131,9 @@ test('站姿與跑姿都是有限值，只用到存在的骨頭', async () => {
 test('全速跑時頭髮仍會擺動', async () => {
   const mesh = await makeMesh();
   const hero = createHero(mesh);
-  const player = { x: 0, z: 0, vx: 0, vz: 4, aim: 0, state: 'active', stateTime: 1 };
+  const player = { x: 0, z: 0, vx: 0, vz: PLAYER.speed, aim: 0, state: 'active', stateTime: 1 };
   for (let i = 0; i < 60; i++) {
-    player.z += 4 * FRAME;
+    player.z += PLAYER.speed * FRAME;
     hero.update(player, FRAME);
   }
   const swing = Math.max(...rigOf(mesh).hair.strands.map((strand) => strand.swing.length()));
@@ -147,7 +147,7 @@ test('起步與停下的每一格，骨頭都不會突然跳動', async () => {
   const player = { x: 0, z: 0, vx: 0, vz: 0, aim: 0, state: 'active', stateTime: 1 };
   let last = null;
   for (let i = 0; i < 180; i++) {
-    const target = i > 30 && i < 100 ? 4 : 0;
+    const target = i > 30 && i < 100 ? PLAYER.speed : 0;
     player.vz += Math.max(-40 / 120, Math.min(40 / 120, target - player.vz));
     player.z += player.vz * FRAME;
     hero.update(player, FRAME);

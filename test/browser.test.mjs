@@ -32,7 +32,7 @@ const ready = async (options) => {
 };
 const playerOf = (page) => page.evaluate(() => ({ ...window.__app.game.player }));
 
-test('按住 D 時角色往畫面右方跑，速度是每秒 4 單位', { skip }, async () => {
+test('按住 D 時角色往畫面右方跑，速度是每秒 3 單位', { skip }, async () => {
   const { page, errors, close } = await ready();
   await page.keyboard.down('KeyD');
   await pause(300);
@@ -40,7 +40,7 @@ test('按住 D 時角色往畫面右方跑，速度是每秒 4 單位', { skip }
   await pause(800);
   const [to, end] = await page.evaluate(() => [{ ...window.__app.game.player }, performance.now()]);
   const speed = Math.hypot(to.x - from.x, to.z - from.z) / ((end - start) / 1000);
-  assert.ok(Math.abs(speed - 4) < 0.3, `${speed}`);
+  assert.ok(Math.abs(speed - 3) < 0.25, `${speed}`);
   assert.ok(to.x > from.x && to.z < from.z);
   assert.deepEqual(errors, []);
   await close();

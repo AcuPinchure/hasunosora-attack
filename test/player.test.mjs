@@ -15,7 +15,7 @@ function walk(player, move, seconds, arena = open) {
 test('0.1 秒到全速，放開 0.1 秒停下', () => {
   const player = start();
   walk(player, { x: 1, z: 0 }, 0.1);
-  assert.ok(Math.abs(speedOf(player) - 4) < 0.01);
+  assert.ok(Math.abs(speedOf(player) - 3) < 0.01);
   walk(player, { x: 0, z: 0 }, 0.1);
   assert.ok(speedOf(player) < 1e-9);
 });
@@ -37,7 +37,7 @@ test('斜向撞牆會沿牆滑動，不會卡住或穿過', () => {
   const player = start(4, 0);
   walk(player, { x: Math.SQRT1_2, z: Math.SQRT1_2 }, 1, arena);
   assert.ok(Math.abs(player.x - 4.7) < 1e-9);
-  assert.ok(player.z > 2.5, `沿牆只走了 ${player.z}`);
+  assert.ok(player.z > 1.9, `沿牆只走了 ${player.z}`);
   assert.ok(Math.abs(player.vx) < 1e-9);
 });
 
