@@ -51,7 +51,7 @@ test('每種聲音都算得出來：有聲音、不爆音、結尾歸零', () =>
     assert.ok(peak > 0.1 && peak <= 1, `${name} ${peak}`);
     assert.ok(Math.abs(data.at(-1)) < 0.02, name);
   }
-  assert.deepEqual(Object.keys(SOUNDS).sort(), ['button', 'clear', 'down', 'hit', 'hurt', 'shell', 'shot', 'targetDown']);
+  assert.deepEqual(Object.keys(SOUNDS).sort(), ['batHit', 'batSwing', 'button', 'clear', 'down', 'finisher', 'hit', 'hurt', 'overheat', 'saberHit', 'saberSwing', 'shell', 'shot', 'targetDown']);
   assert.ok(SOUNDS.shot.seconds <= 0.2);
 });
 

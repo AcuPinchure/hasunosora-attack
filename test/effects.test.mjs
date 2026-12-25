@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { FEEL } from '../src/config.js';
 import { createEffects, createHitStop } from '../src/render/effects.js';
+import { createMarker } from '../src/render/marker.js';
 import { createShake } from '../src/render/shake.js';
 import { createTargetView } from '../src/render/target.js';
 
@@ -58,13 +59,66 @@ test('特效在 1 秒內全部消失', () => {
   assert.equal(effects.alive(), 0);
 });
 
-test('命中停頓：凍結期間回傳 0，之後恢復，總共只少 0.04 秒', () => {
+test('停頓：lag 先增加再追回 0，不為負；時間的總和不變', () => {
   const stop = createHitStop();
-  assert.equal(stop.take(FRAME), FRAME);
-  stop.hit();
-  let total = 0;
-  for (let i = 0; i < 6; i++) total += stop.take(FRAME);
-  assert.ok(Math.abs(total - (6 * FRAME - FEEL.hitStop)) < 1e-9);
+  assert.equal(stop.update(FRAME), FRAME);
+  stop.renew(0.06);
+  stop.hit(0.05);
+  let [total, most] = [0, 0];
+  for (let i = 0; i < 20; i++) {
+    const paced = stop.update(FRAME);
+    assert.ok(paced >= 0 && stop.lag >= 0);
+    total += paced;
+    most = Math.max(most, stop.lag);
+    if (i === 1) assert.ok(total < 1e-9, '一開始完全停住');
+    if (i * FRAME > 0.05 + 0.12 + 2 * FRAME) assert.equal(stop.lag, 0);
+  }
+  assert.ok(Math.abs(most - 0.05) < 0.01);
+  assert.ok(Math.abs(total - 20 * FRAME) < 1e-9);
+});
+
+test('連續命中很多次，停頓總和不超過這一擊的上限', () => {
+  for (const limit of [0.06, 0.12]) {
+    const stop = createHitStop();
+    stop.renew(limit);
+    let most = 0;
+    for (let i = 0; i < 30; i++) {
+      stop.hit(limit);
+      stop.update(FRAME);
+      most = Math.max(most, stop.lag);
+    }
+    assert.ok(most <= limit + 1e-9, `${most}`);
+    assert.ok(stop.lag < 1e-9);
+  }
+});
+
+test('衝擊波與劍的閃光會消失，物件數量不增加', () => {
+  const { scene, effects } = make();
+  const count = scene.children.length;
+  for (let i = 0; i < 30; i++) {
+    effects.ring({ x: 0, y: 0, z: 0 }, '#ee879d', 1);
+    effects.slash({ x: 0, y: 0.7, z: 0 }, 1);
+  }
+  assert.ok(effects.alive() > 0);
+  for (let i = 0; i < 60; i++) effects.update(FRAME);
+  assert.equal(effects.alive(), 0);
+  effects.ring({ x: 0, y: 0, z: 0 }, '#ee879d', 1);
+  effects.reset();
+  assert.equal(effects.alive(), 0);
+  assert.equal(scene.children.length, count);
+});
+
+test('圓弧顯示熱度與剩餘冷卻，過熱時變色，都為 0 時隱藏', () => {
+  const marker = createMarker();
+  const player = { x: 0, z: 0, aim: 0, state: 'active' };
+  const show = (status) => (marker.update(player, { heat: 0, overheated: false, wait: 0, ...status }), marker.arc);
+  assert.equal(show({}).share, 0);
+  assert.equal(show({}).visible, false);
+  const { color } = show({ heat: 0.5 });
+  assert.equal(show({ heat: 0.5 }).share, 0.5);
+  assert.notEqual(show({ heat: 0.5, overheated: true }).color, color);
+  assert.equal(show({ wait: 0.25 }).share, 0.25);
+  assert.equal(show({ wait: 0.25 }).visible, true);
 });
 
 test('震動會停下來；設為關時鏡頭完全不動', () => {

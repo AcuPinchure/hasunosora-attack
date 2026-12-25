@@ -20,6 +20,12 @@ const tone = (t, frequency) => Math.sin(TAU * frequency * t);
 const slide = (t, high, low, speed) => Math.sin(TAU * (low * t + (high - low) * speed * (1 - Math.exp(-t / speed))));
 const notes = (t, list, length) => list.reduce((sum, [start, frequency]) => (t < start ? sum : sum + (tone(t - start, frequency) + 0.35 * tone(t - start, frequency * 2)) * fall(t - start, length)), 0);
 
+// 把噪音磨柔：share 越小越低沉。每次由 t 為 0 重新開始
+function soft() {
+  let value = 0;
+  return (t, noise, share) => (value = (t === 0 ? 0 : value) + (noise - (t === 0 ? 0 : value)) * share);
+}
+
 export const SOUNDS = {
   // 短而清脆：一瞬間的噪音，加上往下滑的低音作為力道
   shot: sound(0.14, 0.85, (t, noise) => 0.75 * noise * fall(t, 0.016) + 0.75 * slide(t, 760, 130, 0.022) * fall(t, 0.038) + 0.18 * noise * fall(t, 0.05)),
@@ -29,9 +35,28 @@ export const SOUNDS = {
   hurt: sound(0.24, 0.55, (t) => slide(t, 620, 240, 0.08) * fall(t, 0.09) + 0.3 * Math.sign(tone(t, 180)) * fall(t, 0.05)),
   down: sound(0.95, 0.45, (t) => notes(t, [[0, 523], [0.17, 440], [0.34, 349], [0.52, 262]], 0.16)),
   clear: sound(1.3, 0.38, (t) => notes(t, [[0, 523], [0.11, 659], [0.22, 784], [0.36, 1047], [0.36, 1319]], 0.26)),
+  // 光劍：電流的嗡鳴往上掃過，砍中時清亮的滋一聲
+  saberSwing: sound(0.26, 0.5, (() => {
+    const air = soft();
+    return (t, noise) => {
+      const swell = Math.sin(Math.PI * Math.min(1, t / 0.24)) ** 1.5;
+      const hum = Math.sign(slide(t, 95, 190, 0.09)) * 0.28 + slide(t, 190, 420, 0.1) * 0.6;
+      return swell * (hum + 1.6 * air(t, noise, 0.35));
+    };
+  })()),
+  saberHit: sound(0.26, 0.7, (t, noise) => 0.6 * noise * fall(t, 0.012) + 0.55 * slide(t, 2600, 700, 0.03) * fall(t, 0.05) + 0.35 * Math.sign(tone(t, 130)) * noise * fall(t, 0.07) + 0.4 * slide(t, 260, 90, 0.05) * fall(t, 0.08)),
+  // 球棒：低沉的破風聲，打中時厚實的一聲與木頭的脆響
+  batSwing: sound(0.3, 1, (() => {
+    const air = soft();
+    return (t, noise) => Math.sin(Math.PI * Math.min(1, t / 0.28)) ** 2 * (3.2 * air(t, noise, 0.12) + 0.2 * slide(t, 170, 80, 0.1));
+  })()),
+  batHit: sound(0.32, 0.9, (t, noise) => 0.7 * noise * fall(t, 0.007) + 0.9 * slide(t, 240, 62, 0.03) * fall(t, 0.09) + 0.55 * (tone(t, 640) + 0.5 * tone(t, 1130)) * fall(t, 0.022)),
+  // 第三擊：低音往下重重一沉
+  finisher: sound(0.6, 0.85, (t, noise) => 0.9 * slide(t, 190, 38, 0.07) * fall(t, 0.2) + 0.45 * noise * fall(t, 0.03) + 0.3 * slide(t, 1500, 300, 0.09) * fall(t, 0.12)),
+  overheat: sound(0.55, 0.45, (t, noise) => 0.5 * noise * fall(t, 0.16) + (t % 0.16 < 0.09 && t < 0.42 ? 0.4 * tone(t, 880) : 0)),
   button: sound(0.09, 0.4, (t) => slide(t, 700, 980, 0.02) * fall(t, 0.022)),
 };
-const VARY = { shot: 0.06, shell: 0.12, hit: 0.05 }; // 每次播放的音高隨機變化，連射才不單調
+const VARY = { shot: 0.06, shell: 0.12, hit: 0.05, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06 }; // 每次播放的音高隨機變化，連射才不單調
 
 export function createAudio(makeContext) {
   let context = null;

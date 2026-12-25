@@ -1,4 +1,5 @@
 // 載入素材、主迴圈，並把流程、規則、畫面與輸入接起來。
+import { Vector3 } from 'three';
 import { createHero } from './anim/hero.js';
 import { createAudio } from './audio.js';
 import { decodeChar } from './char-format.js';
@@ -11,6 +12,7 @@ import { createField } from './render/field.js';
 import { createMarker } from './render/marker.js';
 import { createOrbitInput, createPreview } from './render/preview.js';
 import { createStage } from './render/stage.js';
+import { createGhosts, createTrail } from './render/trail.js';
 import { createTargetView } from './render/target.js';
 import { SHAKES, createSave } from './save.js';
 import { createGame } from './sim/game.js';
@@ -96,6 +98,9 @@ export function createApp({ canvas, ui }) {
   const effects = createEffects(stage);
   const hitStop = createHitStop();
   stage.scene.add(createField().group, marker.group, ...targets.map(({ group }) => group));
+  // 光劍用代表色，球棒是偏白的風切
+  const trails = { saber: createTrail(stage.scene, COLORS.ayumu), bat: createTrail(stage.scene, '#f7b7c6', { strength: 0.85 }) };
+  let ghosts = null;
   let hero = null;
   let game = null;
   let titleTime = 0;
@@ -119,13 +124,23 @@ export function createApp({ canvas, ui }) {
   // 規則發生的事 → 畫面。hero 更新之後才呼叫，槍口的位置才是這一格的
   const show = {
     shot({ hand }) {
+      hitStop.renew(FEEL.hitStop);
       effects.shell(hero.muzzle(hand), game.player.aim);
       stage.shake.kick(FEEL.shakeShot);
     },
-    hit({ enemy, x, z, heading }) {
+    swing({ step }) {
+      hitStop.renew(FEEL.meleeStop[step - 1]);
+      trails[weapon].begin();
+    },
+    hit({ enemy, x, z, heading, step }) {
       targets[enemy].hit(heading);
-      effects.spark({ x, y: WEAPON.muzzleHeight, z }, 1);
-      hitStop.hit();
+      const at = { x, y: WEAPON.muzzleHeight, z };
+      effects.spark(at, step === 3 ? 1.5 : 1);
+      hitStop.hit(step ? FEEL.meleeStop[step - 1] : FEEL.hitStop);
+      if (!step) return;
+      stage.shake.kick(FEEL.shakeMelee[weapon][step - 1]);
+      if (weapon === 'saber') effects.slash(at, step === 3 ? 1.5 : 1);
+      else effects.ring(at, step === 3 ? '#ffffff' : '#ffd9e2', step === 3 ? 1.7 : 1);
     },
     wall: ({ x, z }) => effects.spark({ x, y: WEAPON.muzzleHeight, z }, 0.5),
     hurt() {
@@ -137,10 +152,17 @@ export function createApp({ canvas, ui }) {
     downShown: () => flow.send('downShown'),
   };
 
+  function clearEffects() {
+    effects.reset();
+    hitStop.reset();
+    ghosts.reset();
+    for (const trail of Object.values(trails)) trail.reset();
+  }
+
   function startLevel() {
     game = createGame({ weapon });
     game.targets.forEach((target, i) => targets[i].bind(target));
-    effects.reset();
+    clearEffects();
     hero.equip(weapon);
     hero.reset();
     stage.look();
@@ -152,27 +174,48 @@ export function createApp({ canvas, ui }) {
     inLevel = false;
     hero.equip('pistol'); // 標題的姿勢是為雙槍設計的
     hero.reset();
-    effects.reset();
+    clearEffects();
     marker.group.visible = false;
     stage.look(TITLE.view);
     stage.snap(TITLE.hero);
   }
 
-  const SOUND = new Set(['shot', 'hit', 'targetDown', 'hurt', 'down', 'clear']);
+  const SOUND = new Set(['shot', 'targetDown', 'hurt', 'down', 'clear', 'overheat']);
+  const soundsOf = ({ type, step }) => {
+    if (type === 'shot') return ['shot', 'shell'];
+    if (type === 'swing') return step === 3 ? [`${weapon}Swing`, 'finisher'] : [`${weapon}Swing`];
+    if (type === 'hit') return [step ? `${weapon}Hit` : 'hit'];
+    return SOUND.has(type) ? [type] : [];
+  };
+
+  // 第三擊旋身時每隔一段時間留下一個殘影
+  const GHOST_EVERY = 0.05;
+  let sinceGhost = 0;
+  function strike(dt) {
+    if (!hero.cutting) return;
+    trails[weapon].sample(hero.blade());
+    sinceGhost += dt;
+    if (weapon !== 'saber' || game.player.swing?.step !== 3 || game.player.swing.time > 0.26 || sinceGhost < GHOST_EVERY) return;
+    sinceGhost = 0;
+    ghosts.drop();
+  }
 
   // 推進一格：規則、角色、特效都在同一格更新，按下去的下一個畫面就看得到結果
   function step(dt, sample) {
     const events = game.step(dt, sample);
     for (const { type, hand } of events) if (type === 'shot') hero.kick(hand);
-    for (const { type } of events) if (SOUND.has(type)) audio.play(type);
-    if (events.some(({ type }) => type === 'shot')) audio.play('shell');
-    hero.update(game.player, dt);
+    // 同一格打中很多個時，同樣的聲音只播一次
+    for (const name of new Set(events.flatMap(soundsOf))) audio.play(name);
+    hero.update(game.player, dt, hitStop.lag);
     for (const event of events) show[event.type]?.(event);
     effects.sync(game.bullets, hero.muzzle);
-    const paced = hitStop.take(dt);
+    strike(dt);
+    const paced = hitStop.update(dt);
+    trails[weapon]?.update(paced);
+    ghosts.update(paced);
     for (const target of targets) target.update(paced);
     effects.update(paced);
-    marker.update(game.player);
+    marker.update(game.player, game.status);
     hud.update(game);
     stage.follow(game.player, dt);
   }
@@ -203,6 +246,7 @@ export function createApp({ canvas, ui }) {
       mesh.group.children[0].castShadow = true;
       hero = createHero(mesh);
       stage.scene.add(hero.group);
+      ghosts = createGhosts(stage.scene, mesh, COLORS.ayumu, stage.camera.getWorldDirection(new Vector3()));
       startLevel();
       step(0.6, { move: { x: 0, z: 0 }, aim: Math.PI / 4, presses: 0, held: false, auto: false });
       picture = stage.snapshot(480, 270);
@@ -276,6 +320,12 @@ export function createApp({ canvas, ui }) {
     flow, i18n, save, stage, input, effects, audio, step, preview,
     get weapon() {
       return weapon;
+    },
+    get trail() {
+      return trails[weapon];
+    },
+    get ghosts() {
+      return ghosts;
     },
     get hero() {
       return hero;

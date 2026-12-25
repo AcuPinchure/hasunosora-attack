@@ -1,9 +1,9 @@
 // 曳光彈、彈殼與命中的火花。全部事先建立並重複使用，射擊時不產生新物件。
 import * as THREE from 'three';
-import { FEEL } from '../config.js';
+import { COLORS, FEEL } from '../config.js';
 import { merged, toon } from './toon.js';
 
-const POOL = { tracers: 16, shells: 24, stars: 12, bits: 72 };
+const POOL = { tracers: 16, shells: 24, stars: 12, bits: 72, cuts: 16, rings: 4 };
 const GRAVITY = 9;
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -13,17 +13,40 @@ const size = new THREE.Vector3();
 const euler = new THREE.Euler();
 const UP = new THREE.Vector3(0, 1, 0);
 
-// 命中時靶子與特效短暫停住。take(dt) 回傳它們這一格該前進的時間
+const CATCH_UP = 0.12; // 停頓結束後，追回進度的秒數
+
+// 命中停頓：畫面短暫停住，規則的時間照走。lag 為畫面目前落後多少，停完後平順追回 0
 export function createHitStop() {
   let left = 0;
+  let budget = 0; // 這一擊還能再停多久
+  let peak = 0;
+  let lag = 0;
   return {
-    hit() {
-      left = FEEL.hitStop;
+    // 新的一次攻擊，limit 為這次總共最多停多久
+    renew(limit) {
+      budget = limit;
     },
-    take(dt) {
+    hit(seconds) {
+      const more = Math.min(Math.max(0, seconds - left), budget);
+      left += more;
+      budget -= more;
+    },
+    // 回傳畫面這一格該前進的時間
+    update(dt) {
       const held = Math.min(left, dt);
       left -= held;
-      return dt - held;
+      lag += held;
+      if (left > 0) return dt - held;
+      if (held > 0) peak = lag;
+      const back = Math.min(lag, ((dt - held) * peak) / CATCH_UP);
+      lag = lag - back < 1e-9 ? 0 : lag - back;
+      return dt - held + back;
+    },
+    get lag() {
+      return lag;
+    },
+    reset() {
+      left = budget = peak = lag = 0;
     },
   };
 }
@@ -71,7 +94,10 @@ function starGeometry(points, inner) {
   return new THREE.ShapeGeometry(shape);
 }
 
-export function createEffects({ scene, camera }) {
+const RING = 0.32; // 衝擊波的秒數
+const ringGeometry = new THREE.RingGeometry(0.78, 1, 48).rotateX(-Math.PI / 2);
+
+export function createEffects({ scene, camera, color = COLORS.ayumu }) {
   const glow = (options) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, ...options });
 
   // 曳光彈：頭在原點，往 -Z 拖出長度 1
@@ -90,6 +116,20 @@ export function createEffects({ scene, camera }) {
   const core = starGeometry(6, 0.42).scale(0.62, 0.62, 1).translate(0, 0, 0.02);
   const stars = createSwarm(scene, merged([[burst, '#ffb03b'], [core, '#ffffff']]), glow({ vertexColors: true, depthTest: false }), POOL.stars);
   const bits = createSwarm(scene, starGeometry(4, 0.35), glow({ color: '#ffd75e' }), POOL.bits);
+
+  // 劍的命中閃光：又細又長的四角星，外圈粉色、內圈白色
+  const thin = (scale, z) => starGeometry(2, 0.09).scale(scale * 1.6, scale, 1).translate(0, 0, z);
+  const cuts = createSwarm(scene, merged([[thin(1, 0), color], [thin(0.72, 0.02), '#ffffff']]), glow({ vertexColors: true, depthTest: false, toneMapped: false }), POOL.cuts);
+
+  // 衝擊波：貼著地板往外擴大的圓環
+  const rings = Array.from({ length: POOL.rings }, () => {
+    const mesh = new THREE.Mesh(ringGeometry, glow({ transparent: true, depthWrite: false, toneMapped: false }));
+    mesh.visible = false;
+    mesh.renderOrder = 3;
+    scene.add(mesh);
+    return { mesh, age: 0, size: 1 };
+  });
+  let nextRing = 0;
 
   const known = new Map(); // 子彈 id → 離開槍口時的位置
   let shown = [];
@@ -147,7 +187,31 @@ export function createEffects({ scene, camera }) {
       }
     },
 
+    // 球棒的衝擊波
+    ring({ x, z }, tint, strength) {
+      const ring = rings[nextRing];
+      nextRing = (nextRing + 1) % rings.length;
+      Object.assign(ring, { age: 0, size: 1.1 * strength });
+      ring.mesh.position.set(x, 0.03, z);
+      ring.mesh.material.color.set(tint);
+      ring.mesh.visible = true;
+    },
+
+    // 光劍砍中的閃光：一道斜斜的長光
+    slash(at, strength) {
+      const still = new THREE.Vector3();
+      cuts.add({ at, speed: still, life: 0.16, size: 0.62 * strength, spin: Math.PI / 2 + (Math.random() - 0.5) * 1.6 });
+    },
+
     update(dt) {
+      for (const ring of rings) {
+        if (!ring.mesh.visible) continue;
+        ring.age += dt;
+        const share = Math.min(1, ring.age / RING);
+        ring.mesh.visible = share < 1;
+        ring.mesh.scale.setScalar(ring.size * (0.25 + 0.75 * (1 - (1 - share) ** 3)));
+        ring.mesh.material.opacity = 0.85 * (1 - share) ** 1.5;
+      }
       shells.update(dt, (item, age, step) => {
         item.speed.y -= GRAVITY * step;
         item.at.addScaledVector(item.speed, step);
@@ -163,6 +227,10 @@ export function createEffects({ scene, camera }) {
         faceCamera(item);
         return item.size * (age < 0.25 ? 0.6 + 1.6 * age : 1 - (age - 0.25) / 0.75);
       });
+      cuts.update(dt, (item, age) => {
+        faceCamera(item);
+        return item.size * (age < 0.3 ? 0.5 + age / 0.6 : (1 - age) / 0.7);
+      });
       bits.update(dt, (item, age, step) => {
         item.speed.y -= GRAVITY * 0.6 * step;
         item.at.addScaledVector(item.speed, step);
@@ -177,6 +245,6 @@ export function createEffects({ scene, camera }) {
       this.update(10);
     },
 
-    alive: () => shells.alive() + stars.alive() + bits.alive(),
+    alive: () => shells.alive() + stars.alive() + bits.alive() + cuts.alive() + rings.filter(({ mesh }) => mesh.visible).length,
   };
 }

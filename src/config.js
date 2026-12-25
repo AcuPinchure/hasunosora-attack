@@ -92,7 +92,8 @@ export const ACTS = { spawn: 0.6, down: 1.5, cheer: 1.5 };
 
 // 射擊與命中的手感
 export const FEEL = {
-  hitStop: 0.04, // 命中時靶子與特效停頓的秒數
+  hitStop: 0.04, // 子彈命中時畫面停頓的秒數
+  meleeStop: [0.06, 0.06, 0.12], // 近戰每一擊總共最多停頓多久
   raisedSeconds: 0.8, // 停火多久後才收回槍。比連點的間隔長，手臂才不會上上下下
   lowerSeconds: 0.25, // 收回槍需要的秒數。舉槍沒有過渡，開火的同一格就舉平
   recoil: 0.35, // 後座力讓手臂抬起的角度
@@ -101,6 +102,7 @@ export const FEEL = {
   flashSeconds: 0.05,
   shakeShot: 0.025, // 鏡頭震動的距離
   shakeHurt: 0.09,
+  shakeMelee: { saber: [0.03, 0.03, 0.07], bat: [0.07, 0.07, 0.15] }, // 近戰命中時的震動，球棒比較重
   shakeSeconds: 0.12,
   tracer: 0.9, // 曳光彈的長度
 };

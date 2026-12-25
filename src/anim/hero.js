@@ -9,7 +9,7 @@ import { measureBody } from './body.js';
 import { faceMorphs } from './face.js';
 import { CARRY, holdWeapon, raisedAt, recoilAt } from './hold.js';
 import { createHips, ready, scurry } from './locomotion.js';
-import { lengthOf, recovered, swing } from './melee.js';
+import { cutting, lengthOf, recovered, swing } from './melee.js';
 import { ease, wave } from './motion.js';
 import { applyPose, blendPose, rigOf } from './pose.js';
 import { createSway } from './sway.js';
@@ -110,6 +110,7 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       strike = null;
       return null;
     }
+    now.pose = t; // 姿勢演到哪裡
     const pose = swing(weapon, step, t, context);
     const back = recovered(step, t);
     const { feet, y, z } = blendPose(pose, plain, Math.max(back, now.legs));
@@ -166,6 +167,11 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       return { from, to };
     },
 
+    // 正在揮出，要畫刀光
+    get cutting() {
+      return strike !== null && cutting(weapon, strike.swing.step, strike.pose);
+    },
+
     // lag 為命中停頓累積的秒數：只有揮擊的姿勢晚一點，規則的時間照常走
     update(player, dt, lag = 0) {
       clock += dt;
@@ -188,7 +194,7 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
         seen = player.swing;
         from = this.pose;
         [change, since] = [STRIKE, player.swing.time];
-        strike = { swing: player.swing, time: 0, lag: 0, legs: 0, hurry: 0 };
+        strike = { swing: player.swing, time: 0, lag: 0, legs: 0, hurry: 0, pose: 0 };
       }
       let pose = ACT[state]?.(player.stateTime, context) ?? blendPose(ready(clock, context), scurry(context), share);
       pose.hands = holdWeapon(weapon, {

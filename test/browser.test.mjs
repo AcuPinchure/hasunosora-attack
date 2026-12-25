@@ -134,6 +134,29 @@ test('衝鋒槍按住連射、雙槍只有一發；暫停或在視窗外放開�
   assert.equal(await shots(), after);
 });
 
+test('光劍三擊：畫面上有刀光與殘影；途中重新開始並換成雙槍，不留下任何東西', { skip }, async (t) => {
+  const { page, errors } = await play(t, { weapon: 'saber' });
+  await page.mouse.move(900, 300);
+  const seen = { trail: 0, ghosts: 0 };
+  for (let i = 0; i < 50 && !seen.ghosts; i++) {
+    await page.mouse.down();
+    await page.mouse.up();
+    await pause(30);
+    const now = await page.evaluate(() => ({ trail: __app.trail.edge().length, ghosts: __app.ghosts.alive() }));
+    for (const key of Object.keys(seen)) seen[key] = Math.max(seen[key], now[key]);
+  }
+  assert.ok(seen.trail > 5 && seen.ghosts > 0, JSON.stringify(seen));
+  const left = await page.evaluate(() => {
+    const { flow, save, trail } = __app; // 光劍的刀光
+    ['pause', 'changeWeapon'].forEach((action) => flow.send(action));
+    save.update({ weapon: 'pistol' });
+    flow.send('depart');
+    return { trail: trail.edge().length, ghosts: __app.ghosts.alive(), guns: Object.keys(__app.hero.guns).sort(), swing: __app.game.player.swing };
+  });
+  assert.deepEqual(left, { trail: 0, ghosts: 0, guns: ['L', 'R'], swing: null });
+  assert.deepEqual(errors, []);
+});
+
 test('按著右鍵時，左鍵每一下都打出一發', { skip }, async (t) => {
   const { page } = await play(t);
   await countShots(page);

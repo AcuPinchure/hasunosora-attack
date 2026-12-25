@@ -148,6 +148,10 @@ export function swing(id, step, t, { body, twist: hips = 0 }) {
   };
 }
 
+// 每一擊畫出刀光的時間：舉起武器之後到揮完
+const CUTS = { saber: [[0.03, 0.17], [0.03, 0.17], [0.05, 0.4]], bat: [[0.05, 0.22], [0.05, 0.22], [0.06, 0.44]] };
+export const cutting = (id, step, t) => t >= CUTS[id][step - 1][0] && t <= CUTS[id][step - 1][1];
+
 const RECOVER = 0.3; // 演出結束後，回到平時姿勢的秒數
 export const lengthOf = (step) => MELEE.shown[step - 1] + RECOVER;
 // 回到平時姿勢的程度
