@@ -4,7 +4,7 @@
 //   at        握把的位置（world unit），以 space 決定的座標表示
 //   dir, up   槍管或刀身的方向，以及它的上方
 //   space     chest：跟著上半身轉與彎（預設）；aim：只跟著上半身左右轉，前傾時槍仍保持水平；
-//             body：角色區域座標，原點在兩腳之間的地板
+//             front：位置跟著上半身，方向以角色的正面為準；body：角色區域座標，原點在兩腳之間的地板
 //   left      左手扶著武器的程度 0..1，其餘用 bones 的角度
 //   pole      右手肘往哪個方向彎，預設往外往下
 import * as THREE from 'three';
@@ -100,9 +100,12 @@ export function placeHands({ bones }, arms, mount, hands, scale) {
     point.fromArray(hand.at).divideScalar(scale);
     orient(hand.dir, hand.up, turn);
     if (hand.space !== 'body') {
-      const base = hand.space === 'aim' ? yaw : chestTurn;
-      point.applyQuaternion(base).add(goal.setFromMatrixPosition(chest));
-      turn.premultiply(base);
+      if (hand.space !== 'front') {
+        const base = hand.space === 'aim' ? yaw : chestTurn;
+        point.applyQuaternion(base);
+        turn.premultiply(base);
+      }
+      point.add(goal.setFromMatrixPosition(chest));
     }
     at.addScaledVector(point, share);
     if (sum === 0) goalTurn.copy(turn);
@@ -122,6 +125,10 @@ export function placeHands({ bones }, arms, mount, hands, scale) {
   // 左手：握住實際的武器（手伸不到時武器會比目標近）
   frameOf(arms.右.wrist, matrix);
   const grip = mount.left.clone().multiplyScalar(mount.scale).applyQuaternion(mount.turn).add(mount.at).applyMatrix4(matrix);
-  solve(arms.左, grip, arms.左.fore + PALM, point.copy(POLE.左).applyQuaternion(chestTurn));
-  bendTo(arms.左, Math.min(1, total) * left, null);
+  // 放開的途中，手由握把平順移到原本姿勢的位置；直接混合角度的話手臂會翻轉
+  frameOf(arms.左.wrist, matrix);
+  const free = arms.左.wrist.position.clone().setLength(PALM).applyMatrix4(matrix);
+  const share = Math.min(1, total) * left;
+  solve(arms.左, free.lerp(grip, share), arms.左.fore + PALM, point.copy(POLE.左).applyQuaternion(chestTurn));
+  bendTo(arms.左, Math.min(1, share * 2), null);
 }

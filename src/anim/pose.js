@@ -1,6 +1,7 @@
 // 姿勢的混合與套用。
 //
-// Pose = { x, y, z, lift, pitch, roll, bones, feet, morphs }
+// Pose = { turn, x, y, z, lift, pitch, roll, bones, feet, morphs }
+//   turn         整個人相對於骨盆原本的朝向轉的角度，由 hero.js 套用，可省略
 //   x            身體左右移動，正值為她的左邊，可省略
 //   y            身體升降（world unit），0 為站直
 //   z            身體前後移動，可省略
@@ -16,7 +17,7 @@
 // 裙骨的角度是額外的掀起量：蓋住大腿所需的角度由 applyPose 依實際的腿加上。頭髮也由 applyPose 處理。
 import * as THREE from 'three';
 import { MORPHS } from '../config.js';
-import { lerp } from '../math.js';
+import { lerp, wrap } from '../math.js';
 import { measureArms, placeHands } from './arms.js';
 import { measureBody } from './body.js';
 import { coverThigh, drapeHair, drapeSkirt, findHair, findSkirt, frameOf } from './drape.js';
@@ -52,6 +53,7 @@ export function blendPose(a, b, t) {
   const hands = [...weighted(a.hands, 1 - t), ...weighted(b.hands, t)];
   const y = lerp(a.y, b.y, t);
   return {
+    turn: (a.turn ?? 0) + wrap((b.turn ?? 0) - (a.turn ?? 0)) * t,
     x: lerp(a.x ?? 0, b.x ?? 0, t),
     y,
     z: lerp(a.z ?? 0, b.z ?? 0, t),

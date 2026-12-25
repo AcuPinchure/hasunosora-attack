@@ -1,5 +1,6 @@
 // 以遊戲的鏡頭角度畫出動作總表：每列一個瞄準方向，由左到右是時間。
-// 用法：node tools/sheet.mjs <run|idle|spawn|hurt|down|cheer> <輸出.png> [JSON 選項]。選項 {"fire":true} 為連射中，{"weapon":"rifle"} 為武器
+// 用法：node tools/sheet.mjs <run|idle|spawn|hurt|down|cheer|swing> <輸出.png> [JSON 選項]。選項 {"fire":true} 為連射中，{"weapon":"rifle"} 為武器；
+// swing 另有 {"step":3} 為第幾擊、{"times":[0.02,0.08]} 為每一欄的秒數
 import { mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { createHero } from '../src/anim/hero.js';
 import { decodeChar } from '../src/char-format.js';
-import { CAMERA, PLAYER } from '../src/config.js';
+import { CAMERA, MELEE, PLAYER } from '../src/config.js';
 import { createCharacterMesh } from '../src/render/character.js';
 
 const FRAME = 1 / 120;
 const RAD = Math.PI / 180;
 
-window.drawSheet = async (model, { action, cell = 230, columns = 8, rows = 8, seconds, moveDeg = 135, eye = CAMERA.pitchDeg, fire = false, weapon = 'pistol' }) => {
+window.drawSheet = async (model, { action, cell = 230, columns = 8, rows = 8, seconds, moveDeg = 135, eye = CAMERA.pitchDeg, fire = false, weapon = 'pistol', step: strike = 1, times, zoom = 0.95 }) => {
   const mesh = await createCharacterMesh(decodeChar(await (await fetch(model)).arrayBuffer()));
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
@@ -20,7 +20,7 @@ window.drawSheet = async (model, { action, cell = 230, columns = 8, rows = 8, se
   sun.position.set(2, 6, 5);
   const grid = new THREE.GridHelper(4, 8, '#8fa6d6', '#aab6d4');
   scene.add(new THREE.AmbientLight('#fff', 1.6), sun, grid, mesh.group);
-  const camera = new THREE.OrthographicCamera(-0.95, 0.95, 0.95, -0.95, -20, 40);
+  const camera = new THREE.OrthographicCamera(-zoom, zoom, zoom, -zoom, -20, 40);
 
   for (let row = 0; row < rows; row++) {
     const hero = createHero(mesh);
@@ -35,13 +35,19 @@ window.drawSheet = async (model, { action, cell = 230, columns = 8, rows = 8, se
     let clock = 0;
     const act = ['spawn', 'down', 'cheer'].includes(action);
     const warm = act ? 0 : 90;
-    const span = Math.round((seconds ?? (moving ? 0.275 : 1)) / FRAME);
+    const span = Math.round((seconds ?? (moving ? 0.275 : action === 'swing' ? [0.5, 0.5, 0.9][strike - 1] : 1)) / FRAME);
     for (let i = 0; i < warm; i++) step();
     if (act) Object.assign(player, { state: action, stateTime: 0 });
     if (action === 'hurt') hero.hurt();
+    // 由第一擊開始連續打到要看的那一擊
+    if (action === 'swing')
+      for (let n = 1; n <= strike; n++) {
+        player.swing = { step: n, time: 0, heading: aim };
+        if (n < strike) for (let i = 0; i < 0.5 / FRAME; i++) step();
+      }
     let done = 0;
     for (let column = 0; column < columns; column++) {
-      for (; done < (column * span) / columns; done++) step();
+      for (; done < (times ? times[column] / FRAME : (column * span) / columns); done++) step();
       if (done === 0) step();
       camera.position.set(player.x, 0.55, player.z);
       const [p, y] = [eye * RAD, CAMERA.yawDeg * RAD];
@@ -57,6 +63,7 @@ window.drawSheet = async (model, { action, cell = 230, columns = 8, rows = 8, se
       player.x += player.vx * FRAME;
       player.z += player.vz * FRAME;
       player.stateTime += FRAME;
+      if (player.swing && (player.swing.time += FRAME) >= MELEE.shown[player.swing.step - 1]) player.swing = null;
       hero.update(player, FRAME);
     }
   }

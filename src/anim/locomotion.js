@@ -7,6 +7,7 @@ import { wave } from './motion.js';
 
 const TURN_STEPS = 3; // 原地轉身時每秒幾個循環
 const ARM_SWING = 0.14; // 沒有射擊時，跑步擺動手臂的角度。太大槍會碰到頭髮
+const STRIKE_RATE = 40; // 近戰出招時骨盆轉向的速度（rad／秒）
 const MOVING = 0.3; // 比這更慢就當作站著
 
 export const cycleLength = (speed) => lerp(...GAIT.cycle, clamp01(speed / PLAYER.speed));
@@ -22,7 +23,7 @@ export function createHips(aim) {
   let still = 0; // 已經停了多久
 
   return {
-    update(dt, { aim, vx, vz }) {
+    update(dt, { aim, vx, vz, swing }) {
       const speed = Math.hypot(vx, vz);
       let target = hips;
       if (speed > MOVING) {
@@ -44,7 +45,10 @@ export function createHips(aim) {
           phase += TURN_STEPS * dt;
         } else if ((still += dt) > 0.2) phase = 0; // 等腳放回原位才重設。起步時一腳在身體正下方，另一腳正要經過
       }
-      hips = wrap(hips + clamp(wrap(target - hips), GAIT.hipRate * dt));
+      // 近戰時站定，骨盆立刻對準出招的方向
+      const striking = swing && speed <= MOVING;
+      if (striking) target = aim;
+      hips = wrap(hips + clamp(wrap(target - hips), (striking ? STRIKE_RATE : GAIT.hipRate) * dt));
       return { hips, twist: wrap(aim - hips), dir: wrap(move - hips), speed, phase, turning, backward };
     },
   };

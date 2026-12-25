@@ -1,6 +1,6 @@
 // 玩家角色的演出：依規則中的狀態擺出姿勢。
 import * as THREE from 'three';
-import { COLORS, FEEL, WEAPONS } from '../config.js';
+import { COLORS, FEEL, MELEE, WEAPONS } from '../config.js';
 import { clamp, clamp01 } from '../math.js';
 import { createWeaponModel } from '../render/weapons.js';
 import { cheer, down, spawn, title } from './acts.js';
@@ -9,6 +9,7 @@ import { measureBody } from './body.js';
 import { faceMorphs } from './face.js';
 import { CARRY, holdWeapon, raisedAt, recoilAt } from './hold.js';
 import { createHips, ready, scurry } from './locomotion.js';
+import { lengthOf, recovered, swing } from './melee.js';
 import { ease, wave } from './motion.js';
 import { applyPose, blendPose, rigOf } from './pose.js';
 import { createSway } from './sway.js';
@@ -17,6 +18,8 @@ const SETTLE = 0.1; // 站姿與跑姿之間過渡的秒數
 const MOST_TWIST = 1.4; // 瞄準突然反轉時，等骨盆跟上之前上半身最多扭這麼多
 
 const CHANGE = 0.14; // 換動作時，由目前的姿勢接過去的秒數
+const STRIKE = 0.035; // 近戰出招要立刻看到
+const HURRY = 0.6; // 站穩後邊跑邊收招時，收招加快多少
 const FIRING = 0.6; // 開火後維持認真表情的秒數
 const HURT = { seconds: 0.25, lean: 0.26, flicker: 0.4, rate: 12 };
 const ACT = { spawn, down, cheer, title };
@@ -57,7 +60,11 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
   const guns = {}; // 雙槍為 L、R，其他武器只有 R
   let weapon = null;
   let state = null;
+  let strike = null; // 近戰的一擊，收招也算在內：{ swing, time, lag, legs }。legs 為腳已經跑起來的程度
+  let seen = null; // 已經開始演出的一擊
   let from = null; // 換動作之前的姿勢
+  let since = 0; // 換動作之後過了多久
+  let change = CHANGE;
   let hurtTime = Infinity;
   const skin = group.children[0];
   const fired = { L: Infinity, R: Infinity }; // 距離上次開火的時間
@@ -86,6 +93,27 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
         pose.bones[name] = [rx + change, ry, rz];
       }
     hurtTime += dt;
+  }
+
+  // 近戰的姿勢，做完收招後回傳 null。plain 為平時的姿勢
+  function attack(now, { swing: current }, dt, lag, share, context, plain) {
+    const { step } = now.swing;
+    if (current === now.swing) [now.time, now.lag] = [current.time, lag];
+    else now.time += dt;
+    // 站穩後就能走：腳立刻跑起來，上半身加快收招
+    if (now.time > MELEE.lock) {
+      now.hurry += HURRY * share * dt;
+      now.legs = clamp01(now.legs + (share > 0.1 ? dt : -dt) / 0.12);
+    }
+    const t = Math.max(0, now.time - now.lag) + now.hurry;
+    if (t >= lengthOf(step)) {
+      strike = null;
+      return null;
+    }
+    const pose = swing(weapon, step, t, context);
+    const back = recovered(step, t);
+    const { feet, y, z } = blendPose(pose, plain, Math.max(back, now.legs));
+    return { ...blendPose(pose, plain, back), feet, y, z };
   }
 
   // 換成另一種武器，原本的模型一併移除
@@ -125,14 +153,21 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
 
     // 移到新的位置重新開始，不從上一個姿勢接續
     reset() {
-      hips = state = from = null;
+      hips = state = strike = from = null;
       hurtTime = Infinity;
       running = turning = 0;
       fired.L = fired.R = Infinity;
       sway.moved();
     },
 
-    update(player, dt) {
+    // 刀身兩端目前的世界座標，只有近戰武器有
+    blade() {
+      const [from, to] = [guns.R.blade.from, guns.R.blade.to].map((node) => node.getWorldPosition(new THREE.Vector3()));
+      return { from, to };
+    },
+
+    // lag 為命中停頓累積的秒數：只有揮擊的姿勢晚一點，規則的時間照常走
+    update(player, dt, lag = 0) {
       clock += dt;
       hips ??= createHips(player.aim);
       const step = hips.update(dt, player);
@@ -142,24 +177,34 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       const raised = raisedAt(weapon, Math.min(fired.L, fired.R));
       const context = { body, weapon, ...step, turning, raised, twist: clamp(step.twist, MOST_TWIST) };
       const share = running * running * (3 - 2 * running);
+      since += dt;
       if (state !== player.state) {
         from = state && this.pose;
+        [change, since] = [CHANGE, Math.min(player.stateTime, dt)];
         state = player.state;
+        strike = null;
+      }
+      if (player.swing && player.swing !== seen) {
+        seen = player.swing;
+        from = this.pose;
+        [change, since] = [STRIKE, player.swing.time];
+        strike = { swing: player.swing, time: 0, lag: 0, legs: 0, hurry: 0 };
       }
       let pose = ACT[state]?.(player.stateTime, context) ?? blendPose(ready(clock, context), scurry(context), share);
       pose.hands = holdWeapon(weapon, {
         state, stateTime: player.stateTime, raised, running: share,
         sway: share * wave(step.phase, 0.5), kick: weapon === 'pistol' ? 0 : recoilAt(fired.R, WEAPONS[weapon].recoil?.seconds),
       });
-      if (from && player.stateTime < CHANGE) pose = blendPose(from, pose, ease(0, CHANGE, player.stateTime));
+      if (strike) pose = attack(strike, player, dt, lag, share, context, pose) ?? pose;
+      if (from && since < change) pose = blendPose(from, pose, change === STRIKE ? since / change : ease(0, change, since));
       else from = null;
       pose = { ...pose, bones: { ...pose.bones } }; // 以下會修改
 
       group.position.set(player.x, 0, player.z);
-      group.rotation.y = step.hips;
+      group.rotation.y = step.hips + (pose.turn ?? 0);
       fire(pose, dt);
       flinch(pose, dt);
-      const firing = Math.min(fired.L, fired.R) < FIRING;
+      const firing = strike !== null || Math.min(fired.L, fired.R) < FIRING;
       pose.morphs = faceMorphs({ state, stateTime: player.stateTime, firing, hurtTime, clock });
       applyPose(mesh, pose);
       group.updateMatrixWorld(true);
