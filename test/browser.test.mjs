@@ -233,3 +233,24 @@ test('衝鋒槍過熱時槍口冒白煙，冷卻完停止；霰彈槍開火後�
   assert.deepEqual(seen.later.sort(), ['pump', 'shell']);
   assert.deepEqual(errors, []);
 });
+
+test('12 隻殭屍在場：每隻含影子最多畫 4 次，全部不超過 130 次', { skip }, async (t) => {
+  const { page, errors } = await play(t);
+  const { none, most } = await page.evaluate(() => {
+    const { stage, step, zombies } = window.__app;
+    stage.renderer.setAnimationLoop(null);
+    const still = { move: { x: 0, z: 0 }, aim: null, presses: 0, held: false, auto: false };
+    const calls = () => {
+      stage.render();
+      return stage.renderer.info.render.calls;
+    };
+    while (window.__app.game.zombies.length < 12) step(1 / 60, still);
+    for (let i = 0; i < 40; i++) step(1 / 60, still); // 等淡入完
+    const most = calls();
+    zombies.reset();
+    return { none: calls(), most };
+  });
+  assert.ok((most - none) / 12 <= 4, `${(most - none) / 12}`);
+  assert.ok(most <= 130, `${most}`);
+  assert.deepEqual(errors, []);
+});
