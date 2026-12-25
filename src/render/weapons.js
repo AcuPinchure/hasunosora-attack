@@ -181,20 +181,12 @@ const SHAPES = {
     left: [0, 0.025, 0.25],
   }),
 
-  saber: ({ main, deep }) => ({
+  // 演唱會的螢光棒：素面的深色握把，接一小段代表色，再來就是發光的棒身
+  saber: ({ main }) => ({
     body: [
-      [tube(0.02, -0.125, 0.085, 0, { sides: 20 }), WHITE],
-      [tube(0.0235, -0.15, -0.12, 0, { sides: 20 }), STEEL],
-      [tube(0.018, -0.158, -0.15, 0, { sides: 20 }), main],
-      ...row(5, (i) => ring(0.0205, 0.0036, -0.1 + i * 0.0165), DARK), // 握把的溝紋
-      [ring(0.021, 0.004, 0.012), main],
-      [ring(0.021, 0.004, 0.052), main],
-      [tube(0.0245, 0.08, 0.1, 0, { sides: 20 }), STEEL],
-      [tube(0.0245, 0.1, 0.126, 0, { end: 0.03, sides: 20 }), WHITE],
-      [ring(0.0285, 0.0038, 0.126, 0, 20), DARK],
-      [box(0.014, 0.008, 0.026, 0, 0.0215, 0.032, { fine: true }), DARK],
-      [new THREE.CylinderGeometry(0.0055, 0.0055, 0.009, 12).translate(0, 0.026, 0.037), main],
-      [new THREE.CylinderGeometry(0.0035, 0.0035, 0.008, 10).translate(0, 0.026, 0.0245), deep],
+      [tube(0.0215, -0.145, 0.1, 0, { sides: 24 }), DARK],
+      [tube(0.018, -0.151, -0.145, 0, { end: 0.0215, sides: 24 }), DARK], // 尾端收一點圓角
+      [tube(0.0215, 0.1, 0.122, 0, { sides: 24 }), main],
     ],
     beam: { r: 0.0125, from: 0.115, to: 0.92 },
     blade: [0.13, 0.93],
