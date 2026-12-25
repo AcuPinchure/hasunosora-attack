@@ -3,7 +3,7 @@
 // step(dt, input) 推進一格，回傳這一格的事件：
 //   ready 可以開始操作　shot {hand}　blast {heading}　swing {step, heading}
 //   hit {enemy, x, z, heading, killed, step}　wall {x, z}　overheat　cooled
-//   appear {id}　windup {id}　die {id, heading, launched}　poof {x, z}　hurt {from}　down　clear
+//   appear {id, x, z}　windup {id}　die {id, heading, launched}　poof {x, z}　hurt {from}　down　clear
 //   downShown、clearShown 倒下與慶祝的動作做完，介面可以跳出選單
 import { ACTS, ARENA, FACING, PLAYER, WAVE, WEAPON_IDS, ZOMBIE } from '../config.js';
 import { clamp, wrap } from '../math.js';

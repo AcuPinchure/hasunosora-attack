@@ -26,6 +26,15 @@ export function createSmoke(scene) {
         balls.add({ at: from, speed, life: 0.5 + Math.random() * 0.3, size: (inner ? 0.32 : 0.15 + Math.random() * 0.1) * size });
       }
     },
+    // 殭屍出現時腳邊的一點煙
+    hint({ x, y, z }) {
+      for (let i = 0; i < 5; i++) {
+        const angle = ((i + Math.random() * 0.5) / 5) * Math.PI * 2;
+        from.set(x + Math.sin(angle) * 0.15, y, z + Math.cos(angle) * 0.15);
+        speed.set(Math.sin(angle) * 0.8, 0.35, Math.cos(angle) * 0.8);
+        balls.add({ at: from, speed, life: 0.45 + Math.random() * 0.2, size: 0.1 + Math.random() * 0.05 });
+      }
+    },
     // 槍口冒出的一小縷煙
     wisp({ x, y, z }) {
       from.set(x, y, z);

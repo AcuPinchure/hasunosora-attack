@@ -93,6 +93,8 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .rack .sign { text-align: left; }
 .rack .chosen { background: var(--navy); color: #fff; }
 .about { grid-area: 3 / 2; align-self: end; justify-self: start; padding: 0.5em 1em 0.6em; background: rgb(255 255 255 / 0.88); border: 0.13em solid var(--navy); border-radius: 0.6em; }
+.screen[data-screen='weapons'] .about { pointer-events: none; }
+.screen[data-screen='weapons'], .screen[data-screen='weapons'] * { touch-action: none; }
 .about h3 { margin: 0; font-size: 1.25em; }
 .leave { grid-area: 3 / 3; align-self: end; display: grid; gap: 0.5em; min-width: 8em; }
 [data-screen='weapons'] canvas { cursor: grab; }

@@ -179,6 +179,7 @@ export function createApp({ canvas, ui }) {
       if (weapon === 'saber') effects.slash(at, step === 3 ? 1.5 : 1);
       else effects.ring(at, step === 3 ? '#ffffff' : '#ffd9e2', step === 3 ? 1.7 : 1);
     },
+    appear: ({ x, z }) => smoke.hint({ x, y: 0.1, z }),
     poof: ({ x, z }) => smoke.puff({ x, y: 0.25, z }, 1.25),
     wall: ({ x, z }) => effects.spark({ x, y: WEAPON.muzzleHeight, z }, 0.5),
     hurt() {

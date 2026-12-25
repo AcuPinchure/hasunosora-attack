@@ -177,6 +177,12 @@ test('展示武器時：拖曳旋轉、滾輪縮放，手機雙指不縮放網�
   const pinched = await read();
   assert.ok(pinched.scale > after.scale);
   assert.equal(pinched.page, 1);
+  // 手指落在文字或按鈕上也不會縮放網頁；說明文字不擋住後面的武器
+  const styles = await page.evaluate(() => {
+    const of = (selector) => getComputedStyle(document.querySelector(selector));
+    return [of('[data-weapon]').touchAction, of('[data-action=depart]').touchAction, of('.about').pointerEvents];
+  });
+  assert.deepEqual(styles, ['none', 'none', 'none']);
 });
 
 test('從暫停進入選武器再返回，戰況不變；重新開始仍用原本的武器', { skip }, async (t) => {

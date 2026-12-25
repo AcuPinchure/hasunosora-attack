@@ -116,6 +116,29 @@ test('在牆角被圍：步夢與殭屍都在場內，仍能擠出', () => {
   assert.ok(gap(it.player, { x: corner, z: corner }) > 3);
 });
 
+test('貼著牆被圍住時，沿著牆走也擠得出去', () => {
+  const edge = ARENA.size / 2 - PLAYER.radius;
+  const spots = {
+    牆角: [{ x: edge, z: edge }, ring(12, 3, Math.PI, 1.5 * Math.PI), [[-1, 0], [0, -1], [-Math.cos(0.17), Math.sin(0.17)]]],
+    牆邊: [{ x: edge, z: 0 }, ring(12, 3, Math.PI, 2 * Math.PI), [[0, 1], [0, -1]]],
+  };
+  for (const [name, [at, around, ways]] of Object.entries(spots))
+    for (const [x, z] of ways) {
+      const it = world(around.map(([dx, dz]) => [at.x + dx, at.z + dz]), at);
+      it.run(6, { each: () => inside(it) });
+      const start = { x: it.player.x, z: it.player.z };
+      it.run(4, { move: { x, z }, each: () => inside(it) });
+      assert.ok(gap(it.player, start) > 5, `${name} (${x.toFixed(1)}, ${z.toFixed(1)}) 只走了 ${gap(it.player, start).toFixed(2)}`);
+    }
+});
+
+test('夾在牆角的殭屍與後面擠過來的殭屍之間：後面的讓開，步夢不會陷進去', () => {
+  const edge = ARENA.size / 2 - PLAYER.radius;
+  const it = world([[edge, edge], [edge - 0.9, edge]], { x: edge - 0.3, z: edge });
+  it.run(2 * FRAME, { hunting: false });
+  for (const zombie of it.list) assert.ok(gap(zombie, it.player) > TOUCH - 0.01, `${gap(zombie, it.player)}`);
+});
+
 test('沿著一隻殭屍斜走會滑過去，正面推則慢到三分之一', () => {
   const slide = world([[0, 1]]);
   slide.run(1.2, { move: { x: 0.5, z: Math.sqrt(0.75) }, hunting: false });

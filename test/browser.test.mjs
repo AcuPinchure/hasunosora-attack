@@ -200,14 +200,21 @@ test('衝鋒槍過熱時槍口冒白煙，冷卻完停止；霰彈槍開火後�
     const { flow, save, step, stage } = window.__app;
     stage.renderer.setAnimationLoop(null);
     const input = { move: { x: 0, z: 0 }, aim: 0, presses: 0, held: false, auto: false };
+    // 只數槍口冒的煙；殭屍出現時的煙不算
+    let wisps = 0;
+    const { smoke } = window.__app;
+    const { wisp } = smoke;
+    smoke.wisp = (at) => {
+      wisps++;
+      wisp(at);
+    };
     const run = (seconds, more) => {
-      let most = 0;
+      wisps = 0;
       for (let i = 0; i < seconds * 60; i++) {
         window.__app.game.zombies.length = 0;
         step(1 / 60, { ...input, ...more });
-        most = Math.max(most, window.__app.smoke.alive());
       }
-      return most;
+      return wisps;
     };
     const firing = run(2.2, { held: true });
     run(0.5, { held: true });
@@ -253,4 +260,17 @@ test('12 隻殭屍在場：每隻含影子最多畫 4 次，全部不超過 130 
   assert.ok((most - none) / 12 <= 4, `${(most - none) / 12}`);
   assert.ok(most <= 130, `${most}`);
   assert.deepEqual(errors, []);
+});
+
+test('殭屍出現時冒一點白煙', { skip }, async (t) => {
+  const { page } = await play(t);
+  const puffs = await page.evaluate(() => {
+    const { stage, step, smoke, game } = window.__app;
+    stage.renderer.setAnimationLoop(null);
+    smoke.reset();
+    const still = { move: { x: 0, z: 0 }, aim: null, presses: 0, held: false, auto: false };
+    for (const before = game.zombies.length; game.zombies.length === before; ) step(1 / 60, still);
+    return smoke.alive();
+  });
+  assert.ok(puffs > 0 && puffs < 10, `${puffs}`);
 });

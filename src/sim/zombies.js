@@ -14,6 +14,7 @@ const NEAR = TOUCH + 0.15; // 走到這麼近就開始攻擊
 const TURN = 7; // 轉向的速度（rad/s）
 const AHEAD = 0.85; // 前方這個距離內有同伴就繞開
 const BODY = 0.35; // 躺下時，身體中間離腳邊多遠
+const ASIDE = 2.5; // 沿牆被推時，往場內閃開的程度
 const ROUNDS = 6; // 每一步互相推開幾輪
 
 export function createZombies({ arena, random, models, emit }) {
@@ -40,7 +41,7 @@ export function createZombies({ arena, random, models, emit }) {
       slide: null, // 被打退或打飛：{ heading, speed, left }
     };
     list.push(zombie);
-    emit('appear', { id: zombie.id });
+    emit('appear', { id: zombie.id, x, z });
   }
 
   function vanish(zombie) {
@@ -129,6 +130,17 @@ export function createZombies({ arena, random, models, emit }) {
   }
   const shift = (body, x, z, r) => Object.assign(body, arena.confine(body.x + x, body.z + z, r));
 
+  const against = (value) => (Math.abs(value) > arena.half - PLAYER.radius - 0.02 ? Math.sign(value) : 0);
+
+  // 步夢沿著牆推殭屍時，兩者都貼著牆、正面相對，只往前推永遠過不去。讓殭屍往場內閃開
+  function yieldInward(player, zombie, { nx, nz, depth }) {
+    if (player.vx * nx + player.vz * nz <= 0.1) return;
+    const [sx, sz] = [against(player.x), against(player.z)];
+    // 沿著 z 走時往 x 的場內讓，反之亦然
+    if (sx && Math.abs(nz) > Math.abs(nx)) shift(zombie, -sx * depth * ASIDE, 0, zombie.r);
+    if (sz && Math.abs(nx) > Math.abs(nz)) shift(zombie, 0, -sz * depth * ASIDE, zombie.r);
+  }
+
   // 彼此推開，並讓出步夢站的位置；被牆擋住讓不開時，才反過來推步夢
   function settle(player, crowd) {
     for (let round = 0; round < ROUNDS; round++) {
@@ -142,12 +154,20 @@ export function createZombies({ arena, random, models, emit }) {
       });
       for (const zombie of crowd) {
         const hit = overlap(player, zombie, TOUCH, zombie.id);
-        if (hit) shift(zombie, hit.nx * hit.depth, hit.nz * hit.depth, zombie.r);
+        if (!hit) continue;
+        shift(zombie, hit.nx * hit.depth, hit.nz * hit.depth, zombie.r);
+        yieldInward(player, zombie, hit);
       }
     }
-    for (const zombie of crowd) {
+    const stuck = crowd.filter((zombie) => overlap(player, zombie, TOUCH, zombie.id)?.depth > 1e-6); // 剛好貼著的不算
+    for (const zombie of stuck) {
       const hit = overlap(player, zombie, TOUCH, zombie.id);
       if (hit) shift(player, -hit.nx * hit.depth, -hit.nz * hit.depth, PLAYER.radius);
+    }
+    // 步夢讓開後可能碰到另一側的，那一隻還能退
+    for (const zombie of crowd) {
+      const hit = overlap(player, zombie, TOUCH, zombie.id);
+      if (hit) shift(zombie, hit.nx * hit.depth, hit.nz * hit.depth, zombie.r);
     }
   }
 
