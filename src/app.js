@@ -239,7 +239,7 @@ export function createApp({ canvas, ui }) {
 
   async function load() {
     try {
-      const file = await download(__MODEL__, screens.progress);
+      const file = await download(__MODELS__.ayumu, screens.progress);
       const mesh = await (async () => createCharacterMesh(decodeChar(file)))().catch((error) => {
         throw failure('damaged', error);
       });

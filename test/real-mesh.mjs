@@ -7,7 +7,7 @@ import { createCharacterMesh } from '../src/render/character.js';
 import { DIST } from '../tools/build.mjs';
 
 const assets = join(DIST, 'assets');
-const file = existsSync(assets) && readdirSync(assets).find((name) => name.endsWith('.bin'));
+const file = existsSync(assets) && readdirSync(assets).find((name) => name.startsWith('ayumu.') && name.endsWith('.bin'));
 
 export const load =
   file &&

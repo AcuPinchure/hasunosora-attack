@@ -20,7 +20,7 @@ try {
   });
   writeFileSync(join(root, 'index.html'), '<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><script src="page.js"></script>');
   opened = await openPage({ root });
-  const model = readdirSync(join(DIST, 'assets')).find((name) => name.endsWith('.bin'));
+  const model = readdirSync(join(DIST, 'assets')).find((name) => name.startsWith('ayumu.') && name.endsWith('.bin'));
   const url = await opened.page.evaluate((m, o) => window.drawSheet(m, o), `assets/${model}`, { action, ...JSON.parse(options) });
   writeFileSync(output, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
   if (opened.errors.length) console.error(opened.errors.join('\n'));

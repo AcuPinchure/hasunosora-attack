@@ -1,4 +1,4 @@
-// 把 ref/ 的步夢 PMD 轉成網頁用的角色檔，輸出到 dist/assets/ayumu.<hash>.bin。
+// 把 ref/ 的 PMD 轉成網頁用的角色檔，輸出到 dist/assets/<代號>.<hash>.bin。步夢維持原樣，當殭屍的 10 位轉成精簡版。
 // 用法：npm run convert。ref/ 不在專案裡時，以環境變數 REF_DIR 指定
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,11 +8,18 @@ import { encodeChar } from '../src/char-format.js';
 import { MORPHS } from '../src/config.js';
 import { decodeImage, encodePNG } from './image.mjs';
 import { parsePMD } from './pmd.mjs';
+import { simplifyCharacter } from './simplify.mjs';
 
 export const REF_DIR = process.env.REF_DIR ?? fileURLToPath(new URL('../ref/', import.meta.url));
 export const AYUMU = { id: 'ayumu', file: 'D-Nijigasaki/Uehara Ayumu.pmd' };
+// 當殭屍的 10 位與精簡後的三角形上限。花帆與小鈴的頭髮很密，5000 會露出頭皮
+const DENSE = { kaho: 6000, kosuzu: 6000 };
+export const HASU = Object.entries({
+  hime: 'Anyoji Hime', megumi: 'Fujishima Megumi', kaho: 'Hinoshita Kaho', kosuzu: 'Kachimachi Kosuzu', ginko: 'Momose Ginko',
+  sayaka: 'Murano Sayaka', sachi: 'Oogami Sachi', rurino: 'Osawa Rurino', kozue: 'Otomune Kozue', tsuzuri: 'Yugiri Tsuzuri',
+}).map(([id, name]) => ({ id, file: `D-Hasunosora/${name}.pmd`, triangles: DENSE[id] ?? 5000 }));
 
-const REQUIRED_BONES = [
+export const REQUIRED_BONES = [
   'センター', '上半身', '下半身', '首', '頭', '両目',
   ...['左', '右'].flatMap((side) =>
     ['腕', 'ひじ', '手首', '足', 'ひざ', '足首'].map((part) => side + part),
@@ -26,7 +33,8 @@ const UV_LIMIT = 100;
 // 不是真的半透明；當成透明只會多出 draw call 和排序瑕疵。
 const OPAQUE_ALPHA = 0.98;
 
-export function convertCharacter(entry, refDir) {
+// 讀進 PMD，整理成 encodeChar 的資料格式
+export function readCharacter(entry, refDir) {
   const warnings = [];
   const warn = (message) => warnings.push(`${entry.id}: ${message}`);
   try {
@@ -35,7 +43,7 @@ export function convertCharacter(entry, refDir) {
     checkBones(pmd.bones);
     const { textures, materials } = loadTextures(pmd.materials, dirname(file), warn);
     const { sources, colors, indices, groups } = mergeMaterials(pmd.indices, materials);
-    const bytes = encodeChar({
+    const char = {
       positions: pick(pmd.positions, 3, sources),
       normals: pick(pmd.normals, 3, sources),
       uvs: pick(cleanUVs(pmd.uvs, warn), 2, sources),
@@ -47,11 +55,16 @@ export function convertCharacter(entry, refDir) {
       morphs: collectMorphs(pmd.morphs, sources),
       groups,
       textures,
-    });
-    return { bytes, warnings };
+    };
+    return { char, warnings };
   } catch (error) {
     throw new Error(`${entry.id}: ${error.message}`, { cause: error });
   }
+}
+
+export function convertCharacter(entry, refDir) {
+  const { char, warnings } = readCharacter(entry, refDir);
+  return { bytes: encodeChar(entry.triangles ? simplifyCharacter(char, entry) : char), warnings };
 }
 
 function checkBones(bones) {
@@ -190,7 +203,9 @@ export function convert(entry, { refDir = REF_DIR, outDir }) {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
   const outDir = fileURLToPath(new URL('../dist/', import.meta.url));
-  const { file, size, warnings } = convert(AYUMU, { outDir });
-  for (const warning of warnings) console.warn(`警告 ${warning}`);
-  console.log(`${AYUMU.id} → dist/${file}（${Math.round(size / 1024)} KB）`);
+  for (const entry of [AYUMU, ...HASU]) {
+    const { file, size, warnings } = convert(entry, { outDir });
+    for (const warning of warnings) console.warn(`警告 ${warning}`);
+    console.log(`${entry.id} → dist/${file}（${Math.round(size / 1024)} KB）`);
+  }
 }
