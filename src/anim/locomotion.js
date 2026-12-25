@@ -1,11 +1,11 @@
 // 站立與八方向跑步：腳配合移動方向，上半身朝瞄準方向，骨盆停在兩者之間。
 import { GAIT, PLAYER } from '../config.js';
 import { clamp, clamp01, lerp, wrap } from '../math.js';
-import { FEET_APART, RELAXED, foot, setArms, setHead, setSkirt } from './parts.js';
-import { lerpAll, wave } from './motion.js';
+import { FEET_APART, READY, foot, lerpArms, setArms, setHead, setSkirt } from './parts.js';
+import { wave } from './motion.js';
 
 const TURN_STEPS = 3; // 原地轉身時每秒幾個循環
-const ARM_SWING = 0.5; // 沒有射擊時，跑步擺動手臂的角度
+const ARM_SWING = 0.14; // 沒有射擊時，跑步擺動手臂的角度。太大槍會碰到頭髮
 const MOVING = 0.3; // 比這更慢就當作站著
 
 export const cycleLength = (speed) => lerp(...GAIT.cycle, clamp01(speed / PLAYER.speed));
@@ -50,10 +50,10 @@ export function createHips(aim) {
 }
 
 // 雙手往前舉著槍。lean 為上半身的前傾，手臂往回抬同樣的角度，槍才會保持水平
-// raised 為 0 時雙槍垂在身側，swing 為此時左手往前擺的角度，右手相反
+// raised 為 0 時雙槍舉在肩旁，swing 為此時左手往前擺的角度，右手相反
 function holdGuns(bones, { lean, raised, swing = 0 }) {
   const aiming = [-1.57 - lean, 0, -0.93, 0, 0];
-  const arm = (forward) => lerpAll([RELAXED[0] - forward, ...RELAXED.slice(1)], aiming, raised);
+  const arm = (forward) => lerpArms([READY[0] - forward, ...READY.slice(1)], aiming, raised);
   setArms(bones, arm(swing), arm(-swing));
 }
 

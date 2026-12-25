@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createHero } from '../src/anim/hero.js';
 import { FEEL, PLAYER, WEAPON } from '../src/config.js';
 import { makeMesh } from './fake-mesh.mjs';
+import { heights, load } from './real-mesh.mjs';
 
 const FRAME = 1 / 60;
 const DEG = Math.PI / 180;
@@ -92,26 +93,33 @@ test('射擊的同一格就有槍口閃光，之後很快消失', async () => {
 });
 
 const runs = [['站著', 0], ['跑步', PLAYER.speed]];
-const lowered = (hero) => HANDS.every((hand) => axes(hero, hand).barrel.y < -0.6);
+// 槍口朝上，準星朝自己，手不高過肩膀
+const READY_Y = 0.85;
+const atReady = (hero) => HANDS.every((hand) => axes(hero, hand).barrel.y > READY_Y);
 
 for (const [name, speed] of runs)
-  test(`沒有射擊時雙槍垂下，${name}`, async () => {
+  test(`沒有射擊時雙槍舉在肩旁、槍口朝上，${name}`, async () => {
     const hero = createHero(await makeMesh());
     const player = playerAt({ vz: speed });
     for (let i = 0; i < 90; i++) {
       step(hero, player);
-      for (const hand of HANDS) assert.ok(axes(hero, hand).barrel.y < -0.6, `${hand} ${axes(hero, hand).barrel.y}`);
+      for (const hand of HANDS) {
+        const { barrel, up } = axes(hero, hand);
+        assert.ok(barrel.y > READY_Y, `${hand} ${barrel.y}`);
+        assert.ok(up.z < -0.8, `${hand} 準星 ${up.z}`);
+        assert.ok(hero.guns[hand].group.getWorldPosition(new THREE.Vector3()).y < WEAPON.muzzleHeight);
+      }
     }
   });
 
 for (const [name, speed] of runs)
-  test(`${name}時開火，同一格就舉平；停火一會兒才平順放下`, async () => {
+  test(`${name}時開火，同一格就舉平；停火一會兒才平順收回`, async () => {
     const hero = createHero(await makeMesh());
     const player = playerAt({ vz: speed });
     for (let i = 0; i < 40; i++) step(hero, player);
     hero.kick('L');
     step(hero, player);
-    for (const hand of HANDS) assert.ok(axes(hero, hand).barrel.y > -0.1);
+    for (const hand of HANDS) assert.ok(Math.abs(axes(hero, hand).barrel.y) < 0.1);
     assert.ok(Math.abs(hero.muzzle('L').y - WEAPON.muzzleHeight) < 0.12);
     // 比一般連點的間隔更久仍舉著
     for (let i = 0; i < 0.6 / FRAME; i++) step(hero, player);
@@ -124,11 +132,11 @@ for (const [name, speed] of runs)
       fastest = Math.max(fastest, barrel.angleTo(last));
       last = barrel;
     }
-    assert.ok(lowered(hero));
+    assert.ok(atReady(hero));
     assert.ok(fastest < 0.25, `一格轉了 ${fastest}`);
   });
 
-test('槍垂著時出場、倒下，途中不會突然舉槍', async () => {
+test('出場結束時雙槍已在肩旁，接著站立時不跳動', async () => {
   const hero = createHero(await makeMesh());
   const player = playerAt({ state: 'spawn', stateTime: 0 });
   const run = (seconds, check) => {
@@ -139,9 +147,24 @@ test('槍垂著時出場、倒下，途中不會突然舉槍', async () => {
     }
   };
   run(0.6);
-  assert.ok(lowered(hero), '出場結束時已垂下');
+  assert.ok(atReady(hero));
   Object.assign(player, { state: 'active', stateTime: 0 });
-  run(0.5, () => assert.ok(lowered(hero)));
-  Object.assign(player, { state: 'down', stateTime: 0 });
-  run(0.4, () => assert.ok(HANDS.every((hand) => axes(hero, hand).barrel.y < -0.4)));
+  run(0.5, () => assert.ok(atReady(hero)));
 });
+
+for (const [name, speed] of runs)
+  test(`槍舉在肩旁時不碰到頭髮，${name}`, { skip: !load && '沒有角色檔，先執行 npm run convert' }, async () => {
+    const mesh = await load();
+    const hero = createHero(mesh);
+    const player = playerAt({ vz: speed });
+    for (let i = 0; i < 60; i++) step(hero, player);
+    let nearest = Infinity;
+    for (let i = 0; i < 8; i++) {
+      for (let n = 0; n < 4; n++) step(hero, player);
+      const along = HANDS.flatMap((hand) => [0.05, 0.12, 0.18, 0.235].map((z) => hero.guns[hand].group.localToWorld(new THREE.Vector3(0, 0.05, z))));
+      heights(mesh, (bone, point) => {
+        if (/頭|髪/.test(bone)) for (const at of along) nearest = Math.min(nearest, at.distanceTo(point));
+      });
+    }
+    assert.ok(nearest > 0.035, `最近 ${nearest.toFixed(3)}`); // 槍身寬度的一半約 0.026
+  });

@@ -3,7 +3,6 @@ import { clamp01, lerp } from '../math.js';
 
 const TAU = Math.PI * 2;
 
-export const lerpAll = (a, b, t) => a.map((value, i) => lerp(value, b[i], t));
 export const wave = (t, period, phase = 0) => Math.sin(TAU * (t / period + phase));
 
 // x 由 low 到 high 時，由 0 平順升到 1
