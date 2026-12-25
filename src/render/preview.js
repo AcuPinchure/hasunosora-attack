@@ -16,6 +16,15 @@ const SPIN = 0.45; // 自轉的速度（弧度／秒）
 const REST = 2; // 放開後多久才開始自轉
 const [SMALLEST, NORMAL, LARGEST] = [1, 1.4, 3.2]; // 最小時轉到任何角度都看得完整；平時橫放，可以大一點
 
+// 每種武器展示幾把、怎麼擺（位置與水平轉角）；沒列出的只有一把。雙槍一前一後，槍口微微張開
+const SETS = {
+  pistol: [
+    { at: [0.1, 0.075, 0.06], yaw: 0.16 },
+    { at: [-0.1, -0.075, -0.06], yaw: -0.16 },
+  ],
+};
+const ALONE = [{ at: [0, 0, 0], yaw: 0 }];
+
 const RIGHT = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const turn = new THREE.Quaternion();
@@ -62,7 +71,9 @@ export function createPreview(renderer) {
   const pivot = new THREE.Group();
   scene.add(new THREE.AmbientLight('#ffffff', 1.5), sun, createBackdrop(), halo, ringed, table, trim, pivot);
 
-  let model = null;
+  const display = new THREE.Group();
+  pivot.add(display);
+  let models = [];
   let weapon = null;
   let scale = NORMAL;
   let rest = 0; // 還要停多久才自轉
@@ -86,20 +97,29 @@ export function createPreview(renderer) {
 
     // 展示一種武器。只換顏色時保留目前的角度
     show(id, color) {
-      if (id === weapon) model.setColor(color);
+      if (id === weapon) for (const model of models) model.setColor(color);
       else {
-        model?.dispose();
+        for (const model of models) model.dispose();
         weapon = id;
-        model = createWeaponModel(id, color);
+        // 先放在原點，才能量出原本的大小
+        pivot.quaternion.identity();
+        display.position.set(0, 0, 0);
+        display.scale.setScalar(1);
+        models = (SETS[id] ?? ALONE).map(({ at, yaw }) => {
+          const model = createWeaponModel(id, color);
+          model.group.position.set(...at);
+          model.group.rotation.y = yaw;
+          display.add(model.group);
+          return model;
+        });
         // 看不見的槍口閃光不算在內
         const box = new THREE.Box3();
-        model.group.updateMatrixWorld(true);
-        for (const part of model.group.children) if (part.isMesh && part !== model.flash) box.expandByObject(part);
+        display.updateWorldMatrix(true, true);
+        for (const { group, flash } of models) for (const part of group.children) if (part.isMesh && part !== flash) box.expandByObject(part);
         const center = box.getCenter(new THREE.Vector3());
         const size = 1 / box.getSize(new THREE.Vector3()).multiplyScalar(0.5).length();
-        model.group.scale.setScalar(size);
-        model.group.position.copy(center).multiplyScalar(-size);
-        pivot.add(model.group);
+        display.scale.setScalar(size);
+        display.position.copy(center).multiplyScalar(-size);
         reset();
       }
       for (const material of accents) material.color.set(color);

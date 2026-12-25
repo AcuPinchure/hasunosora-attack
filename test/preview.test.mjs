@@ -141,3 +141,31 @@ test('停用後手指全部放開；滾輪縮放並阻止網頁縮放', () => {
   send('pointermove', 1, 90, 0);
   assert.deepEqual(calls, []);
 });
+
+test('雙槍展示兩把，其他武器一把；兩把都換色，轉到任何角度都看得完整', () => {
+  const preview = make();
+  // 展示中的槍身（不含閃光）
+  const bodies = () => {
+    const found = [];
+    preview.pivot.updateMatrixWorld(true);
+    preview.pivot.traverse((part) => part.isMesh && part.castShadow && found.push(part));
+    return found;
+  };
+  const guns = () => new Set(bodies().map(({ parent }) => parent));
+  assert.equal(guns().size, 2);
+  const [one, two] = [...guns()].map((group) => new THREE.Box3().setFromObject(group).getCenter(new THREE.Vector3()));
+  assert.ok(one.distanceTo(two) > 0.3);
+  const far = Math.max(...bodies().flatMap((part) => {
+    const { position } = part.geometry.attributes;
+    return Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(part.matrixWorld).length());
+  }));
+  assert.ok(far <= 1.001, `離中心 ${far}`);
+
+  const before = bodies().map(({ geometry }) => geometry);
+  preview.show('pistol', COLORS.setsuna);
+  assert.ok(bodies().every(({ geometry }, i) => geometry !== before[i]));
+  preview.show('rifle', COLORS.ayumu);
+  assert.equal(guns().size, 1);
+  preview.show('pistol', COLORS.ayumu);
+  assert.equal(guns().size, 2);
+});
