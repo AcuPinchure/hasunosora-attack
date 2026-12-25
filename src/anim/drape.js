@@ -47,10 +47,14 @@ export function findSkirt(mesh) {
 
 const restY = (mesh, bone) => mesh.group.worldToLocal(bone.getWorldPosition(vector)).y;
 
-export function drapeSkirt({ strands, low }, sunk) {
+// hem 為裙襬拉長的倍數
+export function drapeSkirt({ strands, low }, sunk, hem = 1) {
+  for (const { bone } of strands) bone.scale.y = 1; // 計算時以原本的長度為準
   // 裙骨的父骨頭只有輕微轉動，直接以它的座標計算
   for (const { bone, swing } of strands) if (swing.x || swing.y) bone.quaternion.premultiply(swinging(swing, turn));
   settle(strands, low - sunk);
+  // 只拉長最上面的裙骨，下面的會跟著
+  if (hem !== 1) for (const { bone } of strands) if (!bone.parent.name.includes('ｽｶｰﾄ')) bone.scale.y = hem;
 }
 
 export function coverThigh({ bones }, side, leg) {

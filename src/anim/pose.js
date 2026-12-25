@@ -11,6 +11,7 @@
 //   feet         { L, R }：腳踝在角色區域座標的位置（world unit）。可加 pitch 表示鞋尖下壓的角度，
 //                0 為鞋底水平；yaw 表示鞋尖向左轉的角度。null 代表腿直接用 bones 的角度。
 //                混合有、無 feet 的姿勢時另有 weight（0..1），表示 feet 佔的比例。
+//   hem          裙襬拉長的倍數，躺下時蓋住腿用，預設 1，可省略
 //   hands        右手武器的位置與方向，見 arms.js，可省略
 //   morphs       表情代號 → 0..1，可省略
 //
@@ -60,6 +61,7 @@ export function blendPose(a, b, t) {
     lift: lerp(a.lift ?? 0, b.lift ?? 0, t),
     pitch: lerp(a.pitch, b.pitch, t),
     roll: lerp(a.roll, b.roll, t),
+    hem: lerp(a.hem ?? 1, b.hem ?? 1, t),
     bones,
     feet: weight > 0 ? blendFeet(feetAt(a, b, y), feetAt(b, a, y), targetShare, weight) : null,
     hands,
@@ -121,8 +123,9 @@ export function applyPose(mesh, pose) {
   if (pose.feet) for (const [key] of SIDES) placeFoot(legs[key], pose.feet[key], lift, feetWeight(pose), scale);
   if (pose.hands?.length && mount) placeHands(mesh, arms, mount, pose.hands, scale);
   for (const [key, side] of SIDES) coverThigh(mesh, side, legs[key]);
-  const sunk = -(pose.y + lift) / scale; // 身體比站著時低多少
-  drapeSkirt(skirt, sunk);
+  // 身體比站著時低多少。躺下時頭髮與裙子哪裡都可能碰到地板，一律檢查
+  const sunk = Math.abs(pose.pitch) > 0.3 ? Infinity : -(pose.y + lift) / scale;
+  drapeSkirt(skirt, sunk, pose.hem);
   drapeHair(hair, mesh, sunk);
   for (const key of MORPH_KEYS) mesh.setMorph(key, pose.morphs?.[key] ?? 0);
 }

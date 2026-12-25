@@ -1,4 +1,5 @@
 // 以真正的角色檔建立網格（不載入貼圖），用來檢查蒙皮後的頂點。沒有角色檔時 load 為 null。
+// load(id) 的 id 為角色代號，預設步夢
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
@@ -7,12 +8,12 @@ import { createCharacterMesh } from '../src/render/character.js';
 import { DIST } from '../tools/build.mjs';
 
 const assets = join(DIST, 'assets');
-const file = existsSync(assets) && readdirSync(assets).find((name) => name.startsWith('ayumu.') && name.endsWith('.bin'));
+const find = (id) => existsSync(assets) && readdirSync(assets).find((name) => name.startsWith(`${id}.`) && name.endsWith('.bin'));
 
 export const load =
-  file &&
-  (() => {
-    const bytes = readFileSync(join(assets, file));
+  find('ayumu') &&
+  ((id = 'ayumu') => {
+    const bytes = readFileSync(join(assets, find(id)));
     const data = decodeChar(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
     return createCharacterMesh({ ...data, textures: [], groups: data.groups.map((group) => ({ ...group, texture: -1 })) });
   });

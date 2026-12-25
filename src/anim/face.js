@@ -5,9 +5,9 @@ import { ease, hash } from './motion.js';
 const SLOT = 4; // 每段時間眨一次，前後兩次相隔 2–6 秒
 const HURT = 0.4;
 
-function blinking(t) {
+function blinking(t, seed = 7) {
   const n = Math.floor(t / SLOT);
-  const x = t - n * SLOT - 0.1 - hash(7, n) * 1.9;
+  const x = t - n * SLOT - 0.1 - hash(seed, n) * 1.9;
   return ease(0, 0.08, x) * (1 - ease(0.11, 0.24, x));
 }
 
@@ -31,4 +31,12 @@ export function faceMorphs({ state, stateTime, firing, hurtTime, clock }) {
   morphs.blink = (morphs.blink ?? 0) + blink;
   if (morphs.smile) morphs.smile *= clamp01(1 - shut - blink); // 微笑會瞇眼，閉眼時要讓開
   return morphs;
+}
+
+// 殭屍只有姿勢像殭屍，表情和平常一樣：放空、眨眼，攻擊張嘴，中彈驚訝，死亡閉眼
+export function zombieMorphs({ state, stateTime: t, clock, seed }) {
+  if (state === 'dying') return { blink: ease(0, 0.2, t), mouthO: 0.4 * (1 - ease(0.1, 0.4, t)) };
+  if (state === 'stagger') return { surprised: 0.8, mouthO: 0.5 };
+  const open = state === 'attack' ? ease(0.1, 0.3, t) * (1 - ease(0.6, 0.85, t)) : 0;
+  return { blink: blinking(clock, Math.floor(seed * 1e6)), mouthO: 0.15 * (1 - open), mouthA: 0.9 * open };
 }

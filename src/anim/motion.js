@@ -8,7 +8,7 @@ export const wave = (t, period, phase = 0) => Math.sin(TAU * (t / period + phase
 // x 由 low 到 high 時，由 0 平順升到 1
 export function ease(low, high, x) {
   const t = clamp01((x - low) / (high - low));
-  return t * t * t * (t * (6 * t - 15) + 10);
+  return clamp01(t * t * t * (t * (6 * t - 15) + 10)); // 浮點誤差會略微超過 1
 }
 
 // 固定的 0..1 亂數
