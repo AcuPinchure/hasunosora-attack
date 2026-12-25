@@ -2,7 +2,7 @@
 import { createHero } from './anim/hero.js';
 import { createAudio } from './audio.js';
 import { decodeChar } from './char-format.js';
-import { ARENA, FEEL, MAX_FRAME } from './config.js';
+import { ARENA, FEEL, MAX_FRAME, WEAPON } from './config.js';
 import { createFlow, escapeAction } from './flow.js';
 import { createInput } from './input/input.js';
 import { createCharacterMesh } from './render/character.js';
@@ -119,10 +119,10 @@ export function createApp({ canvas, ui }) {
     },
     hit({ target, x, z, heading }) {
       targets[target].hit(heading);
-      effects.spark({ x, y: hero.muzzle('L').y, z }, 1);
+      effects.spark({ x, y: WEAPON.muzzleHeight, z }, 1);
       hitStop.hit();
     },
-    wall: ({ x, z }) => effects.spark({ x, y: hero.muzzle('L').y, z }, 0.5),
+    wall: ({ x, z }) => effects.spark({ x, y: WEAPON.muzzleHeight, z }, 0.5),
     hurt() {
       hero.hurt();
       stage.shake.kick(FEEL.shakeHurt);

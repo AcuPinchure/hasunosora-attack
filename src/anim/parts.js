@@ -24,6 +24,9 @@ export function setArms(bones, left, right = left) {
   pair(bones, 'ひじ', leftElbow, rightElbow);
 }
 
+// 手臂垂在身側，槍口朝下
+export const RELAXED = [-0.12, 0, -0.62, 0, 0];
+
 // 裙骨由前面中央（１）排到後面中央（５）。front、side、back 為往外張開的角度，不含蓋住大腿所需的部分。
 export function setSkirt(bones, { front = 0, side = 0, back = 0 }) {
   const panels = [

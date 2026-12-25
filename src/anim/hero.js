@@ -88,7 +88,7 @@ export function createHero(mesh) {
     group,
     body,
 
-    // 開火：下一次 update 就看得到槍口閃光
+    // 開火：下一次 update 就舉平雙槍，並看得到槍口閃光
     kick(hand) {
       fired[hand] = 0;
       guns[hand].flash.rotation.z = Math.random() * Math.PI;
@@ -119,7 +119,8 @@ export function createHero(mesh) {
       const toward = (now, goal) => now + clamp(goal - now, dt / SETTLE);
       running = toward(running, clamp01(step.speed));
       turning = toward(turning, step.turning ? 1 : 0);
-      const context = { body, ...step, turning, twist: clamp(step.twist, MOST_TWIST) };
+      const raised = 1 - ease(FEEL.raisedSeconds, FEEL.raisedSeconds + FEEL.lowerSeconds, Math.min(fired.L, fired.R));
+      const context = { body, ...step, turning, raised, twist: clamp(step.twist, MOST_TWIST) };
       const share = running * running * (3 - 2 * running);
       if (state !== player.state) {
         from = state && this.pose;

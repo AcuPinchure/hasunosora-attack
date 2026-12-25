@@ -54,6 +54,8 @@ export const ACTS = { spawn: 0.6, down: 1.5, cheer: 1.5 };
 // 射擊與命中的手感
 export const FEEL = {
   hitStop: 0.04, // 命中時靶子與特效停頓的秒數
+  raisedSeconds: 0.8, // 停火多久後才放下槍。比連點的間隔長，手臂才不會上上下下
+  lowerSeconds: 0.25, // 放下槍需要的秒數。舉槍沒有過渡，開火的同一格就舉平
   recoil: 0.35, // 後座力讓手臂抬起的角度
   recoilRise: 0.018,
   recoilSeconds: 0.1,

@@ -74,7 +74,11 @@ test('倒下後坐在地板上、上身垂下，身體與槍都不陷進地板',
 test('受傷時腳步與瞄準不中斷', async () => {
   const [hero, plain] = [createHero(await makeMesh()), createHero(await makeMesh())];
   const [a, b] = [playerAt({ vx: PLAYER.speed }), playerAt({ vx: PLAYER.speed })];
-  for (let i = 0; i < 30; i++) step(hero, a), step(plain, b);
+  for (let i = 0; i < 30; i++) {
+    if (i === 20) for (const hand of ['L', 'R']) hero.kick(hand), plain.kick(hand); // 射擊中，雙槍舉著
+    step(hero, a);
+    step(plain, b);
+  }
   hero.hurt();
   const barrel = (at) => new THREE.Vector3(0, 0, 1).applyQuaternion(at.guns.L.group.getWorldQuaternion(new THREE.Quaternion()));
   let leaned = 0;

@@ -20,9 +20,15 @@ function axes(hero, hand) {
   return { barrel: new THREE.Vector3(0, 0, 1).applyQuaternion(turn), up: new THREE.Vector3(0, 1, 0).applyQuaternion(turn) };
 }
 const UP = new THREE.Vector3(0, 1, 0);
+// 站穩後開一次火，等後座力結束，此時雙槍仍舉著
+function raise(hero, player) {
+  for (let i = 0; i < 40; i++) step(hero, player);
+  HANDS.forEach((hand) => hero.kick(hand));
+  for (let i = 0; i < 8; i++) step(hero, player);
+}
 const directionOf = (aim) => new THREE.Vector3(Math.sin(aim), 0, Math.cos(aim));
 
-test('舉槍時槍管指向瞄準方向，槍身保持直立', async () => {
+test('射擊時槍管指向瞄準方向，槍身保持直立', async () => {
   const mesh = await makeMesh();
   for (let m = 0; m <= 8; m++)
     for (let a = 0; a < 8; a++) {
@@ -30,9 +36,9 @@ test('舉槍時槍管指向瞄準方向，槍身保持直立', async () => {
       const [move, aim] = [(m * Math.PI) / 4, (a * Math.PI) / 4];
       const speed = m === 8 ? 0 : PLAYER.speed; // 第 9 組站著不動
       const player = playerAt({ aim, vx: Math.sin(move) * speed, vz: Math.cos(move) * speed });
-      for (let i = 0; i < 80; i++) {
+      raise(hero, player);
+      for (let i = 0; i < 36; i++) {
         step(hero, player);
-        if (i < 40) continue;
         for (const hand of HANDS) {
           const { barrel, up } = axes(hero, hand);
           const off = barrel.angleTo(directionOf(aim)) / DEG;
@@ -46,7 +52,7 @@ test('舉槍時槍管指向瞄準方向，槍身保持直立', async () => {
 test('槍口的高度與左右位置和規則使用的一致', async () => {
   const hero = createHero(await makeMesh());
   const player = playerAt({ aim: 0 });
-  for (let i = 0; i < 30; i++) step(hero, player);
+  raise(hero, player);
   for (const [hand, side] of [['L', 1], ['R', -1]]) {
     const { x, y } = hero.muzzle(hand);
     assert.ok(Math.abs(y - WEAPON.muzzleHeight) < 0.03, `高度 ${y}`);
@@ -57,7 +63,8 @@ test('槍口的高度與左右位置和規則使用的一致', async () => {
 test('後座力會抬起槍口，很快回到原位，另一隻手不受影響', async () => {
   const [hero, still] = [createHero(await makeMesh()), createHero(await makeMesh())];
   const [player, other] = [playerAt(), playerAt()];
-  for (let i = 0; i < 30; i++) step(hero, player), step(still, other);
+  raise(hero, player);
+  raise(still, other);
   hero.kick('L');
   let most = 0;
   for (let i = 0; i < 8; i++) {
@@ -82,4 +89,59 @@ test('射擊的同一格就有槍口閃光，之後很快消失', async () => {
   assert.equal(hero.guns.L.flash.visible, false);
   for (let i = 0; i < 4; i++) step(hero, player);
   assert.equal(hero.guns.R.flash.visible, false);
+});
+
+const runs = [['站著', 0], ['跑步', PLAYER.speed]];
+const lowered = (hero) => HANDS.every((hand) => axes(hero, hand).barrel.y < -0.6);
+
+for (const [name, speed] of runs)
+  test(`沒有射擊時雙槍垂下，${name}`, async () => {
+    const hero = createHero(await makeMesh());
+    const player = playerAt({ vz: speed });
+    for (let i = 0; i < 90; i++) {
+      step(hero, player);
+      for (const hand of HANDS) assert.ok(axes(hero, hand).barrel.y < -0.6, `${hand} ${axes(hero, hand).barrel.y}`);
+    }
+  });
+
+for (const [name, speed] of runs)
+  test(`${name}時開火，同一格就舉平；停火一會兒才平順放下`, async () => {
+    const hero = createHero(await makeMesh());
+    const player = playerAt({ vz: speed });
+    for (let i = 0; i < 40; i++) step(hero, player);
+    hero.kick('L');
+    step(hero, player);
+    for (const hand of HANDS) assert.ok(axes(hero, hand).barrel.y > -0.1);
+    assert.ok(Math.abs(hero.muzzle('L').y - WEAPON.muzzleHeight) < 0.12);
+    // 比一般連點的間隔更久仍舉著
+    for (let i = 0; i < 0.6 / FRAME; i++) step(hero, player);
+    for (const hand of HANDS) assert.ok(Math.abs(axes(hero, hand).barrel.y) < 0.12);
+    let last = axes(hero, 'L').barrel;
+    let fastest = 0;
+    for (let i = 0; i < 0.8 / FRAME; i++) {
+      step(hero, player);
+      const { barrel } = axes(hero, 'L');
+      fastest = Math.max(fastest, barrel.angleTo(last));
+      last = barrel;
+    }
+    assert.ok(lowered(hero));
+    assert.ok(fastest < 0.25, `一格轉了 ${fastest}`);
+  });
+
+test('槍垂著時出場、倒下，途中不會突然舉槍', async () => {
+  const hero = createHero(await makeMesh());
+  const player = playerAt({ state: 'spawn', stateTime: 0 });
+  const run = (seconds, check) => {
+    for (let i = 0; i < seconds / FRAME; i++) {
+      step(hero, player);
+      player.stateTime += FRAME;
+      check?.();
+    }
+  };
+  run(0.6);
+  assert.ok(lowered(hero), '出場結束時已垂下');
+  Object.assign(player, { state: 'active', stateTime: 0 });
+  run(0.5, () => assert.ok(lowered(hero)));
+  Object.assign(player, { state: 'down', stateTime: 0 });
+  run(0.4, () => assert.ok(HANDS.every((hand) => axes(hero, hand).barrel.y < -0.4)));
 });
