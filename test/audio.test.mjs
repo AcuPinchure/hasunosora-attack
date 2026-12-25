@@ -44,6 +44,19 @@ test('每秒 8 發持續 10 秒，同時存在的聲音不超過 24 個', () => 
   assert.ok(context.started > 200);
 });
 
+test('衝鋒槍每秒 10 發持續 5 秒，每發都打中：聲音不超過 24 個', () => {
+  const context = fake();
+  const audio = createAudio(() => context);
+  audio.unlock();
+  let most = 0;
+  for (let i = 0; i < 50; i++) {
+    for (const name of ['smgShot', 'shell', 'zombieHit', 'zombieDie', 'poof']) audio.play(name);
+    most = Math.max(most, context.live.size);
+    context.advance(1 / 10);
+  }
+  assert.ok(most <= 24, `${most}`);
+});
+
 test('每種聲音都算得出來：有聲音、不爆音、結尾歸零', () => {
   for (const [name, { seconds, make }] of Object.entries(SOUNDS)) {
     const data = make(8000, Math.round(8000 * seconds));
@@ -51,7 +64,7 @@ test('每種聲音都算得出來：有聲音、不爆音、結尾歸零', () =>
     assert.ok(peak > 0.1 && peak <= 1, `${name} ${peak}`);
     assert.ok(Math.abs(data.at(-1)) < 0.02, name);
   }
-  assert.deepEqual(Object.keys(SOUNDS).sort(), ['batHit', 'batSwing', 'button', 'claw', 'clear', 'down', 'finisher', 'hurt', 'overheat', 'poof', 'saberHit', 'saberSwing', 'shell', 'shot', 'zombieDie', 'zombieHit']);
+  assert.deepEqual(Object.keys(SOUNDS).sort(), ['batHit', 'batSwing', 'button', 'claw', 'clear', 'down', 'finisher', 'hurt', 'overheat', 'poof', 'pump', 'rifleShot', 'saberHit', 'saberSwing', 'shell', 'shot', 'shotgunShot', 'smgShot', 'zombieDie', 'zombieHit']);
   assert.ok(SOUNDS.shot.seconds <= 0.2);
 });
 

@@ -26,6 +26,21 @@ export function createSmoke(scene) {
         balls.add({ at: from, speed, life: 0.5 + Math.random() * 0.3, size: (inner ? 0.32 : 0.15 + Math.random() * 0.1) * size });
       }
     },
+    // 槍口冒出的一小縷煙
+    wisp({ x, y, z }) {
+      from.set(x, y, z);
+      speed.set((Math.random() - 0.5) * 0.3, 1.3 + Math.random() * 0.5, (Math.random() - 0.5) * 0.3);
+      balls.add({ at: from, speed, life: 0.5 + Math.random() * 0.2, size: 0.045 + Math.random() * 0.03 });
+    },
+    // 霰彈槍開火：一小團煙往前噴
+    cough({ x, y, z }, heading) {
+      for (let i = 0; i < 6; i++) {
+        const [way, pace] = [heading + (Math.random() - 0.5) * 0.9, 1 + i * 0.7];
+        from.set(x, y, z);
+        speed.set(Math.sin(way) * pace, 0.4 + Math.random() * 0.4, Math.cos(way) * pace);
+        balls.add({ at: from, speed, life: 0.35 + Math.random() * 0.25, size: 0.06 + Math.random() * 0.05 });
+      }
+    },
     update(dt) {
       balls.update(dt, (item, age, step) => {
         item.speed.multiplyScalar(Math.exp(-4 * step));

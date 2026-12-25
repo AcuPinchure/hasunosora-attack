@@ -1,6 +1,6 @@
 // 玩家角色的演出：依規則中的狀態擺出姿勢。
 import * as THREE from 'three';
-import { COLORS, FEEL, MELEE, WEAPONS } from '../config.js';
+import { COLORS, FEEL, MELEE, PUMP, WEAPONS } from '../config.js';
 import { clamp, clamp01 } from '../math.js';
 import { createWeaponModel } from '../render/weapons.js';
 import { cheer, down, spawn, title } from './acts.js';
@@ -25,7 +25,6 @@ const HURT = { seconds: 0.25, lean: 0.26, flicker: 0.4, rate: 12 };
 const ACT = { spawn, down, cheer, title };
 
 const SIDES = { L: '左', R: '右' };
-const PUMP = { from: 0.14, seconds: 0.34, length: 0.085 }; // 霰彈槍開火後拉前護木
 
 // 把武器掛在手腕的骨頭上：槍管沿著前臂，上方為舉槍時朝上的那一側。tilt 為再往上抬的角度
 function attach(mesh, side, id, color) {
@@ -71,11 +70,12 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
 
   // 讓開火的手臂往上抬，並更新槍口閃光與前護木
   function fire(pose, dt) {
+    const { recoil } = WEAPONS[weapon].feel ?? {};
     for (const [hand, { flash, slide }] of Object.entries(guns)) {
       const t = fired[hand];
       if (weapon === 'pistol') {
         const [rx, ry, rz] = pose.bones[`${SIDES[hand]}腕`];
-        pose.bones[`${SIDES[hand]}腕`] = [rx - FEEL.recoil * recoilAt(t), ry, rz];
+        pose.bones[`${SIDES[hand]}腕`] = [rx - recoil.rise * recoilAt(t, recoil.seconds), ry, rz];
       }
       if (flash) flash.visible = t < FEEL.flashSeconds;
       if (slide) slide.position.z = -PUMP.length * Math.sin(Math.PI * clamp01((t - PUMP.from) / PUMP.seconds)) ** 2;
@@ -141,7 +141,7 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
     kick(hand) {
       fired[hand] = 0;
       guns[hand].flash.rotation.z = Math.random() * Math.PI;
-      guns[hand].flash.scale.setScalar(guns[hand].flashSize * (0.85 + Math.random() * 0.4));
+      guns[hand].flash.scale.setScalar(WEAPONS[weapon].feel.flash * (0.85 + Math.random() * 0.4));
     },
 
     // 受傷：疊加在目前的動作上，不影響腳步與瞄準
@@ -199,7 +199,7 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       let pose = ACT[state]?.(player.stateTime, context) ?? blendPose(ready(clock, context), scurry(context), share);
       pose.hands = holdWeapon(weapon, {
         state, stateTime: player.stateTime, raised, running: share,
-        sway: share * wave(step.phase, 0.5), kick: weapon === 'pistol' ? 0 : recoilAt(fired.R, WEAPONS[weapon].recoil?.seconds),
+        sway: share * wave(step.phase, 0.5), kick: weapon === 'pistol' ? 0 : recoilAt(fired.R, WEAPONS[weapon].feel?.recoil.seconds),
       });
       if (strike) pose = attack(strike, player, dt, lag, share, context, pose) ?? pose;
       if (from && since < change) pose = blendPose(from, pose, change === STRIKE ? since / change : ease(0, change, since));

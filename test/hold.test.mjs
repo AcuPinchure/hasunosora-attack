@@ -78,7 +78,7 @@ for (const id of GUNS) {
         hero.kick('R');
         run(hero, player, FRAME);
         assert.ok(barrelOf(hero).angleTo(goal) < 2 * DEG, `偏了 ${barrelOf(hero).angleTo(goal) / DEG}`);
-        run(hero, player, WEAPONS[id].recoil.seconds);
+        run(hero, player, WEAPONS[id].feel.recoil.seconds);
         run(hero, player, 0.25, () => {
           assert.ok(barrelOf(hero).angleTo(goal) < 2 * DEG);
           const { x, y, z } = hero.muzzle('R');
@@ -121,8 +121,8 @@ for (const id of GUNS) {
     const { z } = hero.muzzle('R');
     hero.kick('R');
     let most = 0;
-    run(hero, player, WEAPONS[id].recoil.seconds + FRAME, () => (most = Math.max(most, z - hero.muzzle('R').z)));
-    assert.ok(most > WEAPONS[id].recoil.back * 0.5, `${most}`);
+    run(hero, player, WEAPONS[id].feel.recoil.seconds + FRAME, () => (most = Math.max(most, z - hero.muzzle('R').z)));
+    assert.ok(most > WEAPONS[id].feel.recoil.back * 0.5, `${most}`);
     assert.ok(Math.abs(hero.muzzle('R').z - z) < 0.004);
   });
 

@@ -69,7 +69,7 @@ export function holdWeapon(id, { state, stateTime, raised, running, sway, kick }
   add(idle, share * (1 - aimed) * (hold.run ? 1 - running : 1));
   if (hold.run) add(hold.run, share * running);
   if (aimed) {
-    const { back, rise } = WEAPONS[id].recoil;
+    const { back, rise } = WEAPONS[id].feel.recoil;
     const [x, y, z] = hold.aim.at;
     add({ ...LEVEL, ...hold.aim, at: [x, y + 0.08 * rise * kick, z - back * kick], dir: [0, Math.sin(rise * kick), Math.cos(rise * kick)] }, share * aimed);
   }
@@ -77,7 +77,7 @@ export function holdWeapon(id, { state, stateTime, raised, running, sway, kick }
 }
 
 // 剛開火時很快退到底，再平順回來。結果為 0..1
-export function recoilAt(t, seconds = FEEL.recoilSeconds) {
+export function recoilAt(t, seconds) {
   if (t < FEEL.recoilRise) return t / FEEL.recoilRise;
   const u = (t - FEEL.recoilRise) / (seconds - FEEL.recoilRise);
   return u < 1 ? (1 - u) ** 2 : 0;

@@ -58,7 +58,6 @@ const SHAPES = {
       [trigger(0.05, 0.006), main],
     ],
     muzzle: [0, 0.056, 0.24],
-    flash: 1,
   }),
 
   shotgun: ({ main, pale, deep }) => ({
@@ -93,7 +92,6 @@ const SHAPES = {
       ...[0.268, 0.422].map((z) => [ring(0.03, 0.007, z, 0.038), WHITE]),
     ],
     muzzle: [0, 0.078, 0.565],
-    flash: 1.7,
     left: [0, 0.005, 0.25],
   }),
 
@@ -130,7 +128,6 @@ const SHAPES = {
       [trigger(0.046, 0.002), STEEL],
     ],
     muzzle: [0, 0.066, 0.375],
-    flash: 0.85,
     left: [0, 0.028, 0.21],
   }),
 
@@ -177,7 +174,6 @@ const SHAPES = {
       [trigger(0.031, 0), STEEL],
     ],
     muzzle: [0, 0.07, 0.6],
-    flash: 1.2,
     left: [0, 0.025, 0.25],
   }),
 
@@ -310,7 +306,6 @@ export function createWeaponModel(id, color) {
     group,
     slide,
     flash,
-    flashSize: shape.flash ?? 0,
     muzzle: shape.muzzle ? point(shape.muzzle) : null,
     blade: shape.blade ? { from: point([0, 0, shape.blade[0]]), to: point([0, 0, shape.blade[1]]) } : null,
     grip: { right: point([0, 0, 0]), left: shape.left ? point(shape.left) : null },

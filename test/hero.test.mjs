@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createHero } from '../src/anim/hero.js';
-import { FEEL, PLAYER, WEAPON } from '../src/config.js';
+import { FEEL, PLAYER, WEAPON, WEAPONS } from '../src/config.js';
 import { makeMesh } from './fake-mesh.mjs';
 import { heights, load } from './real-mesh.mjs';
 
@@ -75,7 +75,7 @@ test('後座力會抬起槍口，很快回到原位，另一隻手不受影響',
     assert.ok(axes(hero, 'R').barrel.angleTo(axes(still, 'R').barrel) < 1e-6);
   }
   assert.ok(most > 0.15, `${most}`);
-  assert.ok(8 * FRAME > FEEL.recoilSeconds);
+  assert.ok(8 * FRAME > WEAPONS.pistol.feel.recoil.seconds);
   assert.ok(axes(hero, 'L').barrel.angleTo(axes(still, 'L').barrel) < 1e-6);
 });
 

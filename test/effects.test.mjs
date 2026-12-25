@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FEEL } from '../src/config.js';
+import { ARENA, WEAPONS } from '../src/config.js';
 import { createEffects, createHitStop } from '../src/render/effects.js';
 import { createMarker } from '../src/render/marker.js';
 import { createShake } from '../src/render/shake.js';
@@ -24,7 +24,7 @@ test('子彈由槍口出現，前進 1 單位內收到中線', () => {
   effects.sync([bulletAt(AHEAD + 1)], muzzle);
   [tracer] = effects.tracers();
   assert.ok(Math.abs(tracer.head.x) < 1e-6);
-  assert.ok(Math.abs(tracer.length - FEEL.tracer) < 1e-6);
+  assert.ok(Math.abs(tracer.length - WEAPONS.pistol.feel.tracer) < 1e-6);
   effects.sync([], muzzle);
   assert.deepEqual(effects.tracers(), []);
 });
@@ -130,4 +130,60 @@ test('震動會停下來；設為關時鏡頭完全不動', () => {
   shake.scale = 0;
   shake.kick(0.05);
   assert.deepEqual(shake.update(FRAME), { x: 0, y: 0 });
+});
+
+test('震動、閃光、停頓：霰彈槍 > 步槍 > 雙槍 ≥ 衝鋒槍；長槍的後座力也是霰彈槍最大', () => {
+  const [shotgun, rifle, pistol, smg] = ['shotgun', 'rifle', 'pistol', 'smg'].map((id) => WEAPONS[id].feel);
+  for (const key of ['shake', 'flash']) assert.ok(shotgun[key] > rifle[key] && rifle[key] > pistol[key] && pistol[key] >= smg[key], key);
+  assert.ok(shotgun.stop > rifle.stop && rifle.stop >= pistol.stop && pistol.stop > smg.stop);
+  for (const key of ['back', 'rise']) assert.ok(shotgun.recoil[key] > rifle.recoil[key] && rifle.recoil[key] > smg.recoil[key], key);
+});
+
+test('霰彈槍的彈丸鋪滿 45 度，飛到 4.5 單位為止，碰到牆就停', () => {
+  const { effects, scene } = make();
+  const count = scene.children.length;
+  const flight = (from, heading) => {
+    effects.blast(from, heading);
+    const seen = [];
+    for (let i = 0; i < 60; i++) {
+      effects.update(FRAME / 2);
+      seen.push(...effects.pellets().map(({ head }) => ({ x: head.x, z: head.z, far: Math.hypot(head.x - from.x, head.z - from.z), angle: Math.atan2(head.x - from.x, head.z - from.z) })));
+    }
+    assert.deepEqual(effects.pellets(), []);
+    return seen;
+  };
+  const open = flight({ x: 0, y: 0.7, z: 0 }, 0);
+  const angles = open.map(({ angle }) => (angle * 180) / Math.PI);
+  assert.ok(Math.min(...angles) < -19 && Math.min(...angles) >= -22.5 - 1e-6, `${Math.min(...angles)}`);
+  assert.ok(Math.max(...angles) > 19 && Math.max(...angles) <= 22.5 + 1e-6, `${Math.max(...angles)}`);
+  const farthest = Math.max(...open.map(({ far }) => far));
+  assert.ok(farthest > 4.3 && farthest <= 4.5 + 1e-6, `${farthest}`);
+  const half = ARENA.size / 2;
+  const walled = flight({ x: 0, y: 0.7, z: half - 2 }, 0);
+  assert.ok(Math.max(...walled.map(({ z }) => z)) <= half + 1e-6);
+  assert.equal(scene.children.length, count);
+});
+
+test('命中停頓時，霰彈槍的彈丸照樣飛出去', () => {
+  const { effects } = make();
+  effects.blast({ x: 0, y: 0.7, z: 0 }, 0);
+  const far = () => Math.max(...effects.pellets().map(({ head }) => head.z));
+  const before = far();
+  effects.update(0, FRAME);
+  assert.ok(far() > before + 0.3);
+});
+
+test('衝鋒槍每秒 10 發持續 5 秒：特效物件不增加，停火 1 秒內全部消失', () => {
+  const { effects, scene } = make();
+  const count = scene.children.length;
+  for (let i = 0; i < 300; i++) {
+    if (i % 6 === 0) {
+      effects.shell(muzzle('R'), 0, WEAPONS.smg.feel.shell);
+      effects.spark(muzzle('R'), 1);
+    }
+    effects.update(FRAME);
+  }
+  assert.equal(scene.children.length, count);
+  for (let i = 0; i < 60; i++) effects.update(FRAME);
+  assert.equal(effects.alive(), 0);
 });

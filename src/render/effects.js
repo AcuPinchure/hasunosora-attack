@@ -1,9 +1,9 @@
 // 曳光彈、彈殼與命中的火花。全部事先建立並重複使用，射擊時不產生新物件。
 import * as THREE from 'three';
-import { COLORS, FEEL } from '../config.js';
+import { ARENA, COLORS, WEAPONS } from '../config.js';
 import { merged, toon } from './toon.js';
 
-const POOL = { tracers: 16, shells: 24, stars: 12, bits: 72, cuts: 16, rings: 4 };
+const POOL = { tracers: 16, pellets: 22, shells: 24, stars: 12, bits: 72, cuts: 16, rings: 4 };
 const GRAVITY = 9;
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -94,6 +94,8 @@ function starGeometry(points, inner) {
   return new THREE.ShapeGeometry(shape);
 }
 
+const PELLETS = 11; // 霰彈槍一發畫幾顆彈丸
+const PELLET_SPEED = 42;
 const RING = 0.32; // 衝擊波的秒數
 const ringGeometry = new THREE.RingGeometry(0.78, 1, 48).rotateX(-Math.PI / 2);
 
@@ -101,14 +103,19 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
   const glow = (options) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, ...options });
 
   // 曳光彈：頭在原點，往 -Z 拖出長度 1
+  const tail = new THREE.Color('#ff9d2e').lerp(new THREE.Color(color), 0.45); // 帶一點代表色
   const streak = merged([
-    [new THREE.CylinderGeometry(0.026, 0.005, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), '#ff9d2e'],
+    [new THREE.CylinderGeometry(0.026, 0.005, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), tail],
     [new THREE.SphereGeometry(0.034, 8, 6).scale(1, 1, 0.1), '#fff6c8'],
   ]);
   const tracers = new THREE.InstancedMesh(streak, glow({ vertexColors: true }), POOL.tracers);
-  tracers.frustumCulled = false;
-  tracers.count = 0;
-  scene.add(tracers);
+  const pellets = new THREE.InstancedMesh(streak, tracers.material, POOL.pellets);
+  for (const mesh of [tracers, pellets]) {
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    scene.add(mesh);
+  }
+  let flying = []; // 霰彈槍的彈丸：{ from, heading, flown, reach }
 
   const shells = createSwarm(scene, new THREE.CylinderGeometry(0.012, 0.012, 0.042, 6), toon({ color: '#f2c14b' }), POOL.shells);
   // 大星星分兩層，外圈橘色、內圈白色
@@ -134,9 +141,23 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
   const known = new Map(); // 子彈 id → 離開槍口時的位置
   let shown = [];
 
+  const draw = (mesh, list, thick = 1) => {
+    mesh.count = list.length;
+    list.forEach(({ head, heading, length }, i) => mesh.setMatrixAt(i, matrix.compose(head, turn.setFromAxisAngle(UP, heading), size.set(thick, thick, length))));
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  const start = WEAPONS.shotgun.muzzleAhead;
+  // 彈丸現在的樣子，格式同曳光彈。from 為步夢的位置
+  const pelletsNow = () =>
+    flying.map(({ from, heading, flown }) => ({
+      head: new THREE.Vector3(from.x + Math.sin(heading) * flown, from.y, from.z + Math.cos(heading) * flown),
+      heading,
+      length: Math.max(0.01, Math.min(WEAPONS.shotgun.feel.tracer, flown - start)),
+    }));
+
   return {
-    // 讓曳光彈和規則中的子彈一致。muzzle(hand) 為槍口目前的世界座標
-    sync(bullets, muzzle) {
+    // 讓曳光彈和規則中的子彈一致。muzzle(hand) 為槍口目前的世界座標，longest 為曳光彈的長度
+    sync(bullets, muzzle, longest = WEAPONS.pistol.feel.tracer) {
       for (const id of known.keys()) if (!bullets.some((bullet) => bullet.id === id)) known.delete(id);
       shown = bullets.slice(-POOL.tracers).map((bullet) => {
         const { x, z, heading, hand, travelled, ahead } = bullet;
@@ -153,25 +174,40 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
         return {
           head: new THREE.Vector3(x + offset * cos, y, z - offset * sin),
           heading,
-          length: Math.max(0.01, Math.min(FEEL.tracer, flown)),
+          length: Math.max(0.01, Math.min(longest, flown)),
         };
       });
-      tracers.count = shown.length;
-      shown.forEach(({ head, heading, length }, i) =>
-        tracers.setMatrixAt(i, matrix.compose(head, turn.setFromAxisAngle(UP, heading), size.set(1, 1, length))),
-      );
-      tracers.instanceMatrix.needsUpdate = true;
+      draw(tracers, shown);
     },
 
     tracers: () => shown,
 
-    // 彈殼往右後上方彈出
-    shell(at, heading) {
+    // 霰彈槍的彈丸：從步夢的位置往前鋪滿扇形，飛到射程或牆為止
+    blast(from, heading) {
+      const { arcDeg, bands } = WEAPONS.shotgun;
+      const arc = (arcDeg * Math.PI) / 180;
+      const wall = (at, way) => (Math.abs(way) < 1e-9 ? Infinity : (ARENA.size / 2 - Math.sign(way) * at) / Math.abs(way));
+      for (let i = 0; i < PELLETS; i++) {
+        const toward = heading + arc * (i / (PELLETS - 1) - 0.5);
+        const reach = Math.min(bands.at(-1)[0], wall(from.x, Math.sin(toward)), wall(from.z, Math.cos(toward)));
+        // 交錯著前後，看起來才是一片散開的彈丸而不是一道弧
+        flying.push({ from: { ...from }, heading: toward, flown: start + (i % 3) * 0.16, reach });
+      }
+      flying = flying.slice(-POOL.pellets);
+      draw(pellets, pelletsNow(), 1.5);
+      const at = new THREE.Vector3(from.x + Math.sin(heading) * (start + 0.15), from.y, from.z + Math.cos(heading) * (start + 0.15));
+      stars.add({ at, speed: new THREE.Vector3(), life: 0.12, size: 0.42, spin: Math.random() * Math.PI });
+    },
+
+    pellets: pelletsNow,
+
+    // 彈殼往右後上方彈出，scale 為大小
+    shell(at, heading, scale = 1) {
       const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
       const [side, back] = [-1.1 - Math.random() * 0.6, -0.5 - Math.random() * 0.5];
       const speed = size.set(side * cos + back * sin, 1.7 + Math.random() * 0.7, -side * sin + back * cos);
       const from = new THREE.Vector3(at.x - sin * 0.14, at.y, at.z - cos * 0.14);
-      shells.add({ at: from, speed, life: 0.7, spin: 18 + Math.random() * 10 });
+      shells.add({ at: from, speed, size: scale, life: 0.7, spin: 18 + Math.random() * 10 });
     },
 
     // 火花：一顆面向鏡頭的大星星與四散的小星星。strength 1 為打中靶子，較小的用在牆上
@@ -203,7 +239,10 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
       cuts.add({ at, speed: still, life: 0.16, size: 0.62 * strength, spin: Math.PI / 2 + (Math.random() - 0.5) * 1.6 });
     },
 
-    update(dt) {
+    // dt 為畫面的時間，real 為實際的時間：命中停頓時彈丸照樣飛，才不會卡在槍口
+    update(dt, real = dt) {
+      flying = flying.map((pellet) => ({ ...pellet, flown: pellet.flown + PELLET_SPEED * real })).filter(({ flown, reach }) => flown < reach);
+      draw(pellets, pelletsNow(), 1.5);
       for (const ring of rings) {
         if (!ring.mesh.visible) continue;
         ring.age += dt;
@@ -220,7 +259,7 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
           item.speed.set(item.speed.x * 0.5, Math.abs(item.speed.y) * 0.35, item.speed.z * 0.5);
         }
         item.turn.setFromEuler(euler.set(item.age * item.spin, item.spin, 0.6));
-        return age > 0.8 ? (1 - age) / 0.2 : 1;
+        return item.size * (age > 0.8 ? (1 - age) / 0.2 : 1);
       });
       const faceCamera = (item) => item.turn.copy(camera.quaternion).multiply(turn.setFromEuler(euler.set(0, 0, item.spin)));
       stars.update(dt, (item, age) => {
@@ -245,6 +284,6 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
       this.update(10);
     },
 
-    alive: () => shells.alive() + stars.alive() + bits.alive() + cuts.alive() + rings.filter(({ mesh }) => mesh.visible).length,
+    alive: () => flying.length + shells.alive() + stars.alive() + bits.alive() + cuts.alive() + rings.filter(({ mesh }) => mesh.visible).length,
   };
 }

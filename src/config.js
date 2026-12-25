@@ -45,14 +45,15 @@ export const GAIT = {
 
 const STEP_IN = { from: 0.02, to: 0.16, distance: 0.6 }; // 近戰前兩擊的小前衝，第三擊的比較遠
 
-// 六種武器。muzzleAhead 為槍口離身體中心多遠，recoil 為後座力（往後的距離、槍口抬起的角度），
-// raised 為停火多久後才收回槍（預設見 FEEL.raisedSeconds）。
+// 六種武器。muzzleAhead 為槍口離身體中心多遠，raised 為停火多久後才收回槍（預設見 FEEL.raisedSeconds）。
 // rate 為每秒幾下，holds 表示按住滑鼠就連續攻擊（觸控拖曳時每一種都會）
+// feel 為手感：shake 鏡頭震動的距離、flash 槍口閃光的大小、stop 命中時停頓的秒數、tracer 曳光彈的長度、shell 彈殼的大小、
+//   recoil 後座力（往後的距離、槍口抬起的角度、恢復的秒數）
 export const WEAPONS = {
-  pistol: { kind: 'gun', rate: 6, damage: 34, hands: ['L', 'R'], muzzleAhead: 0.5 },
-  shotgun: { kind: 'cone', rate: 1, arcDeg: 45, bands: [[2.5, 100], [4.5, 50]], muzzleAhead: 0.63, recoil: { back: 0.07, rise: 0.4, seconds: 0.26 }, raised: 1.25 }, // [多近以內, 傷害]
-  smg: { kind: 'gun', rate: 10, damage: 34, holds: true, heat: { limit: 2.5, cooling: 1 }, muzzleAhead: 0.5, recoil: { back: 0.022, rise: 0.05, seconds: 0.08 } }, // 連射幾秒過熱；不射時每秒冷卻幾秒份的熱度
-  rifle: { kind: 'gun', rate: 8, damage: 50, burst: 3, rest: 0.5, muzzleAhead: 0.66, recoil: { back: 0.035, rise: 0.09, seconds: 0.1 } }, // 三連發，打完停 rest 秒
+  pistol: { kind: 'gun', rate: 6, damage: 34, hands: ['L', 'R'], muzzleAhead: 0.5, feel: { shake: 0.025, flash: 1, stop: 0.04, tracer: 0.9, shell: 1, recoil: { back: 0, rise: 0.35, seconds: 0.1 } } },
+  shotgun: { kind: 'cone', rate: 1, arcDeg: 45, bands: [[2.5, 100], [4.5, 50]], muzzleAhead: 0.63, raised: 1.25, feel: { shake: 0.12, flash: 1.9, stop: 0.07, tracer: 0.7, shell: 1.8, recoil: { back: 0.085, rise: 0.45, seconds: 0.28 } } }, // bands 為 [多近以內, 傷害]
+  smg: { kind: 'gun', rate: 10, damage: 34, holds: true, heat: { limit: 2.5, cooling: 1 }, muzzleAhead: 0.5, feel: { shake: 0.02, flash: 0.85, stop: 0.02, tracer: 0.7, shell: 0.85, recoil: { back: 0.022, rise: 0.05, seconds: 0.08 } } }, // 連射幾秒過熱；不射時每秒冷卻幾秒份的熱度
+  rifle: { kind: 'gun', rate: 8, damage: 50, burst: 3, rest: 0.5, muzzleAhead: 0.66, feel: { shake: 0.045, flash: 1.25, stop: 0.045, tracer: 1.4, shell: 1.25, recoil: { back: 0.04, rise: 0.1, seconds: 0.1 } } }, // 三連發，打完停 rest 秒
   // 近戰三擊。hitAt 為按下後幾秒命中（到 until 為止都算），reach 為距離；knock 為擊退、launch 為打飛的距離
   saber: {
     kind: 'melee',
@@ -75,6 +76,8 @@ export const WEAPONS = {
 // 近戰連段，都從每一擊按下時算起：gap 後可接下一擊，超過 cancel 就回到第一擊，第三擊之後要等 cooldown。
 // lock 之前不能自己走，shown 為每一擊的動作總長
 export const MELEE = { steps: 3, gap: 0.5, cancel: 1, cooldown: 2, lock: 0.35, shown: [0.5, 0.5, 0.8] };
+
+export const PUMP = { from: 0.14, seconds: 0.34, length: 0.085 }; // 霰彈槍開火後拉前護木：何時開始、多久、拉多遠
 
 export const BUFFER = 0.5; // 可以攻擊之前這段時間內按下的，會記住一次
 
@@ -100,19 +103,14 @@ export const ACTS = { spawn: 0.6, down: 1.5, cheer: 1.5 };
 
 // 射擊與命中的手感
 export const FEEL = {
-  hitStop: 0.04, // 子彈命中時畫面停頓的秒數
   meleeStop: [0.06, 0.06, 0.12], // 近戰每一擊總共最多停頓多久
   raisedSeconds: 0.8, // 停火多久後才收回槍。比連點的間隔長，手臂才不會上上下下
   lowerSeconds: 0.25, // 收回槍需要的秒數。舉槍沒有過渡，開火的同一格就舉平
-  recoil: 0.35, // 後座力讓手臂抬起的角度
-  recoilRise: 0.018,
-  recoilSeconds: 0.1,
+  recoilRise: 0.018, // 後座力退到底的秒數
   flashSeconds: 0.05,
-  shakeShot: 0.025, // 鏡頭震動的距離
-  shakeHurt: 0.09,
+  shakeHurt: 0.09, // 鏡頭震動的距離
   shakeMelee: { saber: [0.03, 0.03, 0.07], bat: [0.07, 0.07, 0.15] }, // 近戰命中時的震動，球棒比較重
   shakeSeconds: 0.12,
-  tracer: 0.9, // 曳光彈的長度
 };
 
 // 觸控搖桿：半徑（CSS px），以及死區占半徑的比例

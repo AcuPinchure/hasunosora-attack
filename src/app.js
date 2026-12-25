@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { createHero } from './anim/hero.js';
 import { createAudio } from './audio.js';
 import { decodeChar } from './char-format.js';
-import { ARENA, COLORS, FEEL, MAX_FRAME, WEAPON } from './config.js';
+import { ARENA, COLORS, FEEL, MAX_FRAME, PUMP, WEAPON, WEAPONS } from './config.js';
 import { createFlow, escapeAction } from './flow.js';
 import { createInput } from './input/input.js';
 import { createCharacterMesh } from './render/character.js';
@@ -155,9 +155,16 @@ export function createApp({ canvas, ui }) {
   // 規則發生的事 → 畫面。hero 更新之後才呼叫，槍口的位置才是這一格的
   const show = {
     shot({ hand }) {
-      hitStop.renew(FEEL.hitStop);
-      effects.shell(hero.muzzle(hand), game.player.aim);
-      stage.shake.kick(FEEL.shakeShot);
+      const { feel } = WEAPONS[weapon];
+      hitStop.renew(feel.stop);
+      stage.shake.kick(feel.shake);
+      if (weapon === 'shotgun') pumpIn = PUMP.from; // 彈殼等到拉滑套時才彈出
+      else effects.shell(hero.muzzle(hand), game.player.aim, feel.shell);
+    },
+    blast({ heading }) {
+      const muzzle = hero.muzzle('R');
+      effects.blast({ x: game.player.x, y: muzzle.y, z: game.player.z }, heading);
+      smoke.cough(muzzle, heading);
     },
     swing({ step }) {
       hitStop.renew(FEEL.meleeStop[step - 1]);
@@ -166,7 +173,7 @@ export function createApp({ canvas, ui }) {
     hit({ x, z, step }) {
       const at = { x, y: WEAPON.muzzleHeight, z };
       effects.spark(at, step === 3 ? 1.5 : 1);
-      hitStop.hit(step ? FEEL.meleeStop[step - 1] : FEEL.hitStop);
+      hitStop.hit(step ? FEEL.meleeStop[step - 1] : WEAPONS[weapon].feel.stop);
       if (!step) return;
       stage.shake.kick(FEEL.shakeMelee[weapon][step - 1]);
       if (weapon === 'saber') effects.slash(at, step === 3 ? 1.5 : 1);
@@ -184,6 +191,8 @@ export function createApp({ canvas, ui }) {
   };
 
   function clearEffects() {
+    pumpIn = Infinity;
+    sinceWisp = 0;
     effects.reset();
     hitStop.reset();
     ghosts.reset();
@@ -212,9 +221,10 @@ export function createApp({ canvas, ui }) {
     stage.snap(TITLE.hero);
   }
 
-  const SOUND = new Set(['shot', 'hurt', 'down', 'clear', 'overheat', 'poof']);
+  const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof']);
+  const SHOT = { pistol: ['shot', 'shell'], shotgun: ['shotgunShot'], smg: ['smgShot', 'shell'], rifle: ['rifleShot', 'shell'] };
   const soundsOf = ({ type, step }) => {
-    if (type === 'shot') return ['shot', 'shell'];
+    if (type === 'shot') return SHOT[weapon];
     if (type === 'swing') return step === 3 ? [`${weapon}Swing`, 'finisher'] : [`${weapon}Swing`];
     if (type === 'hit') return [step ? `${weapon}Hit` : 'zombieHit'];
     if (type === 'die') return ['zombieDie'];
@@ -234,6 +244,24 @@ export function createApp({ canvas, ui }) {
     ghosts.drop();
   }
 
+  // 霰彈槍開火後拉滑套；衝鋒槍過熱時槍口冒煙，直到冷卻完
+  const WISP_EVERY = 0.07;
+  let pumpIn = Infinity;
+  let sinceWisp = 0;
+  function handle(dt) {
+    pumpIn -= dt;
+    if (pumpIn <= 0) {
+      pumpIn = Infinity;
+      audio.play('pump');
+      audio.play('shell');
+      effects.shell(hero.muzzle('R'), game.player.aim, WEAPONS.shotgun.feel.shell);
+    }
+    sinceWisp += dt;
+    if (!game.status.overheated || sinceWisp < WISP_EVERY) return;
+    sinceWisp = 0;
+    smoke.wisp(hero.muzzle('R'));
+  }
+
   // 推進一格：規則、角色、特效都在同一格更新，按下去的下一個畫面就看得到結果
   function step(dt, sample) {
     const events = game.step(dt, sample);
@@ -244,12 +272,13 @@ export function createApp({ canvas, ui }) {
     for (const { type, enemy, heading } of events) if (type === 'hit') zombies.hit(enemy, heading);
     zombies.sync(game.zombies, dt, hitStop.lag);
     for (const event of events) show[event.type]?.(event);
-    effects.sync(game.bullets, hero.muzzle);
+    effects.sync(game.bullets, hero.muzzle, WEAPONS[weapon].feel?.tracer);
     strike(dt);
+    handle(dt);
     const paced = hitStop.update(dt);
     trails[weapon]?.update(paced);
     ghosts.update(paced);
-    effects.update(paced);
+    effects.update(paced, dt);
     smoke.update(paced);
     marker.update(game.player, game.status);
     hud.update(game);

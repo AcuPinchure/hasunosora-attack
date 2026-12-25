@@ -193,3 +193,43 @@ test('殭屍倒地途中重新開始：沒有殘留的煙與殭屍', { skip }, a
   assert.deepEqual(left, { smoked: true, smoke: 0, dying: 0, seen: 1 }); // 只剩步夢
   assert.deepEqual(errors, []);
 });
+
+test('衝鋒槍過熱時槍口冒白煙，冷卻完停止；霰彈槍開火後拉滑套、彈出彈殼', { skip }, async (t) => {
+  const { page, errors } = await play(t, { weapon: 'smg' });
+  const seen = await page.evaluate(() => {
+    const { flow, save, step, stage } = window.__app;
+    stage.renderer.setAnimationLoop(null);
+    const input = { move: { x: 0, z: 0 }, aim: 0, presses: 0, held: false, auto: false };
+    const run = (seconds, more) => {
+      let most = 0;
+      for (let i = 0; i < seconds * 60; i++) {
+        window.__app.game.zombies.length = 0;
+        step(1 / 60, { ...input, ...more });
+        most = Math.max(most, window.__app.smoke.alive());
+      }
+      return most;
+    };
+    const firing = run(2.2, { held: true });
+    run(0.5, { held: true });
+    const hot = [window.__app.game.status.overheated, run(1)];
+    run(3);
+    const cool = [window.__app.game.status.overheated, run(1)];
+    ['pause', 'changeWeapon'].forEach((action) => flow.send(action));
+    save.update({ weapon: 'shotgun' });
+    flow.send('depart');
+    run(1);
+    const played = [];
+    const { audio } = window.__app;
+    audio.play = (name) => played.push(name);
+    step(1 / 60, { ...input, presses: 1 });
+    const first = [...played];
+    run(0.8);
+    return { firing, hot, cool, first, later: played.slice(first.length) };
+  });
+  assert.equal(seen.firing, 0);
+  assert.ok(seen.hot[0] && seen.hot[1] > 2, JSON.stringify(seen));
+  assert.deepEqual(seen.cool, [false, 0]);
+  assert.deepEqual(seen.first, ['shotgunShot']);
+  assert.deepEqual(seen.later.sort(), ['pump', 'shell']);
+  assert.deepEqual(errors, []);
+});

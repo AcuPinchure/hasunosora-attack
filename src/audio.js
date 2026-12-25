@@ -29,6 +29,17 @@ function soft() {
 export const SOUNDS = {
   // 短而清脆：一瞬間的噪音，加上往下滑的低音作為力道
   shot: sound(0.14, 0.85, (t, noise) => 0.75 * noise * fall(t, 0.016) + 0.75 * slide(t, 760, 130, 0.022) * fall(t, 0.038) + 0.18 * noise * fall(t, 0.05)),
+  // 霰彈槍：低沉的一聲巨響與餘音；衝鋒槍：短促的「噠」；步槍：俐落的爆響
+  shotgunShot: sound(0.5, 0.95, (() => {
+    const air = soft();
+    return (t, noise) => 0.8 * noise * fall(t, 0.022) + 0.9 * slide(t, 330, 48, 0.035) * fall(t, 0.11) + 1.5 * air(t, noise, 0.14) * fall(t, 0.13);
+  })()),
+  smgShot: sound(0.09, 0.62, (t, noise) => 0.8 * noise * fall(t, 0.01) + 0.6 * slide(t, 900, 220, 0.014) * fall(t, 0.02)),
+  rifleShot: sound(0.2, 0.85, (t, noise) => 0.85 * noise * fall(t, 0.014) + 0.7 * slide(t, 620, 90, 0.022) * fall(t, 0.05) + 0.3 * noise * fall(t, 0.06)),
+  pump: sound(0.34, 0.5, (t, noise) => {
+    const clack = (at, pitch) => (t < at ? 0 : 0.8 * noise * fall(t - at, 0.012) + 0.5 * tone(t - at, pitch) * fall(t - at, 0.02));
+    return clack(0, 620) + clack(0.17, 840);
+  }),
   shell: sound(0.16, 0.16, (t) => (tone(t, 4300) + 0.6 * tone(t, 6100)) * (t < 0.07 ? fall(t, 0.02) : 0.6 * fall(t - 0.07, 0.018))),
   // 殭屍：中彈的悶響、倒下時往下滑的一聲、化煙的「啵」，以及舉手時的低鳴接著揮抓
   zombieHit: sound(0.16, 0.7, (t, noise) => 0.5 * noise * fall(t, 0.01) + 0.9 * slide(t, 420, 130, 0.025) * fall(t, 0.045) + 0.2 * tone(t, 900) * fall(t, 0.015)),
@@ -69,7 +80,7 @@ export const SOUNDS = {
   overheat: sound(0.55, 0.45, (t, noise) => 0.5 * noise * fall(t, 0.16) + (t % 0.16 < 0.09 && t < 0.42 ? 0.4 * tone(t, 880) : 0)),
   button: sound(0.09, 0.4, (t) => slide(t, 700, 980, 0.02) * fall(t, 0.022)),
 };
-const VARY = { shot: 0.06, shell: 0.12, zombieHit: 0.08, zombieDie: 0.14, poof: 0.08, claw: 0.12, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06 }; // 每次播放的音高隨機變化，連射才不單調
+const VARY = { shot: 0.06, shotgunShot: 0.05, smgShot: 0.07, rifleShot: 0.05, pump: 0.04, shell: 0.12, zombieHit: 0.08, zombieDie: 0.14, poof: 0.08, claw: 0.12, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06 }; // 每次播放的音高隨機變化，連射才不單調
 
 export function createAudio(makeContext) {
   let context = null;
