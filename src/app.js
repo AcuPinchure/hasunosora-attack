@@ -2,13 +2,14 @@
 import { createHero } from './anim/hero.js';
 import { createAudio } from './audio.js';
 import { decodeChar } from './char-format.js';
-import { ARENA, FEEL, MAX_FRAME, WEAPON } from './config.js';
+import { ARENA, COLORS, FEEL, MAX_FRAME, WEAPON } from './config.js';
 import { createFlow, escapeAction } from './flow.js';
 import { createInput } from './input/input.js';
 import { createCharacterMesh } from './render/character.js';
 import { createEffects, createHitStop } from './render/effects.js';
 import { createField } from './render/field.js';
 import { createMarker } from './render/marker.js';
+import { createOrbitInput, createPreview } from './render/preview.js';
 import { createStage } from './render/stage.js';
 import { createTargetView } from './render/target.js';
 import { SHAKES, createSave } from './save.js';
@@ -19,7 +20,7 @@ import { createScreens } from './ui/screens.js';
 import { createTouchView } from './ui/touch-view.js';
 
 const LEVEL = 'test';
-const STARTS = new Set(['play', 'restart', 'resume', 'keepPlaying']); // 會進入戰鬥的操作
+const STARTS = new Set(['depart', 'restart', 'resume', 'keepPlaying']); // 會進入戰鬥的操作
 // 標題畫面：步夢站在牆角前面，鏡頭拉近放低，人物在畫面右側
 const CORNER = -ARENA.size / 2 + 2.6;
 const TITLE = { hero: { x: CORNER, z: CORNER, vx: 0, vz: 0, aim: Math.PI / 4 - 0.35, state: 'title' }, view: { height: 2.15, pitchDeg: 9, lookY: 0.76, shift: 0.2 } };
@@ -88,6 +89,8 @@ export function createApp({ canvas, ui }) {
   }
   stage.shake.scale = SHAKES[save.data.shake];
 
+  const preview = createPreview(stage.renderer);
+  const orbit = createOrbitInput(canvas, preview);
   const targets = createGame().targets.map(createTargetView);
   const marker = createMarker();
   const effects = createEffects(stage);
@@ -97,6 +100,7 @@ export function createApp({ canvas, ui }) {
   let game = null;
   let titleTime = 0;
   let inLevel = false;
+  let weapon = save.data.weapon; // 這一關使用的武器。選單上正在看的是 save.data.weapon
 
   const input = createInput({ canvas, getView: stage.view, getPlayer: () => game.player });
   input.enabled = false;
@@ -106,6 +110,7 @@ export function createApp({ canvas, ui }) {
     if (key === 'language') i18n.set(value);
     if (key === 'volume') audio.setVolume(value);
     else audio.play('button');
+    if (key === 'weapon') preview.show(value, COLORS.ayumu);
     if (key === 'shake') stage.shake.scale = SHAKES[value];
   }
 
@@ -174,6 +179,11 @@ export function createApp({ canvas, ui }) {
   function frame(now) {
     const dt = last === null ? 0 : Math.min(MAX_FRAME, (now - last) / 1000);
     last = now;
+    if (flow.screen === 'weapons') {
+      preview.update(dt);
+      preview.render();
+      return;
+    }
     if (flow.screen === 'playing') step(dt, input.sample());
     else if (!inLevel) hero.update({ ...TITLE.hero, stateTime: (titleTime += dt) }, dt);
     touchView.update(input.sticks);
@@ -211,7 +221,10 @@ export function createApp({ canvas, ui }) {
 
   flow.onChange(({ screen, action, payload }) => {
     if (action === 'retryLoad') load();
-    if (action === 'play' || action === 'restart') startLevel();
+    if (action === 'depart') weapon = save.data.weapon;
+    if (action === 'depart' || action === 'restart') startLevel();
+    if (screen === 'weapons') preview.show(save.data.weapon, COLORS.ayumu);
+    orbit.enabled = screen === 'weapons';
     if (action === 'keepPlaying') game.resume();
     if (action === 'loaded' || (inLevel && screen === 'levels')) showTitle();
     if (screen === 'paused') {
@@ -220,7 +233,7 @@ export function createApp({ canvas, ui }) {
     }
     input.enabled = screen === 'playing';
     document.documentElement.dataset.screen = screen;
-    hud.setVisible(inLevel, screen === 'playing');
+    hud.setVisible(inLevel && screen !== 'weapons', screen === 'playing');
     if (game) hud.update(game);
     showMode();
     screens.show(screen, payload);
@@ -258,7 +271,10 @@ export function createApp({ canvas, ui }) {
   load();
 
   return {
-    flow, i18n, save, stage, input, effects, audio, step,
+    flow, i18n, save, stage, input, effects, audio, step, preview,
+    get weapon() {
+      return weapon;
+    },
     get hero() {
       return hero;
     },

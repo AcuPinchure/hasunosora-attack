@@ -27,9 +27,13 @@ export async function title(t, options) {
 }
 
 // 開啟並進入測試場，等到可以操作
-export async function play(t, options) {
+export async function play(t, { weapon = 'pistol', ...options } = {}) {
   const opened = await title(t, options);
-  await opened.page.evaluate(() => ['start', 'play'].forEach((action) => window.__app.flow.send(action)));
+  await opened.page.evaluate((id) => {
+    const { flow, save } = window.__app;
+    save.update({ weapon: id });
+    ['start', 'play', 'depart'].forEach((action) => flow.send(action));
+  }, weapon);
   await opened.page.waitForFunction(() => window.__app.game.player.state === 'active', { timeout: 15000 });
   return opened;
 }

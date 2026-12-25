@@ -23,6 +23,7 @@ test('標題 → 選關 → 擊倒四靶 → 過關 → 重新載入後選關顯
   const { page, errors } = await title(t);
   await click(page, 'start');
   await click(page, 'play');
+  await click(page, 'depart');
   await page.waitForFunction(() => window.__app.game.player.state === 'active');
   assert.deepEqual(await knockAll(page), { done: 4, total: 4 });
   await until(page, 'cleared');
@@ -111,8 +112,8 @@ test('手機直向時暫停並顯示轉向提示，轉回後停在暫停選單',
 });
 
 const ROUTES = {
-  title: [], levels: ['start'], settings: ['openSettings'], credits: ['openCredits'], playing: ['start', 'play'],
-  paused: ['start', 'play', 'pause'], cleared: ['start', 'play', 'clearShown'], downed: ['start', 'play', 'downShown'],
+  title: [], levels: ['start'], settings: ['openSettings'], credits: ['openCredits'], weapons: ['start', 'play'], playing: ['start', 'play', 'depart'],
+  paused: ['start', 'play', 'depart', 'pause'], cleared: ['start', 'play', 'depart', 'clearShown'], downed: ['start', 'play', 'depart', 'downShown'],
 };
 for (const [width, height] of [[844, 390], [1280, 720], [667, 375], [1024, 768], [820, 1180], [600, 900]])
   test(`${width}×${height}：三種語言的每個畫面都放得下`, { skip }, async (t) => {
@@ -143,6 +144,77 @@ for (const [width, height] of [[844, 390], [1280, 720], [667, 375], [1024, 768],
     }, ROUTES);
     assert.deepEqual(problems, []);
   });
+
+test('選武器：展示的模型、名稱、說明都換掉；重新載入後預選上次的武器', { skip }, async (t) => {
+  const { page, errors } = await title(t);
+  await click(page, 'start');
+  await click(page, 'play');
+  const read = () => page.evaluate(() => [__app.preview.weapon, document.querySelector('.about h3').textContent, document.querySelector('.about p').textContent, document.querySelector('[data-weapon][aria-pressed=true]').dataset.weapon]);
+  const seen = [];
+  for (const id of ['shotgun', 'smg', 'rifle', 'saber', 'bat', 'pistol', 'saber']) {
+    await page.click(`[data-weapon=${id}]`);
+    const now = await read();
+    assert.deepEqual([now[0], now[3]], [id, id]);
+    seen.push(now.join());
+  }
+  assert.equal(new Set(seen).size, 6);
+  await click(page, 'depart');
+  assert.equal(await screenOf(page), 'playing');
+  await page.reload();
+  await until(page, 'title');
+  await click(page, 'start');
+  await click(page, 'play');
+  assert.equal((await read())[0], 'saber');
+  assert.deepEqual(errors, []);
+});
+
+test('展示武器時：拖曳旋轉、滾輪縮放，手機雙指不縮放網頁', { skip }, async (t) => {
+  const { page } = await title(t, { width: 844, height: 390, touch: true });
+  await page.evaluate(() => ['start', 'play'].forEach((action) => __app.flow.send(action)));
+  const read = () => page.evaluate(() => ({ turn: __app.preview.pivot.quaternion.toArray(), scale: __app.preview.scale, page: visualViewport.scale }));
+  const before = await read();
+  await page.mouse.move(480, 150);
+  await page.mouse.down();
+  await page.mouse.move(580, 190, { steps: 4 });
+  await page.mouse.up();
+  await page.mouse.wheel({ deltaY: -200 });
+  await pause(100);
+  const after = await read();
+  assert.ok(after.turn.some((value, i) => Math.abs(value - before.turn[i]) > 0.1));
+  assert.ok(after.scale > 1.05);
+  const client = await page.createCDPSession();
+  const touch = (type, ...xs) => client.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x, y: 150, id })) });
+  await touch('touchStart', 460, 500);
+  await touch('touchMove', 400, 560);
+  await touch('touchEnd');
+  await pause(100);
+  const pinched = await read();
+  assert.ok(pinched.scale > after.scale);
+  assert.equal(pinched.page, 1);
+});
+
+test('從暫停進入選武器再返回，戰況不變；重新開始仍用原本的武器', { skip }, async (t) => {
+  const { page } = await play(t, { weapon: 'smg' });
+  await click(page, 'hurt');
+  await click(page, 'pause');
+  const read = () => page.evaluate(() => JSON.stringify(__app.game.player));
+  const before = await read();
+  await click(page, 'changeWeapon');
+  assert.equal(await screenOf(page), 'weapons');
+  await page.click('[data-weapon=bat]');
+  await pause(200);
+  await click(page, 'back');
+  assert.equal(await screenOf(page), 'paused');
+  assert.equal(await read(), before);
+  await click(page, 'restart');
+  assert.equal(await page.evaluate(() => __app.weapon), 'smg');
+  await click(page, 'pause');
+  await click(page, 'changeWeapon');
+  await page.click('[data-weapon=bat]');
+  await click(page, 'depart');
+  assert.equal(await page.evaluate(() => __app.weapon), 'bat');
+  assert.equal((await playerOf(page)).hp, 100);
+});
 
 test('製作名單有模型來源的連結', { skip }, async (t) => {
   const { page } = await title(t);

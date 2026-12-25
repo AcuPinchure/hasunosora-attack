@@ -41,6 +41,7 @@ test('第一次點擊後聲音啟用；暫停與繼續的按鈕都有完整的�
   await click(page, 'start');
   await page.waitForFunction(() => window.__app.audio.state === 'running');
   await click(page, 'play');
+  await click(page, 'depart');
   await pause(300); // 等前一個按鈕的聲音播完
   await page.evaluate(() => {
     window.__ended = 0;

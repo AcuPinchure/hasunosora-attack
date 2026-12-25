@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSave } from '../src/save.js';
 
-const DEFAULTS = { version: 1, cleared: [], language: null, volume: 0.7, shake: 'normal' };
+const DEFAULTS = { version: 1, cleared: [], language: null, volume: 0.7, shake: 'normal', weapon: 'pistol' };
 function memory(text = null) {
   return { text, getItem: () => text, setItem(key, value) { this.key = key; text = this.text = value; } };
 }
@@ -14,6 +14,13 @@ test('存檔後重新讀取會還原', () => {
   save.update({ cleared: ['test'], volume: 0.3 });
   assert.equal(storage.key, 'hasunosora-attack');
   assert.deepEqual(createSave(storage).data, { ...DEFAULTS, cleared: ['test'], volume: 0.3 });
+});
+
+test('記住武器；不認得的武器回到雙槍', () => {
+  const storage = memory();
+  createSave(storage).update({ weapon: 'saber' });
+  assert.equal(createSave(storage).data.weapon, 'saber');
+  assert.equal(createSave(memory(JSON.stringify({ weapon: 'banana' }))).data.weapon, 'pistol');
 });
 
 test('壞掉的 JSON 使用預設值', () => {

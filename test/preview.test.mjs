@@ -1,0 +1,143 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { COLORS, WEAPON_IDS } from '../src/config.js';
+import { createOrbitInput, createPreview } from '../src/render/preview.js';
+
+const FRAME = 1 / 60;
+const make = (width = 1280, height = 720) => {
+  const preview = createPreview({ domElement: { clientWidth: width, clientHeight: height }, render() {} });
+  preview.show('pistol', COLORS.ayumu);
+  preview.render();
+  return preview;
+};
+const run = (preview, seconds) => { for (let t = 0; t < seconds; t += FRAME) preview.update(FRAME); };
+const facing = (preview) => preview.pivot.quaternion.clone();
+
+test('拖曳可以轉到任何角度，包含正上方與底部', () => {
+  const preview = make();
+  const muzzle = () => new THREE.Vector3(0, 0, 1).applyQuaternion(preview.pivot.quaternion);
+  const seen = { up: 0, down: 0 };
+  preview.rotate(-125, 0); // 先把槍口轉向鏡頭
+  for (let i = 0; i < 60; i++) {
+    preview.rotate(0, 25);
+    seen.up = Math.max(seen.up, muzzle().y);
+    seen.down = Math.min(seen.down, muzzle().y);
+  }
+  assert.ok(seen.up > 0.8 && seen.down < -0.8, JSON.stringify(seen));
+  assert.ok(Math.abs(preview.pivot.quaternion.length() - 1) < 1e-6);
+});
+
+test('沒有操作時慢慢自轉；拖曳後先停 2 秒，再由目前的角度繼續，不跳回', () => {
+  const preview = make();
+  const start = facing(preview);
+  run(preview, 1);
+  assert.ok(facing(preview).angleTo(start) > 0.1);
+  preview.rotate(200, 80);
+  const left = facing(preview);
+  run(preview, 1.8);
+  assert.ok(facing(preview).angleTo(left) < 1e-6);
+  run(preview, 0.3);
+  let last = facing(preview);
+  assert.ok(last.angleTo(left) < 0.2);
+  for (let i = 0; i < 60; i++) {
+    preview.update(FRAME);
+    assert.ok(facing(preview).angleTo(last) < 0.03);
+    last = facing(preview);
+  }
+  assert.ok(last.angleTo(left) > 0.1);
+});
+
+for (const [width, height] of [[1280, 720], [667, 375], [1024, 768]])
+  test(`${width}×${height}：任何角度都看得到完整的武器，放到最大也不穿過鏡頭`, () => {
+    const preview = make(width, height);
+    const point = new THREE.Vector3();
+    for (const id of WEAPON_IDS) {
+      preview.show(id, COLORS.ayumu);
+      for (let i = 0; i < 24; i++) {
+        preview.rotate(61, 37);
+        for (const [factor, inside] of [[1e-3, true], [1e3, false]]) {
+          preview.zoom(factor);
+          preview.update(0);
+          preview.render();
+          preview.pivot.updateMatrixWorld(true);
+          preview.pivot.traverse((node) => {
+            if (!node.isMesh || !node.visible) return;
+            const { position } = node.geometry.attributes;
+            for (let n = 0; n < position.count; n += 7) {
+              point.fromBufferAttribute(position, n).applyMatrix4(node.matrixWorld);
+              assert.ok(point.clone().applyMatrix4(preview.camera.matrixWorldInverse).z < -preview.camera.near, `${id} 穿過鏡頭`);
+              point.project(preview.camera);
+              if (inside) assert.ok(Math.abs(point.x) <= 1 && Math.abs(point.y) <= 1, `${id} 超出畫面`);
+            }
+          });
+        }
+      }
+    }
+  });
+
+test('換武器時只剩新的武器，角度與大小回到預設', () => {
+  const preview = make();
+  const [fresh, normal] = [facing(preview), preview.scale];
+  preview.rotate(300, 100);
+  preview.zoom(2);
+  preview.show('bat', COLORS.emma);
+  assert.equal(preview.pivot.children.length, 1);
+  assert.equal(preview.scale, normal);
+  assert.ok(facing(preview).angleTo(fresh) < 1e-6);
+  preview.rotate(300, 100);
+  const turned = facing(preview);
+  preview.show('bat', COLORS.ayumu); // 只換顏色，角度不變
+  assert.ok(facing(preview).angleTo(turned) < 1e-6);
+});
+
+// ---- 操作 ----
+
+function orbit() {
+  const element = new EventTarget();
+  const calls = [];
+  const fake = { rotate: (dx, dy) => calls.push(['rotate', dx, dy]), zoom: (factor) => calls.push(['zoom', factor]) };
+  const input = createOrbitInput(element, fake);
+  input.enabled = true;
+  const send = (type, pointerId, clientX, clientY, more) => {
+    const event = Object.assign(new Event(type, { cancelable: true }), { pointerId, clientX, clientY, ...more });
+    element.dispatchEvent(event);
+    return event;
+  };
+  return { input, calls, send };
+}
+
+test('一指拖曳為旋轉，沒按住時移動沒有作用', () => {
+  const { calls, send } = orbit();
+  send('pointermove', 1, 50, 50);
+  send('pointerdown', 1, 100, 100);
+  send('pointermove', 1, 110, 95);
+  send('pointerup', 1, 110, 95);
+  send('pointermove', 1, 200, 200);
+  assert.deepEqual(calls, [['rotate', 10, -5]]);
+});
+
+test('雙指縮放；放開其中一指時不跳動，剩下的一指接著旋轉', () => {
+  const { calls, send } = orbit();
+  send('pointerdown', 1, 100, 100);
+  send('pointerdown', 2, 200, 100);
+  send('pointermove', 2, 300, 100);
+  assert.deepEqual(calls.splice(0), [['rotate', 50, 0], ['zoom', 2]]);
+  send('pointerup', 2, 300, 100);
+  assert.deepEqual(calls, []);
+  send('pointermove', 1, 103, 100);
+  assert.deepEqual(calls, [['rotate', 3, 0]]);
+});
+
+test('停用後手指全部放開；滾輪縮放並阻止網頁縮放', () => {
+  const { input, calls, send } = orbit();
+  const wheel = send('wheel', 0, 0, 0, { deltaY: -100 });
+  assert.ok(wheel.defaultPrevented && calls[0][0] === 'zoom' && calls.shift()[1] > 1);
+  send('pointerdown', 1, 0, 0);
+  input.enabled = false;
+  send('pointermove', 1, 50, 0);
+  assert.equal(send('wheel', 0, 0, 0, { deltaY: 9 }).defaultPrevented, false);
+  input.enabled = true;
+  send('pointermove', 1, 90, 0);
+  assert.deepEqual(calls, []);
+});

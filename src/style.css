@@ -56,7 +56,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .screen:is([data-screen='cleared'], [data-screen='downed']) { background: linear-gradient(90deg, transparent 45%, rgb(38 58 110 / 0.65)); justify-items: end; padding-right: max(7vw, var(--edge-x)); }
 .screen h1 { font-size: 3.1em; line-height: 1.1; -webkit-text-stroke: 0.16em #fff; paint-order: stroke fill; }
 .screen h2 { font-size: 1.7em; line-height: 1.2; color: #fff; text-align: center; }
-.lost [data-action]:is([data-action='play'], [data-action='restart'], [data-action='resume'], [data-action='keepPlaying']) { opacity: 0.5; } /* 等 WebGL 恢復 */
+.lost [data-action]:is([data-action='depart'], [data-action='restart'], [data-action='resume'], [data-action='keepPlaying']) { opacity: 0.5; } /* 等 WebGL 恢復 */
 .panel { display: grid; gap: 0.7em; }
 .menu { width: 14em; }
 .screen[data-screen='error'] .menu { width: min(24em, 90vw); justify-items: center; text-align: center; }
@@ -84,6 +84,19 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .choices .sign { padding: 0.35em 0.2em; }
 .credits { max-width: 34em; }
 .credits a { color: #b9480f; }
+
+/* 選武器：中央是 canvas 上的展示台，只有清單與按鈕接受點擊 */
+.screen[data-screen='weapons'] { grid-template: auto 1fr auto / 12.5em 1fr auto; gap: 0.7em 1.2em; pointer-events: none; }
+.screen[data-screen='weapons'] > * { pointer-events: auto; }
+.screen[data-screen='weapons'] h2 { grid-column: 1 / -1; justify-self: start; color: var(--navy); -webkit-text-stroke: 0.2em #fff; paint-order: stroke fill; pointer-events: none; }
+.rack { grid-area: 2 / 1 / 4 / 2; align-self: start; justify-self: stretch; display: grid; gap: 0.45em; }
+.rack .sign { text-align: left; }
+.rack .chosen { background: var(--navy); color: #fff; }
+.about { grid-area: 3 / 2; align-self: end; justify-self: start; padding: 0.5em 1em 0.6em; background: rgb(255 255 255 / 0.88); border: 0.13em solid var(--navy); border-radius: 0.6em; }
+.about h3 { margin: 0; font-size: 1.25em; }
+.leave { grid-area: 3 / 3; align-self: end; display: grid; gap: 0.5em; min-width: 8em; }
+[data-screen='weapons'] canvas { cursor: grab; }
+[data-screen='weapons'] canvas:active { cursor: grabbing; }
 
 /* 戰鬥中 */
 .hud > * { position: absolute; top: var(--edge-y); }

@@ -1,4 +1,5 @@
 // 標題、選關、設定等選單。每次換畫面或換語言時重新產生內容。
+import { WEAPON_IDS } from '../config.js';
 import { createGuard, onPress } from './press.js';
 import { LANGUAGES } from './strings.js';
 
@@ -9,7 +10,7 @@ const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0
 // 射擊途中會突然跳出來的畫面，先不接受按鈕（毫秒）
 const SUDDEN = { cleared: 500, downed: 500 };
 
-// onSetting(key, value)：language、volume、shake。thumbnail() 為測試場的縮圖網址
+// onSetting(key, value)：language、volume、shake、weapon。thumbnail() 為測試場的縮圖網址
 export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) {
   const { t } = i18n;
   const element = document.createElement('div');
@@ -41,6 +42,12 @@ export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) 
       });
       return `<div class="wide"><h2>${t('levels')}</h2><div class="levels">${cards.join('')}</div>${button('back', 'back')}</div>`;
     },
+    // 中央留空，露出後面的展示台
+    weapons() {
+      const { weapon } = save.data;
+      const list = WEAPON_IDS.map((id) => `<button type="button" class="sign ${id === weapon ? 'chosen' : ''}" aria-pressed="${id === weapon}" data-weapon="${id}">${t(`weapon.${id}`)}</button>`);
+      return `<h2>${t('weapons')}</h2><div class="rack">${list.join('')}</div><div class="about" aria-live="polite"><h3>${t(`weapon.${weapon}`)}</h3><p>${t(`weapon.${weapon}.note`)}</p></div><div class="leave">${button('back', 'back')}${button('depart', 'depart', 'primary')}</div>`;
+    },
     settings: () => `<div class="wide"><h2>${t('settings')}</h2><div class="panel settings">
       <span>${t('language')}</span>${choices('language', Object.keys(LANGUAGES), i18n.language, (id) => LANGUAGES[id])}
       <label for="volume">${t('volume')}</label><input id="volume" type="range" min="0" max="1" step="0.05" value="${save.data.volume}">
@@ -48,9 +55,9 @@ export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) 
       </div>${button('back', 'back')}</div>`,
     credits: () => `<div class="wide"><h2>${t('credits')}</h2><div class="panel credits"><p>${t('credit.model')}<br><a href="${MODEL_URL}" target="_blank" rel="noopener noreferrer">${t('credit.source')}</a></p><p>${t('credit.libs')}</p><p>${t('credit.fan')}</p></div>${button('back', 'back')}</div>`,
     playing: () => '',
-    paused: () => menu('paused', button('resume', 'resume', 'primary'), button('restart', 'restart'), button('toLevels', 'levels'), button('openSettings', 'settings')),
-    cleared: () => menu('cleared', button('toLevels', 'levels', 'primary'), button('keepPlaying', 'keepPlaying')),
-    downed: () => menu('downed', button('restart', 'retry', 'primary'), button('toLevels', 'levels')),
+    paused: () => menu('paused', button('resume', 'resume', 'primary'), button('restart', 'restart'), button('changeWeapon', 'changeWeapon'), button('toLevels', 'levels'), button('openSettings', 'settings')),
+    cleared: () => menu('cleared', button('toLevels', 'levels', 'primary'), button('keepPlaying', 'keepPlaying'), button('changeWeapon', 'changeWeapon')),
+    downed: () => menu('downed', button('restart', 'retry', 'primary'), button('changeWeapon', 'changeWeapon'), button('toLevels', 'levels')),
   };
 
   function render() {
@@ -61,10 +68,10 @@ export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) 
     document.documentElement.lang = i18n.language;
   }
 
-  onPress(element, ({ dataset: { action, language, shake } }) => {
+  onPress(element, ({ dataset: { action, language, shake, weapon } }) => {
     if (!guard.accepts()) return;
     if (action) return send(action);
-    const [key, value] = language ? ['language', language] : ['shake', shake];
+    const [key, value] = language ? ['language', language] : weapon ? ['weapon', weapon] : ['shake', shake];
     onSetting(key, value);
     render();
     element.querySelector(`[data-${key}="${value}"]`).focus({ preventScroll: true });

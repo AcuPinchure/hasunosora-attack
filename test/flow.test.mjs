@@ -8,7 +8,7 @@ function after(...actions) {
   for (const action of actions) flow.send(action);
   return flow;
 }
-const LEVEL = ['loaded', 'start', 'play'];
+const LEVEL = ['loaded', 'start', 'play', 'depart'];
 
 test('載入：成功進標題，失敗可以重試', () => {
   assert.equal(after().screen, 'loading');
@@ -24,6 +24,22 @@ test('標題 → 選關 → 遊玩；返回回到標題', () => {
   assert.equal(after('loaded', 'start', 'back').screen, 'title');
   assert.equal(after('loaded', 'openCredits').screen, 'credits');
   assert.equal(after('loaded', 'openCredits', 'back').screen, 'title');
+});
+
+test('選關 → 選武器 → 出發；返回回到選關', () => {
+  assert.equal(after('loaded', 'start', 'play').screen, 'weapons');
+  assert.equal(after('loaded', 'start', 'play', 'back').screen, 'levels');
+  assert.equal(after('loaded', 'start', 'play', 'back', 'back').screen, 'title');
+});
+
+test('由暫停、倒下、過關的選單換武器：返回回到原選單，出發就開始', () => {
+  for (const [action, screen] of [['pause', 'paused'], ['downShown', 'downed'], ['clearShown', 'cleared']]) {
+    assert.equal(after(...LEVEL, action, 'changeWeapon').screen, 'weapons');
+    assert.equal(after(...LEVEL, action, 'changeWeapon', 'back').screen, screen);
+    assert.equal(after(...LEVEL, action, 'changeWeapon', 'depart').screen, 'playing');
+  }
+  // 開過設定之後也不會弄混
+  assert.equal(after(...LEVEL, 'pause', 'openSettings', 'back', 'changeWeapon', 'back', 'openSettings', 'back').screen, 'paused');
 });
 
 test('設定的返回會回到開啟它的畫面', () => {
@@ -68,7 +84,7 @@ test('不合法的動作不改變狀態，也不通知', () => {
 });
 
 test('Esc 依畫面暫停、繼續或返回', () => {
-  const expected = { playing: 'pause', paused: 'resume', settings: 'back', levels: 'back', credits: 'back' };
+  const expected = { playing: 'pause', paused: 'resume', settings: 'back', levels: 'back', weapons: 'back', credits: 'back' };
   for (const screen of ['loading', 'error', 'title', 'cleared', 'downed', ...Object.keys(expected)])
     assert.equal(escapeAction(screen), expected[screen]);
 });

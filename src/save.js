@@ -1,4 +1,5 @@
 // 進度與設定，存在瀏覽器裡。內容可能是舊版或壞掉的，逐欄檢查；不能存檔時只留在記憶體中。
+import { WEAPON_IDS } from './config.js';
 import { STRINGS } from './ui/strings.js';
 
 const KEY = 'hasunosora-attack';
@@ -9,6 +10,7 @@ const READ = {
   language: (value) => (Object.hasOwn(STRINGS, value) ? value : null),
   volume: (value) => (typeof value === 'number' && value >= 0 && value <= 1 ? value : 0.7),
   shake: (value) => (Object.hasOwn(SHAKES, value) ? value : 'normal'),
+  weapon: (value) => (WEAPON_IDS.includes(value) ? value : WEAPON_IDS[0]),
 };
 
 export function createSave(storage) {
