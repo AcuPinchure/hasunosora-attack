@@ -1,17 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTS, PLAYER, TARGET, WEAPON } from '../src/config.js';
+import { ACTS, MELEE, PLAYER, WEAPONS } from '../src/config.js';
 import { wrap } from '../src/math.js';
-import { createGame, sweep } from '../src/sim/game.js';
+import { sweep } from '../src/sim/attack.js';
+import { createGame } from '../src/sim/game.js';
 
 const FRAME = 1 / 60;
 const STILL = { x: 0, z: 0 };
-const input = (over = {}) => ({ move: STILL, aim: null, presses: 0, auto: false, ...over });
+const input = (over = {}) => ({ move: STILL, aim: null, presses: 0, held: false, auto: false, ...over });
 const headingTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 
 // 已經可以操作的遊戲
-function playing() {
-  const game = createGame();
+function playing(options) {
+  const game = createGame(options);
   for (let t = 0; t < ACTS.spawn + 0.1; t += FRAME) game.step(FRAME, input());
   assert.equal(game.player.state, 'active');
   return game;
@@ -22,7 +23,7 @@ function run(game, seconds, over = {}, dt = FRAME) {
   return events;
 }
 const count = (events, type) => events.filter((event) => event.type === type).length;
-const shootAt = (game, i, seconds = 0.6) => run(game, seconds, () => ({ aim: headingTo(game.player, game.targets[i]), auto: true }));
+const shootAt = (game, i, seconds = 0.8) => run(game, seconds, () => ({ aim: headingTo(game.player, game.targets[i]), auto: true }));
 
 test('sweep：線段最先碰到圓的位置', () => {
   const circle = { x: 0, z: 5, r: 1 };
@@ -80,7 +81,7 @@ test('子彈只打中第一個碰到的靶子', () => {
   Object.assign(game.targets[1], { x: 0, z: 3 });
   Object.assign(game.targets[2], { x: 0, z: 5 });
   const events = [...game.step(FRAME, input({ presses: 1, aim: 0 })), ...run(game, 1, { aim: 0 })];
-  assert.deepEqual(events.filter(({ type }) => type === 'hit').map(({ target }) => target), [1]);
+  assert.deepEqual(events.filter(({ type }) => type === 'hit').map(({ enemy }) => enemy), [1]);
 });
 
 test('沒打中時飛到牆才消失', () => {
@@ -94,7 +95,7 @@ test('沒打中時飛到牆才消失', () => {
 test('三發擊倒，倒下時子彈穿過、角色仍被擋住，2 秒後恢復', () => {
   const game = playing();
   const events = shootAt(game, 0);
-  assert.equal(count(events, 'hit'), TARGET.hits);
+  assert.equal(count(events, 'hit'), 3);
   assert.equal(count(events, 'targetDown'), 1);
   const target = game.targets[0];
   assert.equal(target.state, 'down');
@@ -105,7 +106,7 @@ test('三發擊倒，倒下時子彈穿過、角色仍被擋住，2 秒後恢復
   assert.ok(Math.hypot(game.player.x - target.x, game.player.z - target.z) >= target.r + PLAYER.radius - 1e-6);
 
   assert.equal(count(run(game, 2, { aim: 0 }), 'targetUp'), 1);
-  assert.deepEqual([target.state, target.hits, target.done], ['up', 0, true]);
+  assert.deepEqual([target.state, target.hp, target.done], ['up', 100, true]);
 });
 
 test('四個靶子都倒過一次才過關，只發出一次', () => {
@@ -172,6 +173,44 @@ test('沒有瞄準時面向跟著移動，射擊後先保持 0.5 秒', () => {
   assert.ok(Math.abs(game.player.aim) < 1e-6);
 });
 
+test('近戰前兩擊的 0.35 秒內站定、面向不變，之後可以走', () => {
+  const game = playing({ weapon: 'saber' });
+  const go = { move: { x: 1, z: 0 }, aim: 0 };
+  run(game, 0.3, go);
+  assert.equal(count(game.step(FRAME, input({ ...go, presses: 1 })), 'swing'), 1);
+  const { x } = game.player;
+  run(game, MELEE.lock - 3 * FRAME, { ...go, aim: 2 });
+  assert.deepEqual([game.player.x, game.player.aim], [x, 0]);
+  run(game, 0.15, { ...go, aim: 2 });
+  assert.ok(game.player.x > x + 0.1);
+  assert.equal(game.player.aim, 2);
+});
+
+test('揮擊途中受傷不中斷，倒下就取消', () => {
+  const game = playing({ weapon: 'bat' });
+  game.step(FRAME, input({ presses: 1, aim: 0 }));
+  game.hurt();
+  assert.equal(game.player.swing.step, 1);
+  game.knockOut();
+  assert.equal(game.player.swing, null);
+});
+
+test('衝鋒槍按住連射；過熱與冷卻完各通知一次', () => {
+  const game = playing({ weapon: 'smg' });
+  const events = run(game, 8, { held: true, aim: 0.3 });
+  assert.ok(count(events, 'shot') > 50);
+  assert.deepEqual([count(events, 'overheat'), count(events, 'cooled')], [1, 1]);
+  assert.ok(game.status.heat > 0);
+});
+
+test('每種武器都能用 createGame 開始', () => {
+  for (const weapon of Object.keys(WEAPONS)) {
+    const game = playing({ weapon });
+    assert.equal(game.weapon, weapon);
+    assert.ok(run(game, 0.2, { presses: 1, aim: 0 }).some(({ type }) => type === 'shot' || type === 'swing'));
+  }
+});
+
 test('暫停時清掉排隊中的一發', () => {
   const game = playing();
   game.step(FRAME, input({ presses: 2, aim: 0 }));
@@ -182,7 +221,7 @@ test('暫停時清掉排隊中的一發', () => {
 test('倒下之後，還在飛的子彈打倒最後一個靶子也不算過關', () => {
   const game = playing();
   for (const i of [1, 2, 3]) game.targets[i].done = true;
-  game.targets[0].hits = TARGET.hits - 1;
+  game.targets[0].hp = 1;
   game.step(FRAME, input({ presses: 1, aim: headingTo(game.player, game.targets[0]) }));
   game.knockOut();
   const events = run(game, 1);

@@ -8,6 +8,7 @@ export const createPlayer = ({ x, z, heading }) => ({
   hp: PLAYER.hp,
   state: 'spawn', // spawn → active → down 或 cheer
   stateTime: 0,
+  swing: null, // 近戰進行中的一擊：{ step, time, heading }
 });
 
 // move 為單位向量或零

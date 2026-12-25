@@ -122,8 +122,8 @@ export function createApp({ canvas, ui }) {
       effects.shell(hero.muzzle(hand), game.player.aim);
       stage.shake.kick(FEEL.shakeShot);
     },
-    hit({ target, x, z, heading }) {
-      targets[target].hit(heading);
+    hit({ enemy, x, z, heading }) {
+      targets[enemy].hit(heading);
       effects.spark({ x, y: WEAPON.muzzleHeight, z }, 1);
       hitStop.hit();
     },
@@ -138,7 +138,7 @@ export function createApp({ canvas, ui }) {
   };
 
   function startLevel() {
-    game = createGame();
+    game = createGame({ weapon });
     game.targets.forEach((target, i) => targets[i].bind(target));
     effects.reset();
     hero.reset();
@@ -202,7 +202,7 @@ export function createApp({ canvas, ui }) {
       hero = createHero(mesh);
       stage.scene.add(hero.group);
       startLevel();
-      step(0.6, { move: { x: 0, z: 0 }, aim: Math.PI / 4, presses: 0, auto: false });
+      step(0.6, { move: { x: 0, z: 0 }, aim: Math.PI / 4, presses: 0, held: false, auto: false });
       picture = stage.snapshot(480, 270);
       flow.send('loaded');
       stage.renderer.setAnimationLoop(frame);

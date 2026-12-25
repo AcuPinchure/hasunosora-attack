@@ -49,12 +49,28 @@ export const WEAPONS = {
   shotgun: { kind: 'cone', rate: 1, arcDeg: 45, bands: [[2.5, 100], [4.5, 50]] }, // [多近以內, 傷害]
   smg: { kind: 'gun', rate: 10, damage: 34, holds: true, heat: { limit: 5, cooling: 2 } }, // 連射幾秒過熱、冷卻的倍速
   rifle: { kind: 'gun', rate: 8, damage: 50, burst: 3, rest: 0.5 }, // 三連發，打完停 rest 秒
-  saber: { kind: 'melee' },
-  bat: { kind: 'melee' },
+  // 近戰三擊。hitAt 為按下後幾秒命中（第三擊到 until 為止都算），reach 為距離；knock 為擊退、launch 為打飛的距離
+  saber: {
+    kind: 'melee',
+    swings: [
+      { damage: 100, hitAt: 0.08, reach: 1.6, arcDeg: 120 },
+      { damage: 100, hitAt: 0.08, reach: 1.6, arcDeg: 120 },
+      { damage: 100, hitAt: 0.12, until: 0.3, reach: 1.6, arcDeg: 360, dash: { from: 0.04, to: 0.24, distance: 1.5 } },
+    ],
+  },
+  bat: {
+    kind: 'melee',
+    swings: [
+      { damage: 50, hitAt: 0.12, reach: 1.6, arcDeg: 120, knock: 0.8 },
+      { damage: 50, hitAt: 0.12, reach: 2.1, arcDeg: 120, knock: 0.8 }, // 比第一擊遠，剛被打退的才打得到
+      { damage: 100, hitAt: 0.14, until: 0.3, reach: 1.6, arcDeg: 120, launch: 3, dash: { from: 0.04, to: 0.24, distance: 1.5 } },
+    ],
+  },
 };
 
-// 近戰連段，都從每一擊按下時算起：gap 後可接下一擊，超過 cancel 就回到第一擊，第三擊之後要等 cooldown
-export const MELEE = { steps: 3, gap: 0.5, cancel: 1, cooldown: 2, lock: 0.35 };
+// 近戰連段，都從每一擊按下時算起：gap 後可接下一擊，超過 cancel 就回到第一擊，第三擊之後要等 cooldown。
+// lock 之前站定不動，shown 為每一擊的動作總長
+export const MELEE = { steps: 3, gap: 0.5, cancel: 1, cooldown: 2, lock: 0.35, shown: [0.5, 0.5, 0.8] };
 
 export const BUFFER = 0.5; // 可以攻擊之前這段時間內按下的，會記住一次
 
@@ -64,8 +80,8 @@ export const WEAPON = {
   muzzleAhead: 0.5, // 槍口離身體中心多遠
 };
 
-// 靶子：幾發擊倒、倒下幾秒後立起來、位置
-export const TARGET = { hits: 3, downSeconds: 2, radius: 0.42, at: [[3.5, -1.5], [-1.5, -4], [-4, 1.5], [1.5, 4]] };
+// 靶子：血量、倒下幾秒後立起來、位置
+export const TARGET = { hp: 100, downSeconds: 2, radius: 0.42, at: [[3.5, -1.5], [-1.5, -4], [-4, 1.5], [1.5, 4]] };
 
 // 觸控沒有在瞄準時的面向：先保持原方向 hold 秒，再以 turnRate（rad/s）轉向移動的方向
 export const FACING = { hold: 0.5, turnRate: 14 };

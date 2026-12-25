@@ -4,7 +4,7 @@ import { TOUCH } from '../config.js';
 import { createDesktop } from './desktop.js';
 import { createSticks } from './sticks.js';
 
-const IDLE = { move: { x: 0, z: 0 }, aim: null, presses: 0, auto: false };
+const IDLE = { move: { x: 0, z: 0 }, aim: null, presses: 0, held: false, auto: false };
 
 export function createInput({ canvas, getView, getPlayer }) {
   const desktop = createDesktop();
@@ -63,10 +63,15 @@ export function createInput({ canvas, getView, getPlayer }) {
         use('desktop');
         desktop.press();
       }
+      // 放開的通知可能遺失（例如在視窗外放開），每次移動都確認
+      if (!(event.buttons & 1)) desktop.release();
     }
     else sticks.move(event.pointerId, event.clientX, event.clientY);
   });
-  addEventListener('pointerup', (event) => sticks.up(event.pointerId));
+  addEventListener('pointerup', (event) => {
+    if (byMouse(event)) desktop.release();
+    sticks.up(event.pointerId);
+  });
   addEventListener('pointercancel', (event) => sticks.cancel(event.pointerId));
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   addEventListener('blur', pause);

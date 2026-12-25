@@ -54,7 +54,7 @@ export function createSticks({ radius, deadZone }) {
     sample() {
       const held = direction(view.aim);
       const aim = held ?? (taps > 0 ? flick : null);
-      const input = { move: direction(view.move) ?? { x: 0, z: 0 }, aim: aim && headingOf(aim), presses: taps, auto: held !== null };
+      const input = { move: direction(view.move) ?? { x: 0, z: 0 }, aim: aim && headingOf(aim), presses: taps, held: false, auto: held !== null };
       taps = 0;
       flick = null;
       return input;

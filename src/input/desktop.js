@@ -7,6 +7,7 @@ const MOVES = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
 
 export function createDesktop() {
   const held = new Set();
+  const firing = new Set(); // 正按著的攻擊鍵
   let pointer = null; // 滑鼠在畫面上的位置，-1..1
   let aim = null;
   let presses = 0;
@@ -15,7 +16,10 @@ export function createDesktop() {
     // 回傳是否為遊戲按鍵
     key(code, down, repeat) {
       // macOS 在按著 Cmd 時不會通知其他鍵放開，乾脆全部放開，免得角色自己一直跑
-      if (code.startsWith('Meta')) held.clear();
+      if (code.startsWith('Meta')) {
+        held.clear();
+        firing.clear();
+      }
       const move = MOVES[code];
       if (!move && code !== 'Space') return false;
       // 系統自動重複的按鍵不算，否則按住空白鍵會連射，暫停後也會自己跑起來
@@ -23,7 +27,10 @@ export function createDesktop() {
       if (move) {
         if (down) held.add(move);
         else held.delete(move);
-      } else if (down) presses++;
+      } else if (down) {
+        presses++;
+        firing.add(code);
+      } else firing.delete(code);
       return true;
     },
 
@@ -33,18 +40,23 @@ export function createDesktop() {
 
     press() {
       presses++;
+      firing.add('mouse');
+    },
+    release() {
+      firing.delete('mouse');
     },
 
     sample({ view, player }) {
       const axis = (positive, negative) => held.has(positive) - held.has(negative);
       if (pointer) aim = pointerAim(pointer, view, player, WEAPON.muzzleHeight) ?? aim;
-      const input = { move: keysToWorld(axis('right', 'left'), axis('up', 'down')), aim: aim ?? player.aim, presses, auto: false };
+      const input = { move: keysToWorld(axis('right', 'left'), axis('up', 'down')), aim: aim ?? player.aim, presses, held: firing.size > 0, auto: false };
       presses = 0;
       return input;
     },
 
     reset() {
       held.clear();
+      firing.clear();
       presses = 0;
     },
   };

@@ -26,6 +26,25 @@ test('按住空白鍵只算一次', () => {
   assert.equal(d.sample(ctx).auto, false);
 });
 
+test('held：滑鼠或空白鍵按著時為 true，全部放開或 reset 才為 false', () => {
+  const d = createDesktop();
+  const held = () => d.sample(ctx).held;
+  assert.equal(held(), false);
+  d.press();
+  d.key('Space', true, false);
+  assert.equal(held(), true);
+  d.release();
+  assert.equal(held(), true);
+  d.key('Space', false, false);
+  assert.equal(held(), false);
+  d.press();
+  d.reset();
+  assert.equal(held(), false);
+  d.key('Space', true, false);
+  d.key('MetaLeft', true, false);
+  assert.equal(held(), false);
+});
+
 test('同一格內點兩下都記得', () => {
   const d = createDesktop();
   d.press();

@@ -110,6 +110,30 @@ test('戰鬥中的繪製次數不超過 80，換場地後不增加', { skip }, a
   assert.deepEqual(errors, []);
 });
 
+test('衝鋒槍按住連射、雙槍只有一發；暫停或在視窗外放開後不會自己再射', { skip }, async (t) => {
+  const { page } = await play(t, { weapon: 'smg' });
+  await countShots(page);
+  const shots = () => page.evaluate(() => window.__shots);
+  await page.mouse.move(900, 300);
+  await page.mouse.down();
+  await pause(1000);
+  const fired = await shots();
+  assert.ok(fired >= 8 && fired <= 13, `${fired}`);
+  await page.evaluate(() => ['pause', 'resume'].forEach((action) => __app.flow.send(action)));
+  const before = await shots();
+  await pause(300);
+  assert.equal(await shots(), before);
+  await page.mouse.up();
+  // 放開的通知遺失（在視窗外放開）：滑鼠回來移動時就停止
+  await page.mouse.down();
+  await pause(200);
+  await page.evaluate(() => dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', buttons: 0, button: -1, clientX: 800, clientY: 300 })));
+  const after = await shots();
+  assert.ok(after > before);
+  await pause(300);
+  assert.equal(await shots(), after);
+});
+
 test('按著右鍵時，左鍵每一下都打出一發', { skip }, async (t) => {
   const { page } = await play(t);
   await countShots(page);
