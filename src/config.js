@@ -15,6 +15,15 @@ export const MORPHS = {
   blush: '頬（広）',
 };
 
+// 每位角色的代表色，武器的主色跟著它走
+export const COLORS = {
+  ayumu: '#EE879D', setsuna: '#E94C53', ai: '#F18F3D', kasumi: '#FFE41C', shizuku: '#73C9F3', rina: '#9AA3AA',
+  kanata: '#B44E8F', emma: '#8EC225', karin: '#565EA9', shioriko: '#39B184', mia: '#969788', lanzhu: '#E28984',
+};
+
+// 武器的代號，順序就是選武器畫面的順序
+export const WEAPON_IDS = ['pistol', 'shotgun', 'smg', 'rifle', 'saber', 'bat'];
+
 // 鏡頭：Project Zomboid 式的正交斜俯視。viewHeight 為畫面高度涵蓋的單位數，follow 越大跟得越緊
 export const CAMERA = { yawDeg: 45, pitchDeg: 30, viewHeight: 7.4, lookY: 0.5, follow: 10 };
 

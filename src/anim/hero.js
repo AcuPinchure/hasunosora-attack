@@ -1,8 +1,8 @@
 // 玩家角色的演出：依規則中的狀態擺出姿勢。
 import * as THREE from 'three';
-import { FEEL } from '../config.js';
+import { COLORS, FEEL } from '../config.js';
 import { clamp, clamp01 } from '../math.js';
-import { createPistol } from '../render/pistol.js';
+import { createWeaponModel } from '../render/weapons.js';
 import { cheer, down, spawn, title } from './acts.js';
 import { measureBody } from './body.js';
 import { faceMorphs } from './face.js';
@@ -26,7 +26,7 @@ const GRIP = 0.55; // 握把離手腕多遠（PMD 單位）
 function holdPistol(mesh, side) {
   const wrist = mesh.bones.get(`${side}手首`);
   for (const old of wrist.children.filter(({ name }) => name === 'pistol')) wrist.remove(old);
-  const pistol = createPistol();
+  const pistol = createWeaponModel('pistol', COLORS.ayumu);
   const barrel = wrist.position.clone().normalize(); // 相對於手肘，原始姿勢的骨頭都沒有旋轉
   const up = new THREE.Vector3(0, 0, 1).addScaledVector(barrel, -barrel.z).normalize();
   const across = new THREE.Vector3().crossVectors(up, barrel);

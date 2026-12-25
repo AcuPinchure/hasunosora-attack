@@ -1,0 +1,93 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { COLORS, WEAPON_IDS } from '../src/config.js';
+import { createWeaponModel } from '../src/render/weapons.js';
+
+const GUNS = ['pistol', 'shotgun', 'smg', 'rifle'];
+// 不含槍口閃光的所有網格
+function solids({ group, flash }) {
+  const meshes = [];
+  group.traverse((node) => node.isMesh && node !== flash && meshes.push(node));
+  return meshes;
+}
+function boundsOf(model) {
+  const box = new THREE.Box3();
+  model.group.updateMatrixWorld(true);
+  for (const mesh of solids(model)) {
+    mesh.geometry.computeBoundingBox();
+    box.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld));
+  }
+  return box;
+}
+// 模型上每種顏色各有幾個頂點，加上材質本身的顏色
+function paint(model) {
+  const found = new Map();
+  const add = (key, n) => found.set(key, (found.get(key) ?? 0) + n);
+  for (const { geometry, material } of solids(model)) {
+    const { color, position } = geometry.attributes;
+    if (!color) add(material.color.getHexString(), position.count);
+    else for (let i = 0; i < color.count; i++) add(new THREE.Color().fromBufferAttribute(color, i).getHexString(), 1);
+  }
+  return found;
+}
+const hex = (color) => new THREE.Color(color).getHexString();
+
+test('十二個代表色都不同，步夢是 #EE879D', () => {
+  assert.equal(Object.keys(COLORS).length, 12);
+  assert.equal(new Set(Object.values(COLORS)).size, 12);
+  assert.equal(COLORS.ayumu, '#EE879D');
+});
+
+for (const id of WEAPON_IDS) {
+  test(`${id}：依慣例擺放，數值正常，三角形不超過 6000`, () => {
+    const model = createWeaponModel(id, COLORS.ayumu);
+    const box = boundsOf(model);
+    const size = box.getSize(new THREE.Vector3());
+    assert.ok([...size].every((value) => Number.isFinite(value) && value > 0));
+    assert.ok(size.z > size.x && size.z > size.y, '長的方向是 Z');
+    assert.ok(box.containsPoint(new THREE.Vector3()), '握把在原點');
+    const count = solids(model).reduce((sum, { geometry }) => sum + (geometry.index ?? geometry.attributes.position).count / 3, 0);
+    assert.ok(count <= 6000, `${count} 個三角形`);
+    assert.equal(Boolean(model.muzzle && model.flash), GUNS.includes(id));
+    assert.equal(Boolean(model.blade), !GUNS.includes(id));
+    assert.ok(box.containsPoint(model.grip.right.position));
+  });
+
+  test(`${id}：換成任何代表色，主色跟著變，其他顏色不變`, () => {
+    const model = createWeaponModel(id, COLORS.ayumu);
+    const fixed = ([, a], [, b]) => a.size === b.size;
+    const counts = Object.values(COLORS).map((color) => {
+      model.setColor(color);
+      const painted = paint(model);
+      assert.ok(painted.get(hex(color)) > 0, `沒有用到 ${color}`);
+      assert.deepEqual(painted, paint(createWeaponModel(id, color)));
+      return [color, painted];
+    });
+    // 每一種顏色都有出現的，就是不跟著變的部分
+    const common = [...counts[0][1].keys()].filter((key) => counts.every(([, painted]) => painted.has(key)));
+    assert.ok(common.length >= 2, '白色與深色的底');
+    for (const key of common) assert.ok(counts.every((entry) => entry[1].get(key) === counts[0][1].get(key)));
+    assert.ok(counts.every((entry) => fixed(entry, counts[0])));
+  });
+}
+
+test('長度比例', () => {
+  const length = Object.fromEntries(WEAPON_IDS.map((id) => [id, boundsOf(createWeaponModel(id, COLORS.ayumu)).getSize(new THREE.Vector3()).z]));
+  assert.ok(length.pistol < length.smg && length.smg < length.shotgun && length.smg < length.rifle, JSON.stringify(length));
+  for (const id of ['saber', 'bat']) assert.ok(length[id] > 0.8 && length[id] < 1.15, `${id} ${length[id]}`);
+});
+
+test('光劍的劍身發光：中心接近白色，外圍為代表色', () => {
+  const { group } = createWeaponModel('saber', COLORS.setsuna);
+  const glowing = [];
+  group.traverse((node) => node.isMesh && node.material.isMeshBasicMaterial && glowing.push(node.material));
+  assert.ok(glowing.some(({ color }) => color.getHexString() === hex(COLORS.setsuna)));
+  assert.ok(glowing.some(({ color }) => Math.min(color.r, color.g, color.b) > 0.9));
+  assert.ok(glowing.every(({ toneMapped }) => toneMapped === false));
+});
+
+test('同一種武器同一種顏色共用幾何', () => {
+  const [a, b] = [createWeaponModel('pistol', COLORS.ayumu), createWeaponModel('pistol', COLORS.ayumu)];
+  assert.equal(solids(a)[0].geometry, solids(b)[0].geometry);
+});
