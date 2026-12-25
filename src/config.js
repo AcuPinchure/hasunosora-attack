@@ -43,12 +43,14 @@ export const GAIT = {
   turnAt: 0.6, // 站著時扭轉超過這個角度才移動腳步
 };
 
-// 六種武器。rate 為每秒幾下，holds 表示按住滑鼠就連續攻擊（觸控拖曳時每一種都會）
+// 六種武器。muzzleAhead 為槍口離身體中心多遠，recoil 為後座力（往後的距離、槍口抬起的角度），
+// raised 為停火多久後才收回槍（預設見 FEEL.raisedSeconds）。
+// rate 為每秒幾下，holds 表示按住滑鼠就連續攻擊（觸控拖曳時每一種都會）
 export const WEAPONS = {
-  pistol: { kind: 'gun', rate: 6, damage: 34, hands: ['L', 'R'] },
-  shotgun: { kind: 'cone', rate: 1, arcDeg: 45, bands: [[2.5, 100], [4.5, 50]] }, // [多近以內, 傷害]
-  smg: { kind: 'gun', rate: 10, damage: 34, holds: true, heat: { limit: 5, cooling: 2 } }, // 連射幾秒過熱、冷卻的倍速
-  rifle: { kind: 'gun', rate: 8, damage: 50, burst: 3, rest: 0.5 }, // 三連發，打完停 rest 秒
+  pistol: { kind: 'gun', rate: 6, damage: 34, hands: ['L', 'R'], muzzleAhead: 0.5 },
+  shotgun: { kind: 'cone', rate: 1, arcDeg: 45, bands: [[2.5, 100], [4.5, 50]], muzzleAhead: 0.63, recoil: { back: 0.07, rise: 0.4, seconds: 0.26 }, raised: 1.25 }, // [多近以內, 傷害]
+  smg: { kind: 'gun', rate: 10, damage: 34, holds: true, heat: { limit: 5, cooling: 2 }, muzzleAhead: 0.5, recoil: { back: 0.022, rise: 0.05, seconds: 0.08 } }, // 連射幾秒過熱、冷卻的倍速
+  rifle: { kind: 'gun', rate: 8, damage: 50, burst: 3, rest: 0.5, muzzleAhead: 0.66, recoil: { back: 0.035, rise: 0.09, seconds: 0.1 } }, // 三連發，打完停 rest 秒
   // 近戰三擊。hitAt 為按下後幾秒命中（第三擊到 until 為止都算），reach 為距離；knock 為擊退、launch 為打飛的距離
   saber: {
     kind: 'melee',
@@ -77,7 +79,6 @@ export const BUFFER = 0.5; // 可以攻擊之前這段時間內按下的，會�
 export const WEAPON = {
   bulletSpeed: 32,
   muzzleHeight: 0.73, // 由真實的骨架量出來的
-  muzzleAhead: 0.5, // 槍口離身體中心多遠
 };
 
 // 靶子：血量、倒下幾秒後立起來、位置

@@ -1,7 +1,8 @@
 // 站立與八方向跑步：腳配合移動方向，上半身朝瞄準方向，骨盆停在兩者之間。
 import { GAIT, PLAYER } from '../config.js';
 import { clamp, clamp01, lerp, wrap } from '../math.js';
-import { FEET_APART, READY, foot, lerpArms, setArms, setHead, setSkirt } from './parts.js';
+import { armsOf } from './hold.js';
+import { FEET_APART, foot, setArms, setHead, setSkirt } from './parts.js';
 import { wave } from './motion.js';
 
 const TURN_STEPS = 3; // 原地轉身時每秒幾個循環
@@ -49,14 +50,6 @@ export function createHips(aim) {
   };
 }
 
-// 雙手往前舉著槍。lean 為上半身的前傾，手臂往回抬同樣的角度，槍才會保持水平
-// raised 為 0 時雙槍舉在肩旁，swing 為此時左手往前擺的角度，右手相反
-function holdGuns(bones, { lean, raised, swing = 0 }) {
-  const aiming = [-1.57 - lean, 0, -0.93, 0, 0];
-  const arm = (forward) => lerpArms([READY[0] - forward, ...READY.slice(1)], aiming, raised);
-  setArms(bones, arm(swing), arm(-swing));
-}
-
 // 一隻腳在循環中的位置。since 為離「這隻腳在身體正下方」多久
 function stride(side, body, since, { speed, dir }) {
   const cycle = cycleLength(speed);
@@ -83,7 +76,7 @@ function stride(side, body, since, { speed, dir }) {
   return { ...placed, x: side * body.ankle.x * FEET_APART + along * Math.sin(dir), z: along * forward };
 }
 
-export function scurry({ body, phase, speed, dir, twist, raised = 0 }) {
+export function scurry({ body, phase, speed, dir, twist, raised = 0, weapon = 'pistol' }) {
   const run = clamp01(speed / PLAYER.speed);
   const swing = wave(phase, 1, 0); // 左腳往後時為正
   const forward = Math.cos(dir);
@@ -92,7 +85,7 @@ export function scurry({ body, phase, speed, dir, twist, raised = 0 }) {
   bones.下半身 = [0, 0.1 * swing * forward, 0];
   bones.上半身 = [lean, twist, -0.04 * wave(phase, 1, 0.25)];
   setHead(bones, [-lean, 0, 0.02 * wave(phase, 1, 0.19)]);
-  holdGuns(bones, { lean, raised, swing: ARM_SWING * run * swing * forward });
+  setArms(bones, ...armsOf(weapon, { lean, raised, swing: ARM_SWING * run * swing * forward }));
   setSkirt(bones, { front: 0.05, side: 0.07, back: 0.05 });
   return {
     // 腳著地時身體最低，騰空時最高。整體壓低，腿才不會打直；打直的瞬間膝蓋會突然鎖住
@@ -105,12 +98,12 @@ export function scurry({ body, phase, speed, dir, twist, raised = 0 }) {
 }
 
 // 持槍站著。turning 為 0..1，原地轉身時兩腳輪流抬起
-export function ready(t, { body, twist, phase = 0, turning = 0, raised = 0 }) {
+export function ready(t, { body, twist, phase = 0, turning = 0, raised = 0, weapon = 'pistol' }) {
   const breath = wave(t, 2.6);
   const bones = {};
   bones.上半身 = [0.03 + 0.012 * breath, twist, 0];
   setHead(bones, [-0.03 + 0.01 * breath, 0, 0.012 * wave(t, 5.2)]);
-  holdGuns(bones, { lean: 0.03 - 0.012 * breath, raised });
+  setArms(bones, ...armsOf(weapon, { lean: 0.03 - 0.012 * breath, raised }));
   setSkirt(bones, { side: 0.02 });
   const lift = (offset) => 0.045 * turning * Math.max(0, wave(phase, 1, offset)) ** 2;
   return {

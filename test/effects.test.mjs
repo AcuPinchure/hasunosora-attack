@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FEEL, WEAPON } from '../src/config.js';
+import { FEEL } from '../src/config.js';
 import { createEffects, createHitStop } from '../src/render/effects.js';
 import { createShake } from '../src/render/shake.js';
 import { createTargetView } from '../src/render/target.js';
@@ -12,15 +12,16 @@ const make = () => {
   return { scene, effects: createEffects({ scene, camera: new THREE.Camera() }) };
 };
 const muzzle = (hand) => new THREE.Vector3(hand === 'L' ? 0.1 : -0.1, 0.7, 0.5);
-const bulletAt = (travelled, id = 1) => ({ id, x: 0, z: travelled, heading: 0, hand: 'L', travelled });
+const AHEAD = 0.5;
+const bulletAt = (travelled, id = 1) => ({ id, x: 0, z: travelled, heading: 0, hand: 'L', travelled, ahead: AHEAD });
 
 test('子彈由槍口出現，前進 1 單位內收到中線', () => {
   const { effects } = make();
-  effects.sync([bulletAt(WEAPON.muzzleAhead + 0.05)], muzzle);
+  effects.sync([bulletAt(AHEAD + 0.05)], muzzle);
   let [tracer] = effects.tracers();
   assert.ok(Math.abs(tracer.head.x - 0.095) < 0.01, `${tracer.head.x}`);
-  assert.ok(tracer.head.z - tracer.length >= WEAPON.muzzleAhead - 1e-6, '不可畫到槍口後面');
-  effects.sync([bulletAt(WEAPON.muzzleAhead + 1)], muzzle);
+  assert.ok(tracer.head.z - tracer.length >= AHEAD - 1e-6, '不可畫到槍口後面');
+  effects.sync([bulletAt(AHEAD + 1)], muzzle);
   [tracer] = effects.tracers();
   assert.ok(Math.abs(tracer.head.x) < 1e-6);
   assert.ok(Math.abs(tracer.length - FEEL.tracer) < 1e-6);

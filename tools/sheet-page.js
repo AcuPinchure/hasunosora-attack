@@ -8,7 +8,7 @@ import { createCharacterMesh } from '../src/render/character.js';
 const FRAME = 1 / 120;
 const RAD = Math.PI / 180;
 
-window.drawSheet = async (model, { action, cell = 230, columns = 8, rows = 8, seconds, moveDeg = 135, eye = CAMERA.pitchDeg, fire = false }) => {
+window.drawSheet = async (model, { action, cell = 230, columns = 8, rows = 8, seconds, moveDeg = 135, eye = CAMERA.pitchDeg, fire = false, weapon = 'pistol' }) => {
   const mesh = await createCharacterMesh(decodeChar(await (await fetch(model)).arrayBuffer()));
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
@@ -24,6 +24,7 @@ window.drawSheet = async (model, { action, cell = 230, columns = 8, rows = 8, se
 
   for (let row = 0; row < rows; row++) {
     const hero = createHero(mesh);
+    hero.equip(weapon);
     const aim = (row / rows) * Math.PI * 2;
     const moving = action === 'run';
     const speed = moving ? PLAYER.speed : 0;
@@ -52,7 +53,7 @@ window.drawSheet = async (model, { action, cell = 230, columns = 8, rows = 8, se
       renderer.render(scene, camera);
     }
     function step() {
-      if (fire && clock++ % 20 === 0) hero.kick(clock % 40 === 1 ? 'L' : 'R');
+      if (fire && clock++ % 20 === 0) hero.kick(weapon === 'pistol' && clock % 40 === 1 ? 'L' : 'R');
       player.x += player.vx * FRAME;
       player.z += player.vz * FRAME;
       player.stateTime += FRAME;

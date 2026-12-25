@@ -1,6 +1,6 @@
 // 曳光彈、彈殼與命中的火花。全部事先建立並重複使用，射擊時不產生新物件。
 import * as THREE from 'three';
-import { FEEL, WEAPON } from '../config.js';
+import { FEEL } from '../config.js';
 import { merged, toon } from './toon.js';
 
 const POOL = { tracers: 16, shells: 24, stars: 12, bits: 72 };
@@ -99,7 +99,7 @@ export function createEffects({ scene, camera }) {
     sync(bullets, muzzle) {
       for (const id of known.keys()) if (!bullets.some((bullet) => bullet.id === id)) known.delete(id);
       shown = bullets.slice(-POOL.tracers).map((bullet) => {
-        const { x, z, heading, hand, travelled } = bullet;
+        const { x, z, heading, hand, travelled, ahead } = bullet;
         const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
         if (!known.has(bullet.id)) {
           const from = muzzle(hand);
@@ -108,7 +108,7 @@ export function createEffects({ scene, camera }) {
           known.set(bullet.id, { side: (from.x - startX) * cos - (from.z - startZ) * sin, y: from.y });
         }
         const { side, y } = known.get(bullet.id);
-        const flown = travelled - WEAPON.muzzleAhead;
+        const flown = travelled - ahead;
         const offset = side * Math.max(0, 1 - flown);
         return {
           head: new THREE.Vector3(x + offset * cos, y, z - offset * sin),

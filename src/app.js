@@ -141,6 +141,7 @@ export function createApp({ canvas, ui }) {
     game = createGame({ weapon });
     game.targets.forEach((target, i) => targets[i].bind(target));
     effects.reset();
+    hero.equip(weapon);
     hero.reset();
     stage.look();
     stage.snap(game.player);
@@ -149,6 +150,7 @@ export function createApp({ canvas, ui }) {
 
   function showTitle() {
     inLevel = false;
+    hero.equip('pistol'); // 標題的姿勢是為雙槍設計的
     hero.reset();
     effects.reset();
     marker.group.visible = false;

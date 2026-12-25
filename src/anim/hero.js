@@ -1,14 +1,16 @@
 // 玩家角色的演出：依規則中的狀態擺出姿勢。
 import * as THREE from 'three';
-import { COLORS, FEEL } from '../config.js';
+import { COLORS, FEEL, WEAPONS } from '../config.js';
 import { clamp, clamp01 } from '../math.js';
 import { createWeaponModel } from '../render/weapons.js';
 import { cheer, down, spawn, title } from './acts.js';
+import { PALM } from './arms.js';
 import { measureBody } from './body.js';
 import { faceMorphs } from './face.js';
+import { CARRY, holdWeapon, raisedAt, recoilAt } from './hold.js';
 import { createHips, ready, scurry } from './locomotion.js';
-import { ease } from './motion.js';
-import { applyPose, blendPose } from './pose.js';
+import { ease, wave } from './motion.js';
+import { applyPose, blendPose, rigOf } from './pose.js';
 import { createSway } from './sway.js';
 
 const SETTLE = 0.1; // 站姿與跑姿之間過渡的秒數
@@ -20,32 +22,31 @@ const HURT = { seconds: 0.25, lean: 0.26, flicker: 0.4, rate: 12 };
 const ACT = { spawn, down, cheer, title };
 
 const SIDES = { L: '左', R: '右' };
-const GRIP = 0.55; // 握把離手腕多遠（PMD 單位）
+const PUMP = { from: 0.14, seconds: 0.34, length: 0.085 }; // 霰彈槍開火後拉前護木
 
-// 把槍掛在手腕的骨頭上：槍管沿著前臂，上方為舉槍時朝上的那一側
-function holdPistol(mesh, side) {
+// 把武器掛在手腕的骨頭上：槍管沿著前臂，上方為舉槍時朝上的那一側。tilt 為再往上抬的角度
+function attach(mesh, side, id, color) {
   const wrist = mesh.bones.get(`${side}手首`);
-  for (const old of wrist.children.filter(({ name }) => name === 'pistol')) wrist.remove(old);
-  const pistol = createWeaponModel('pistol', COLORS.ayumu);
+  const weapon = createWeaponModel(id, color);
+  const { scale, tilt } = CARRY[id];
   const barrel = wrist.position.clone().normalize(); // 相對於手肘，原始姿勢的骨頭都沒有旋轉
   const up = new THREE.Vector3(0, 0, 1).addScaledVector(barrel, -barrel.z).normalize();
   const across = new THREE.Vector3().crossVectors(up, barrel);
-  pistol.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across, up, barrel));
-  pistol.group.position.copy(barrel).multiplyScalar(GRIP);
-  pistol.group.scale.setScalar(1 / mesh.group.scale.x);
-  pistol.group.name = 'pistol';
-  wrist.add(pistol.group);
-  return pistol;
+  weapon.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across, up, barrel)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-tilt, 0, 0)));
+  weapon.group.position.copy(barrel).multiplyScalar(PALM);
+  weapon.group.scale.setScalar(scale / mesh.group.scale.x);
+  weapon.group.name = 'weapon';
+  weapon.group.userData.dispose = weapon.dispose;
+  wrist.add(weapon.group);
+  return weapon;
 }
 
-// 剛開火時很快抬起，再平順放下。結果為 0..1
-function recoilAt(t) {
-  if (t < FEEL.recoilRise) return t / FEEL.recoilRise;
-  const u = (t - FEEL.recoilRise) / (FEEL.recoilSeconds - FEEL.recoilRise);
-  return u < 1 ? (1 - u) ** 2 : 0;
+function detach(mesh) {
+  for (const side of Object.values(SIDES))
+    for (const old of mesh.bones.get(`${side}手首`).children.filter(({ name }) => name === 'weapon')) old.userData.dispose();
 }
 
-export function createHero(mesh) {
+export function createHero(mesh, { color = COLORS.ayumu } = {}) {
   const body = measureBody(mesh);
   const sway = createSway(mesh);
   const { group } = mesh;
@@ -53,20 +54,24 @@ export function createHero(mesh) {
   let clock = 0;
   let running = 0; // 0 為站著，1 為跑步
   let turning = 0;
-  const guns = { L: holdPistol(mesh, '左'), R: holdPistol(mesh, '右') };
+  const guns = {}; // 雙槍為 L、R，其他武器只有 R
+  let weapon = null;
   let state = null;
   let from = null; // 換動作之前的姿勢
   let hurtTime = Infinity;
   const skin = group.children[0];
   const fired = { L: Infinity, R: Infinity }; // 距離上次開火的時間
 
-  // 讓開火的手臂往上抬，並更新槍口閃光
+  // 讓開火的手臂往上抬，並更新槍口閃光與前護木
   function fire(pose, dt) {
-    for (const [hand, side] of Object.entries(SIDES)) {
+    for (const [hand, { flash, slide }] of Object.entries(guns)) {
       const t = fired[hand];
-      const [rx, ry, rz] = pose.bones[`${side}腕`];
-      pose.bones[`${side}腕`] = [rx - FEEL.recoil * recoilAt(t), ry, rz];
-      guns[hand].flash.visible = t < FEEL.flashSeconds;
+      if (weapon === 'pistol') {
+        const [rx, ry, rz] = pose.bones[`${SIDES[hand]}腕`];
+        pose.bones[`${SIDES[hand]}腕`] = [rx - FEEL.recoil * recoilAt(t), ry, rz];
+      }
+      if (flash) flash.visible = t < FEEL.flashSeconds;
+      if (slide) slide.position.z = -PUMP.length * Math.sin(Math.PI * clamp01((t - PUMP.from) / PUMP.seconds)) ** 2;
       fired[hand] += dt;
     }
   }
@@ -83,8 +88,23 @@ export function createHero(mesh) {
     hurtTime += dt;
   }
 
+  // 換成另一種武器，原本的模型一併移除
+  function equip(id) {
+    if (id === weapon) return;
+    const rig = rigOf(mesh);
+    detach(mesh);
+    weapon = id;
+    delete guns.L;
+    guns.R = attach(mesh, '右', id, color);
+    if (id === 'pistol') guns.L = attach(mesh, '左', id, color);
+    const { group: held, grip } = guns.R;
+    rig.mount = id === 'pistol' ? null : { at: held.position, turn: held.quaternion, scale: held.scale.x, left: grip.left?.position ?? null };
+  }
+  equip('pistol');
+
   return {
     guns,
+    equip,
     group,
     body,
 
@@ -92,7 +112,7 @@ export function createHero(mesh) {
     kick(hand) {
       fired[hand] = 0;
       guns[hand].flash.rotation.z = Math.random() * Math.PI;
-      guns[hand].flash.scale.setScalar(0.85 + Math.random() * 0.4);
+      guns[hand].flash.scale.setScalar(guns[hand].flashSize * (0.85 + Math.random() * 0.4));
     },
 
     // 受傷：疊加在目前的動作上，不影響腳步與瞄準
@@ -100,8 +120,8 @@ export function createHero(mesh) {
       hurtTime = 0;
     },
 
-    // 槍口目前的世界座標
-    muzzle: (hand) => guns[hand].muzzle.getWorldPosition(new THREE.Vector3()),
+    // 槍口（近戰為刀身末端）目前的世界座標
+    muzzle: (hand) => (guns[hand].muzzle ?? guns[hand].blade.to).getWorldPosition(new THREE.Vector3()),
 
     // 移到新的位置重新開始，不從上一個姿勢接續
     reset() {
@@ -119,14 +139,18 @@ export function createHero(mesh) {
       const toward = (now, goal) => now + clamp(goal - now, dt / SETTLE);
       running = toward(running, clamp01(step.speed));
       turning = toward(turning, step.turning ? 1 : 0);
-      const raised = 1 - ease(FEEL.raisedSeconds, FEEL.raisedSeconds + FEEL.lowerSeconds, Math.min(fired.L, fired.R));
-      const context = { body, ...step, turning, raised, twist: clamp(step.twist, MOST_TWIST) };
+      const raised = raisedAt(weapon, Math.min(fired.L, fired.R));
+      const context = { body, weapon, ...step, turning, raised, twist: clamp(step.twist, MOST_TWIST) };
       const share = running * running * (3 - 2 * running);
       if (state !== player.state) {
         from = state && this.pose;
         state = player.state;
       }
       let pose = ACT[state]?.(player.stateTime, context) ?? blendPose(ready(clock, context), scurry(context), share);
+      pose.hands = holdWeapon(weapon, {
+        state, stateTime: player.stateTime, raised, running: share,
+        sway: share * wave(step.phase, 0.5), kick: weapon === 'pistol' ? 0 : recoilAt(fired.R, WEAPONS[weapon].recoil?.seconds),
+      });
       if (from && player.stateTime < CHANGE) pose = blendPose(from, pose, ease(0, CHANGE, player.stateTime));
       else from = null;
       pose = { ...pose, bones: { ...pose.bones } }; // 以下會修改

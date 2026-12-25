@@ -10,12 +10,14 @@
 //   feet         { L, R }：腳踝在角色區域座標的位置（world unit）。可加 pitch 表示鞋尖下壓的角度，
 //                0 為鞋底水平；yaw 表示鞋尖向左轉的角度。null 代表腿直接用 bones 的角度。
 //                混合有、無 feet 的姿勢時另有 weight（0..1），表示 feet 佔的比例。
+//   hands        右手武器的位置與方向，見 arms.js，可省略
 //   morphs       表情代號 → 0..1，可省略
 //
 // 裙骨的角度是額外的掀起量：蓋住大腿所需的角度由 applyPose 依實際的腿加上。頭髮也由 applyPose 處理。
 import * as THREE from 'three';
 import { MORPHS } from '../config.js';
 import { lerp } from '../math.js';
+import { measureArms, placeHands } from './arms.js';
 import { measureBody } from './body.js';
 import { coverThigh, drapeHair, drapeSkirt, findHair, findSkirt, frameOf } from './drape.js';
 import { solveLeg } from './legs.js';
@@ -47,6 +49,7 @@ export function blendPose(a, b, t) {
   const [before, after] = [a.morphs ?? {}, b.morphs ?? {}];
   for (const key of keysOf(before, after)) morphs[key] = lerp(before[key] ?? 0, after[key] ?? 0, t);
 
+  const hands = [...weighted(a.hands, 1 - t), ...weighted(b.hands, t)];
   const y = lerp(a.y, b.y, t);
   return {
     x: lerp(a.x ?? 0, b.x ?? 0, t),
@@ -57,9 +60,12 @@ export function blendPose(a, b, t) {
     roll: lerp(a.roll, b.roll, t),
     bones,
     feet: weight > 0 ? blendFeet(feetAt(a, b, y), feetAt(b, a, y), targetShare, weight) : null,
+    hands,
     morphs,
   };
 }
+
+const weighted = (hands = [], share) => hands.map((hand) => ({ ...hand, weight: hand.weight * share }));
 
 // 沒有 feet 的一方借用對方的目標，並跟著身體升降，腿才會保持對方原本的彎曲程度
 function feetAt(pose, other, y) {
@@ -101,7 +107,7 @@ export function poseBones(mesh, pose) {
 }
 
 export function applyPose(mesh, pose) {
-  const { legs, skirt, hair } = rigOf(mesh);
+  const { legs, arms, mount, skirt, hair } = rigOf(mesh);
   const lift = pose.lift ?? 0;
   const scale = mesh.group.scale.x;
   poseBones(mesh, pose);
@@ -111,6 +117,7 @@ export function applyPose(mesh, pose) {
   if (gaze) for (const [, side] of SIDES) mesh.bones.get(`${side}目`).rotation.fromArray(gaze);
 
   if (pose.feet) for (const [key] of SIDES) placeFoot(legs[key], pose.feet[key], lift, feetWeight(pose), scale);
+  if (pose.hands?.length && mount) placeHands(mesh, arms, mount, pose.hands, scale);
   for (const [key, side] of SIDES) coverThigh(mesh, side, legs[key]);
   const sunk = -(pose.y + lift) / scale; // 身體比站著時低多少
   drapeSkirt(skirt, sunk);
@@ -137,7 +144,7 @@ function measure(mesh) {
       shinToDown: straighten(ankle),
     };
   }
-  return { root, restX: root.position.x, restY: root.position.y, restZ: root.position.z, legs, skirt: findSkirt(mesh), hair: findHair(mesh) };
+  return { root, restX: root.position.x, restY: root.position.y, restZ: root.position.z, legs, arms: measureArms(mesh), mount: null, skirt: findSkirt(mesh), hair: findHair(mesh) };
 }
 
 const frame = new THREE.Matrix4();

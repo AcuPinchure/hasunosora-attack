@@ -52,7 +52,7 @@ export function createAttacks({ id, arena, player, enemies, strike, emit }) {
   // 每一步都檢查整段路徑，再快也不會穿過敵人。回傳子彈是否還在飛
   function fly(bullet, dt) {
     // 從角色中心算起，第一步補上到槍口的距離，貼身的敵人才打得到
-    const reach = WEAPON.bulletSpeed * dt + (bullet.travelled === 0 ? WEAPON.muzzleAhead : 0);
+    const reach = WEAPON.bulletSpeed * dt + (bullet.travelled === 0 ? spec.muzzleAhead : 0);
     const [dx, dz] = [Math.sin(bullet.heading) * reach, Math.cos(bullet.heading) * reach];
     const to = { x: bullet.x + dx, z: bullet.z + dz };
     let first = 1;
@@ -123,7 +123,7 @@ export function createAttacks({ id, arena, player, enemies, strike, emit }) {
       }
       emit('shot', { hand });
       if (spec.kind === 'cone') blast();
-      else bullets.push({ id: nextId++, x: player.x, z: player.z, heading, hand, travelled: 0 });
+      else bullets.push({ id: nextId++, x: player.x, z: player.z, heading, hand, travelled: 0, ahead: spec.muzzleAhead });
     },
 
     step(dt) {

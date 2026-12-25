@@ -94,7 +94,7 @@ const SHAPES = {
     ],
     muzzle: [0, 0.078, 0.565],
     flash: 1.7,
-    left: [0, 0.005, 0.32],
+    left: [0, 0.005, 0.25],
   }),
 
   smg: ({ main, pale, deep }) => ({
@@ -131,7 +131,7 @@ const SHAPES = {
     ],
     muzzle: [0, 0.066, 0.375],
     flash: 0.85,
-    left: [0, 0.028, 0.24],
+    left: [0, 0.028, 0.21],
   }),
 
   rifle: ({ main, pale, deep }) => ({
@@ -178,7 +178,7 @@ const SHAPES = {
     ],
     muzzle: [0, 0.07, 0.6],
     flash: 1.2,
-    left: [0, 0.025, 0.28],
+    left: [0, 0.025, 0.25],
   }),
 
   saber: ({ main, deep }) => ({

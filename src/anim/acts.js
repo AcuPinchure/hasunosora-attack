@@ -1,17 +1,19 @@
 // 出場、倒下與慶祝。每個函式都是 (t, { body, twist }) → Pose，超過時長後停在最後的姿勢。
 import { ACTS } from '../config.js';
 import { lerp } from '../math.js';
-import { READY, foot, lerpArms, setArms, setHead, setSkirt } from './parts.js';
+import { armsOf } from './hold.js';
+import { foot, lerpArms, setArms, setHead, setSkirt } from './parts.js';
 import { curve, ease, wave } from './motion.js';
 
-const AIMING = [-1.6, 0, -0.93, 0, 0]; // 同 locomotion.js 的舉槍
 const RESTING = [-0.6, -0.55, 0.12, 0, 0]; // 跪坐著往前垂時，手往兩旁落在地板上
 const UP = [-0.25, 0, 1.15, 0, 0]; // 往斜上方舉高
 
-// 動作開始時手臂的位置：剛開過火時還舉著，否則在肩旁
-const held = ({ raised = 0 }) => lerpArms(READY, AIMING, raised);
+// 動作開始時手臂的位置：剛開過火時還舉著，否則為平時的拿法
+const held = ({ weapon = 'pistol', raised = 0 }) => armsOf(weapon, { raised })[0];
+const rest = (context) => held({ ...context, raised: 0 });
 
-function standing({ body, twist }, { y = -0.022, lift = 0, lean = 0.03, head = 0, arms = READY, toes = 0, apart = 1.05, spread = 0.035, skirt = 0.02 }) {
+function standing(context, { y = -0.022, lift = 0, lean = 0.03, head = 0, arms = rest(context), toes = 0, apart = 1.05, spread = 0.035, skirt = 0.02 }) {
+  const { body, twist } = context;
   const bones = {};
   bones.上半身 = [lean, twist, 0];
   setHead(bones, [head - lean, 0, 0]);
@@ -37,7 +39,7 @@ export function spawn(at, context) {
     lift: 0.5 * fall,
     lean: 0.03 + 0.22 * squat,
     toes: 0.55 * Math.min(1, fall * 3),
-    arms: lerpArms([-0.35, 0, 0.1, 0, 0], READY, ease(LANDING - 0.08, ACTS.spawn - 0.08, t)),
+    arms: lerpArms([-0.35, 0, 0.1, 0, 0], rest(context), ease(LANDING - 0.08, ACTS.spawn - 0.08, t)),
     skirt: 0.02 + 0.1 * Math.min(1, fall * 2),
   });
 }
@@ -53,7 +55,7 @@ export function cheer(at, context) {
   const flying = air > 0 && air < 1 ? 4 * air * (1 - air) : 0;
   const squat = Math.max(hop(t), 0.8 * land(t));
   const raised = ease(0.2, 0.42, t) * (1 - ease(0.85, 1.35, t));
-  const arms = lerpArms(lerpArms(held(context), READY, ease(0, 0.24, t)), UP, raised);
+  const arms = lerpArms(lerpArms(held(context), rest(context), ease(0, 0.24, t)), UP, raised);
   return standing({ ...context, twist: context.twist * (1 - ease(0, 0.3, t)) }, {
     y: -0.022 - 0.1 * squat,
     lift: 0.3 * flying,
@@ -104,7 +106,8 @@ function kneeling({ hip, thigh, shin, knee, seat }) {
   };
 }
 
-export function down(at, { body, twist, raised }) {
+export function down(at, context) {
+  const { body, twist } = context;
   const t = Math.min(at, ACTS.down);
   const p = t / SUNK;
   const { sitY, uprightY, x, bodyZ, ankleZ } = kneeling(body);
@@ -117,7 +120,7 @@ export function down(at, { body, twist, raised }) {
   bones.上半身 = [lean, twist * (1 - ease(0, 0.4, t)), 0.05 * ease(0.6, 1.3, t)];
   setHead(bones, [0.42 * ease(0.1, 1.3, t), 0, 0.16 * ease(0.7, 1.4, t)]);
   // 手先垂下，坐定後兩把槍落在身旁的地板上
-  const hanging = lerpArms(held({ raised }), [-0.3, -0.2, -0.3, 0, 0], ease(0, 0.4, t));
+  const hanging = lerpArms(held(context), [-0.3, -0.2, -0.3, 0, 0], ease(0, 0.4, t));
   setArms(bones, lerpArms(hanging, RESTING, ease(0.35, 1.2, t)));
   setSkirt(bones, { side: lerp(0.02, 0.05, seated), back: 0.1 * seated });
 
