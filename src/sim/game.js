@@ -27,7 +27,6 @@ export function createGame({ weapon: id = WEAPON_IDS[0], random = Math.random, w
   let hold = 0; // 還要保持目前面向多久
   let shown = false; // 倒下或慶祝的動作是否已經做完
   let hot = false;
-  let mercy = 0; // 還有多久不會再被殭屍打中
   let done = 0; // 打倒了幾隻
 
   const emit = (type, details) => events.push({ type, ...details });
@@ -72,15 +71,13 @@ export function createGame({ weapon: id = WEAPON_IDS[0], random = Math.random, w
   function hurt(amount = PLAYER.testDamage, from) {
     if (player.state !== 'active') return;
     player.hp = Math.max(0, player.hp - amount);
-    mercy = PLAYER.mercy;
     emit('hurt', { from });
     if (player.hp > 0) return;
     enter('down');
     emit('down');
   }
-  // 被圍住時不管幾隻，一段時間內只受傷一次
   function bite({ x, z }) {
-    if (mercy <= 1e-9) hurt(ZOMBIE.damage, headingOf({ x: x - player.x, z: z - player.z }));
+    hurt(ZOMBIE.damage, headingOf({ x: x - player.x, z: z - player.z }));
   }
 
   function advance(dt, input) {
@@ -109,7 +106,6 @@ export function createGame({ weapon: id = WEAPON_IDS[0], random = Math.random, w
     if (overheated !== hot) emit((hot = overheated) ? 'overheat' : 'cooled');
     attacks.step(dt);
 
-    mercy -= dt;
     if (player.state === 'spawn' || player.state === 'active') {
       const alive = zombies.list.filter(({ hp }) => hp > 0).length;
       for (const at of wave.step(dt, { alive, player, arena })) zombies.add(at);

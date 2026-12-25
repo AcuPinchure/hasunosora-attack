@@ -152,16 +152,11 @@ test('殭屍打中扣 10，並回報從哪個方向來', () => {
   assert.ok(Math.abs(wrap(hurt.from - Math.PI / 2)) < 0.1);
 });
 
-test('12 隻圍住時：受傷至少相隔 0.4 秒，滿血撐 ≥ 3.6 秒；測試按鈕不受限制', () => {
-  const spots = Array.from({ length: 12 }, (_, i) => [Math.sin(i) * (i < 7 ? 0.8 : 1.5), Math.cos(i) * (i < 7 ? 0.8 : 1.5)]);
-  const game = playing({ spots });
-  const hurts = [];
-  let time = 0;
-  for (; game.player.state === 'active' && time < 30; time += FRAME) if (game.step(FRAME, input()).some(({ type }) => type === 'hurt')) hurts.push(time);
-  assert.equal(game.player.state, 'down');
-  assert.equal(hurts.length, 10);
-  for (let i = 1; i < hurts.length; i++) assert.ok(hurts[i] - hurts[i - 1] >= PLAYER.mercy - 1e-6);
-  assert.ok(hurts.at(-1) - hurts[0] >= 3.6 - 1e-6);
+test('受傷後沒有無敵時間：同時抓到的每一隻都扣血', () => {
+  const game = playing({ spots: [[0.75, 0], [-0.75, 0], [0, 0.75]] });
+  const events = run(game, ZOMBIE.windup + 0.15, { aim: 0 });
+  assert.equal(events.filter(({ type }) => type === 'hurt').length, 3);
+  assert.equal(game.player.hp, PLAYER.hp - 3 * ZOMBIE.damage);
 });
 
 test('步夢倒下後殭屍停在原地，不再補', () => {

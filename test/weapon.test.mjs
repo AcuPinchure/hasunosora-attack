@@ -23,8 +23,8 @@ const times = (found, wanted, fps) => {
 };
 
 for (const fps of RATES) {
-  test(`${fps} fps：連點雙槍每秒 6 發，霰彈槍每秒 1 發；按住都只有一次`, () => {
-    assert.ok(Math.abs(run(createWeapon('pistol'), 10, mash, fps).length - 60) <= 1);
+  test(`${fps} fps：連點雙槍每秒 4 發，霰彈槍每秒 1 發；按住都只有一次`, () => {
+    assert.ok(Math.abs(run(createWeapon('pistol'), 10, mash, fps).length - 40) <= 1);
     assert.ok(Math.abs(run(createWeapon('shotgun'), 10, mash, fps).length - 10) <= 1);
     for (const id of ['pistol', 'shotgun', 'saber', 'bat'])
       assert.equal(run(createWeapon(id), 3, (t, i) => ({ presses: i === 0 ? 1 : 0, held: true }), fps).length, 1, id);
@@ -98,12 +98,12 @@ test('同一格點兩下，雙槍打兩發', () => {
 
 test('觸控拖曳時六種武器都照自己的節奏連續攻擊', () => {
   const count = (id) => run(createWeapon(id), 6, { auto: true }).length;
-  const wanted = { pistol: 36, shotgun: 6, smg: 35, rifle: 24, saber: 6, bat: 6 };
+  const wanted = { pistol: 24, shotgun: 6, smg: 35, rifle: 24, saber: 6, bat: 6 };
   for (const id of WEAPON_IDS) assert.ok(Math.abs(count(id) - wanted[id]) <= 1, `${id} ${count(id)}`);
 });
 
 test('雙槍左右輪流，其他槍固定右手', () => {
-  assert.deepEqual(run(createWeapon('pistol'), 0.6, mash).map(({ hand }) => hand), ['L', 'R', 'L', 'R']);
+  assert.deepEqual(run(createWeapon('pistol'), 0.9, mash).map(({ hand }) => hand), ['L', 'R', 'L', 'R']);
   assert.ok(run(createWeapon('rifle'), 1, mash).every(({ type, hand }) => type === 'shot' && hand === 'R'));
 });
 

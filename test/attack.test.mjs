@@ -53,7 +53,7 @@ const first = (t) => ({ presses: t === 0 ? 1 : 0 });
 const mash = { presses: 1, held: true };
 
 test('TTK：從第一下命中到血量歸零', () => {
-  for (const [id, distance, wanted] of [['pistol', 3, 1 / 3], ['shotgun', 2, 0], ['shotgun', 4, 1], ['smg', 3, 0.2], ['rifle', 3, 0.125], ['saber', 1, 0], ['bat', 0.9, 0.5]]) {
+  for (const [id, distance, wanted] of [['pistol', 3, 0.5], ['shotgun', 2, 0], ['shotgun', 4, 1], ['smg', 3, 0.2], ['rifle', 3, 0.125], ['saber', 1, 0], ['bat', 0.9, 0.5]]) {
     const target = enemy(0, distance);
     const hits = range(id, [target]).run(2, mash).struck();
     const last = hits.find(({ killed }) => killed);

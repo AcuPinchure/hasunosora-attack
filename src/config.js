@@ -28,7 +28,7 @@ export const WEAPON_IDS = ['pistol', 'shotgun', 'smg', 'rifle', 'saber', 'bat'];
 export const CAMERA = { yawDeg: 45, pitchDeg: 30, viewHeight: 7.4, lookY: 0.5, follow: 10 };
 
 export const ARENA = { size: 30, spawn: { x: 0, z: 0, heading: Math.PI / 4 } };
-export const PLAYER = { speed: 3, accelTime: 0.1, radius: 0.3, hp: 100, testDamage: 20, mercy: 0.4, shove: 1 / 3 }; // 受傷後 mercy 秒內不再被殭屍打中；推著殭屍走時的速度倍率
+export const PLAYER = { speed: 3, accelTime: 0.1, radius: 0.3, hp: 100, testDamage: 20, shove: 1 / 3 }; // shove 為推著殭屍走時的速度倍率
 
 export const MAX_STEP = 1 / 60; // 規則一次最多計算這麼久，較長的一格會切開
 export const MAX_FRAME = 0.1; // 卡頓時最多補算這麼久
@@ -50,7 +50,7 @@ const STEP_IN = { from: 0.02, to: 0.16, distance: 0.6 }; // 近戰前兩擊的�
 // feel 為手感：shake 鏡頭震動的距離、flash 槍口閃光的大小、stop 命中時停頓的秒數、tracer 曳光彈的長度、shell 彈殼的大小、
 //   recoil 後座力（往後的距離、槍口抬起的角度、恢復的秒數）
 export const WEAPONS = {
-  pistol: { kind: 'gun', rate: 6, damage: 34, hands: ['L', 'R'], muzzleAhead: 0.5, feel: { shake: 0.025, flash: 1, stop: 0.04, tracer: 0.9, shell: 1, recoil: { back: 0, rise: 0.35, seconds: 0.1 } } },
+  pistol: { kind: 'gun', rate: 4, damage: 34, hands: ['L', 'R'], muzzleAhead: 0.5, feel: { shake: 0.025, flash: 1, stop: 0.04, tracer: 0.9, shell: 1, recoil: { back: 0, rise: 0.35, seconds: 0.1 } } },
   shotgun: { kind: 'cone', rate: 1, arcDeg: 45, bands: [[2.5, 100], [4.5, 50]], muzzleAhead: 0.63, raised: 1.25, feel: { shake: 0.12, flash: 1.9, stop: 0.07, tracer: 0.7, shell: 1.8, recoil: { back: 0.085, rise: 0.45, seconds: 0.28 } } }, // bands 為 [多近以內, 傷害]
   smg: { kind: 'gun', rate: 10, damage: 34, holds: true, heat: { limit: 2.5, cooling: 1 }, muzzleAhead: 0.5, feel: { shake: 0.02, flash: 0.85, stop: 0.02, tracer: 0.7, shell: 0.85, recoil: { back: 0.022, rise: 0.05, seconds: 0.08 } } }, // 連射幾秒過熱；不射時每秒冷卻幾秒份的熱度
   rifle: { kind: 'gun', rate: 8, damage: 50, burst: 3, rest: 0.5, muzzleAhead: 0.66, feel: { shake: 0.045, flash: 1.25, stop: 0.045, tracer: 1.4, shell: 1.25, recoil: { back: 0.04, rise: 0.1, seconds: 0.1 } } }, // 三連發，打完停 rest 秒
