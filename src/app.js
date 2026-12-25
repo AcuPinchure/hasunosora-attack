@@ -11,8 +11,10 @@ import { createEffects, createHitStop } from './render/effects.js';
 import { createField } from './render/field.js';
 import { createMarker } from './render/marker.js';
 import { createOrbitInput, createPreview } from './render/preview.js';
+import { createSmoke } from './render/smoke.js';
 import { createStage } from './render/stage.js';
 import { createGhosts, createTrail } from './render/trail.js';
+import { createZombieViews } from './render/zombie-view.js';
 import { SHAKES, createSave } from './save.js';
 import { createGame } from './sim/game.js';
 import { createHud } from './ui/hud.js';
@@ -37,12 +39,12 @@ function openStorage() {
 // 載入失敗的原因，顯示給玩家看。reason 對應 strings.js 的 loadError.*
 const failure = (reason, cause, params) => Object.assign(new Error(reason, { cause }), { payload: { reason, ...params } });
 
-// 下載模型並回報百分比
-async function download({ url, size }, report) {
+// 下載一個模型，report(收到的位元組數)
+async function download({ url, size }, report, signal) {
   const offline = (error) => {
     throw failure('offline', error);
   };
-  const response = await fetch(url).catch(offline);
+  const response = await fetch(url, { signal }).catch(offline);
   if (!response.ok) throw failure('http', null, { status: response.status });
   const bytes = new Uint8Array(size);
   let received = 0;
@@ -52,10 +54,39 @@ async function download({ url, size }, report) {
     if (received + value.length > size) throw failure('damaged');
     bytes.set(value, received);
     received += value.length;
-    report(Math.floor((received / size) * 100));
+    report(value.length);
   }
   if (received !== size) throw failure('damaged');
   return bytes.buffer;
+}
+
+// 同時下載全部的模型並建好，report 為整體的百分比。任何一個失敗就全部取消，之後可以重來
+async function loadCharacters(files, report) {
+  const total = files.reduce((sum, { size }) => sum + size, 0);
+  const cancel = new AbortController();
+  const made = [];
+  let received = 0;
+  const progress = (more) => {
+    if (cancel.signal.aborted) return;
+    received += more;
+    report(Math.floor((received / total) * 100));
+  };
+  const loads = files.map(async (file) => {
+    const bytes = await download(file, progress, cancel.signal);
+    const mesh = await (async () => createCharacterMesh(decodeChar(bytes)))().catch((error) => {
+      throw failure('damaged', error);
+    });
+    made.push(mesh);
+    return mesh;
+  });
+  try {
+    return await Promise.all(loads);
+  } catch (error) {
+    cancel.abort();
+    await Promise.allSettled(loads);
+    for (const mesh of made) mesh.dispose();
+    throw error;
+  }
 }
 
 export function createApp({ canvas, ui }) {
@@ -94,11 +125,13 @@ export function createApp({ canvas, ui }) {
   const orbit = createOrbitInput(canvas, preview);
   const marker = createMarker();
   const effects = createEffects(stage);
+  const smoke = createSmoke(stage.scene);
   const hitStop = createHitStop();
   stage.scene.add(createField().group, marker.group);
   // 光劍用代表色，球棒是偏白的風切
   const trails = { saber: createTrail(stage.scene, COLORS.ayumu), bat: createTrail(stage.scene, '#f7b7c6', { strength: 0.85 }) };
   let ghosts = null;
+  let zombies = null;
   let hero = null;
   let game = null;
   let titleTime = 0;
@@ -139,6 +172,7 @@ export function createApp({ canvas, ui }) {
       if (weapon === 'saber') effects.slash(at, step === 3 ? 1.5 : 1);
       else effects.ring(at, step === 3 ? '#ffffff' : '#ffd9e2', step === 3 ? 1.7 : 1);
     },
+    poof: ({ x, z }) => smoke.puff({ x, y: 0.25, z }, 1.25),
     wall: ({ x, z }) => effects.spark({ x, y: WEAPON.muzzleHeight, z }, 0.5),
     hurt() {
       hero.hurt();
@@ -153,6 +187,8 @@ export function createApp({ canvas, ui }) {
     effects.reset();
     hitStop.reset();
     ghosts.reset();
+    zombies.reset();
+    smoke.reset();
     for (const trail of Object.values(trails)) trail.reset();
   }
 
@@ -176,11 +212,13 @@ export function createApp({ canvas, ui }) {
     stage.snap(TITLE.hero);
   }
 
-  const SOUND = new Set(['shot', 'hurt', 'down', 'clear', 'overheat']);
+  const SOUND = new Set(['shot', 'hurt', 'down', 'clear', 'overheat', 'poof']);
   const soundsOf = ({ type, step }) => {
     if (type === 'shot') return ['shot', 'shell'];
     if (type === 'swing') return step === 3 ? [`${weapon}Swing`, 'finisher'] : [`${weapon}Swing`];
-    if (type === 'hit') return [step ? `${weapon}Hit` : 'hit'];
+    if (type === 'hit') return [step ? `${weapon}Hit` : 'zombieHit'];
+    if (type === 'die') return ['zombieDie'];
+    if (type === 'windup') return ['claw'];
     return SOUND.has(type) ? [type] : [];
   };
 
@@ -203,6 +241,8 @@ export function createApp({ canvas, ui }) {
     // 同一格打中很多個時，同樣的聲音只播一次
     for (const name of new Set(events.flatMap(soundsOf))) audio.play(name);
     hero.update(game.player, dt, hitStop.lag);
+    for (const { type, enemy, heading } of events) if (type === 'hit') zombies.hit(enemy, heading);
+    zombies.sync(game.zombies, dt, hitStop.lag);
     for (const event of events) show[event.type]?.(event);
     effects.sync(game.bullets, hero.muzzle);
     strike(dt);
@@ -210,6 +250,7 @@ export function createApp({ canvas, ui }) {
     trails[weapon]?.update(paced);
     ghosts.update(paced);
     effects.update(paced);
+    smoke.update(paced);
     marker.update(game.player, game.status);
     hud.update(game);
     stage.follow(game.player, dt);
@@ -234,16 +275,16 @@ export function createApp({ canvas, ui }) {
 
   async function load() {
     try {
-      const file = await download(__MODELS__.ayumu, screens.progress);
-      const mesh = await (async () => createCharacterMesh(decodeChar(file)))().catch((error) => {
-        throw failure('damaged', error);
-      });
+      const [mesh, ...models] = await loadCharacters([__MODELS__.ayumu, ...__MODELS__.zombies], screens.progress);
       mesh.group.children[0].castShadow = true;
       hero = createHero(mesh);
       stage.scene.add(hero.group);
       ghosts = createGhosts(stage.scene, mesh, COLORS.ayumu, stage.camera.getWorldDirection(new Vector3()));
+      zombies = createZombieViews(stage.scene, models);
       startLevel();
-      step(0.6, { move: { x: 0, z: 0 }, aim: Math.PI / 4, presses: 0, held: false, auto: false });
+      zombies.warm(() => stage.render());
+      // 選關畫面的縮圖：殭屍正在靠近
+      for (let i = 0; i < 100; i++) step(1 / 30, { move: { x: 0, z: 0 }, aim: Math.PI / 4, presses: 0, held: false, auto: false });
       picture = stage.snapshot(480, 270);
       flow.send('loaded');
       stage.renderer.setAnimationLoop(frame);
@@ -312,7 +353,7 @@ export function createApp({ canvas, ui }) {
   load();
 
   return {
-    flow, i18n, save, stage, input, effects, audio, step, preview,
+    flow, i18n, save, stage, input, effects, smoke, audio, step, preview,
     get weapon() {
       return weapon;
     },
@@ -321,6 +362,9 @@ export function createApp({ canvas, ui }) {
     },
     get ghosts() {
       return ghosts;
+    },
+    get zombies() {
+      return zombies;
     },
     get hero() {
       return hero;

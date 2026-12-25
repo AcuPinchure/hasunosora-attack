@@ -33,7 +33,7 @@ test('t 會填入參數；換語言時通知', () => {
   assert.equal(told, 1);
   assert.equal(i18n.language, 'zh-Hant');
   assert.equal(i18n.t('title'), '蓮之空的攻擊');
-  assert.equal(i18n.t('goal', { done: 1, total: 4 }), '擊倒靶子 1 / 4');
+  assert.equal(i18n.t('goal', { done: 1, total: 4 }), '打倒殭屍 1 / 4');
   assert.throws(() => i18n.t('沒有這個'));
 });
 

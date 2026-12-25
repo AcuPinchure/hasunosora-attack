@@ -13,6 +13,7 @@ const TOUCH = ZOMBIE.radius + PLAYER.radius;
 const NEAR = TOUCH + 0.15; // 走到這麼近就開始攻擊
 const TURN = 7; // 轉向的速度（rad/s）
 const AHEAD = 0.85; // 前方這個距離內有同伴就繞開
+const BODY = 0.35; // 躺下時，身體中間離腳邊多遠
 const ROUNDS = 6; // 每一步互相推開幾輪
 
 export function createZombies({ arena, random, models, emit }) {
@@ -44,7 +45,9 @@ export function createZombies({ arena, random, models, emit }) {
 
   function vanish(zombie) {
     zombie.vanishing = 0;
-    emit('poof', { x: zombie.x, z: zombie.z });
+    // 倒在地上的往後躺，煙要在身體的中間，不是腳邊
+    const back = zombie.state === 'dying' ? BODY : 0;
+    emit('poof', { x: zombie.x - Math.sin(zombie.heading) * back, z: zombie.z - Math.cos(zombie.heading) * back });
   }
 
   // heading 為受力的方向

@@ -5,7 +5,6 @@ import { FEEL } from '../src/config.js';
 import { createEffects, createHitStop } from '../src/render/effects.js';
 import { createMarker } from '../src/render/marker.js';
 import { createShake } from '../src/render/shake.js';
-import { createTargetView } from '../src/render/target.js';
 
 const FRAME = 1 / 60;
 const make = () => {
@@ -131,41 +130,4 @@ test('震動會停下來；設為關時鏡頭完全不動', () => {
   shake.scale = 0;
   shake.kick(0.05);
   assert.deepEqual(shake.update(FRAME), { x: 0, y: 0 });
-});
-
-test('靶子中彈時往子彈的方向晃，倒下後平躺，立起後回到直立', () => {
-  const target = { x: 1, z: 2, r: 0.42, state: 'up', stateTime: 5 };
-  const view = createTargetView(target);
-  const tilt = () => new THREE.Vector3(0, 1, 0).applyQuaternion(view.hinge.quaternion);
-  const run = (frames) => {
-    for (let i = 0; i < frames; i++) {
-      target.stateTime += FRAME; // 平常由規則推進
-      view.update(FRAME);
-    }
-  };
-  view.hit(Math.PI / 2);
-  run(3);
-  assert.ok(tilt().x > 0.02 && Math.abs(tilt().z) < 1e-6);
-  Object.assign(target, { state: 'down', stateTime: 0 });
-  run(30);
-  assert.ok(tilt().x > 0.95, `${tilt().x}`);
-  Object.assign(target, { state: 'up', stateTime: 0 });
-  run(90);
-  assert.ok(tilt().y > 0.999);
-});
-
-test('不論從哪個方向擊倒，靶子都平躺在地板上，不會陷進去', () => {
-  for (let i = 0; i < 16; i++) {
-    const target = { x: 0, z: 0, r: 0.42, state: 'up', stateTime: 5 };
-    const view = createTargetView(target);
-    view.hit((i * Math.PI) / 8);
-    Object.assign(target, { state: 'down', stateTime: 0 });
-    for (let n = 0; n < 60; n++) {
-      target.stateTime += FRAME;
-      view.update(FRAME);
-    }
-    view.group.updateMatrixWorld(true);
-    const { min } = new THREE.Box3().setFromObject(view.hinge, true);
-    assert.ok(min.y > -0.03, `方向 ${i}：最低點 ${min.y.toFixed(2)}`);
-  }
 });

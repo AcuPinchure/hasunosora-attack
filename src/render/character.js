@@ -52,7 +52,22 @@ function createInstance(shared) {
 
   shared.users++;
   let disposed = false;
-  let faded = null; // 半透明版的材質，用到時才建立
+  // 半透明或閃白時換成自己的一份材質，用到時才建立
+  let own = null;
+  let opacity = 1;
+  let flash = 0;
+  function dress() {
+    if (opacity >= 1 && flash <= 0) {
+      mesh.material = materials;
+      return;
+    }
+    own ??= materials.map((material) => Object.assign(material.clone(), { transparent: true }));
+    for (const material of own) {
+      material.opacity = opacity;
+      material.emissive.setScalar(flash);
+    }
+    mesh.material = own;
+  }
   return {
     group,
     bones: new Map(bones.map((bone) => [bone.name, bone])),
@@ -64,14 +79,15 @@ function createInstance(shared) {
     },
 
     // 淡入淡出：1 為原本的樣子
-    setOpacity(opacity) {
-      if (opacity >= 1) {
-        mesh.material = materials;
-        return;
-      }
-      faded ??= materials.map((material) => Object.assign(material.clone(), { transparent: true }));
-      for (const material of faded) material.opacity = opacity;
-      mesh.material = faded;
+    setOpacity(value) {
+      opacity = value;
+      dress();
+    },
+
+    // 閃白：0 為原本的樣子，1 為全白
+    setFlash(value) {
+      flash = value;
+      dress();
     },
 
     // 複本從原始姿勢、無表情開始
@@ -83,7 +99,7 @@ function createInstance(shared) {
       disposed = true;
       group.removeFromParent();
       mesh.skeleton.dispose();
-      for (const material of faded ?? []) material.dispose();
+      for (const material of own ?? []) material.dispose();
       if (--shared.users > 0) return;
       for (const resource of [geometry, ...materials, ...textures]) resource.dispose();
       closeImages(textures);

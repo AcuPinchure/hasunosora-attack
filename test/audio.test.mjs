@@ -36,7 +36,7 @@ test('每秒 8 發持續 10 秒，同時存在的聲音不超過 24 個', () => 
   audio.unlock();
   let most = 0;
   for (let i = 0; i < 80; i++) {
-    for (const name of ['shot', 'shell', 'hit', 'targetDown']) audio.play(name);
+    for (const name of ['shot', 'shell', 'zombieHit', 'zombieDie']) audio.play(name);
     most = Math.max(most, context.live.size);
     context.advance(1 / 8);
   }
@@ -51,7 +51,7 @@ test('每種聲音都算得出來：有聲音、不爆音、結尾歸零', () =>
     assert.ok(peak > 0.1 && peak <= 1, `${name} ${peak}`);
     assert.ok(Math.abs(data.at(-1)) < 0.02, name);
   }
-  assert.deepEqual(Object.keys(SOUNDS).sort(), ['batHit', 'batSwing', 'button', 'clear', 'down', 'finisher', 'hit', 'hurt', 'overheat', 'saberHit', 'saberSwing', 'shell', 'shot', 'targetDown']);
+  assert.deepEqual(Object.keys(SOUNDS).sort(), ['batHit', 'batSwing', 'button', 'claw', 'clear', 'down', 'finisher', 'hurt', 'overheat', 'poof', 'saberHit', 'saberSwing', 'shell', 'shot', 'zombieDie', 'zombieHit']);
   assert.ok(SOUNDS.shot.seconds <= 0.2);
 });
 

@@ -52,7 +52,7 @@ export function createHitStop() {
 }
 
 // 一群同樣的小東西。animate(item, age 0..1, dt) 負責更新位置，回傳大小
-function createSwarm(scene, geometry, material, count) {
+export function createSwarm(scene, geometry, material, count) {
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.frustumCulled = false;
   const items = Array.from({ length: count }, (_, i) => {

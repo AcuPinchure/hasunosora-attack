@@ -90,7 +90,7 @@ test('瀏覽器不支援 canvas 濾鏡時（Safari），地板的窗光邊緣仍
   assert.ok(steepest > 0 && steepest <= 14, `相鄰兩點的透明度差 ${steepest}`);
 });
 
-test('戰鬥中的繪製次數不超過 80，換場地後不增加', { skip }, async (t) => {
+test('戰鬥中的繪製次數不超過 130，重新開始後不增加', { skip }, async (t) => {
   const { page, errors } = await play(t);
   await page.mouse.move(900, 300);
   await page.keyboard.down('KeyA');
@@ -101,12 +101,14 @@ test('戰鬥中的繪製次數不超過 80，換場地後不增加', { skip }, a
     await pause(60);
     most = Math.max(most, await page.evaluate(() => window.__app.stage.renderer.info.render.calls));
   }
-  assert.ok(most > 5 && most <= 80, `${most}`);
+  assert.ok(most > 5 && most <= 130, `${most}`);
   const memory = () => page.evaluate(() => { const { geometries, textures } = window.__app.stage.renderer.info.memory; return [geometries, textures]; });
   const before = await memory();
   for (let i = 0; i < 3; i++) await page.evaluate(() => ['pause', 'restart'].forEach((action) => window.__app.flow.send(action)));
   await pause(200);
-  assert.deepEqual(await memory(), before);
+  const after = await memory();
+  assert.equal(after[0], before[0]);
+  assert.ok(after[1] <= before[1] + 14, `${before} → ${after}`); // 同一位同時出現多隻時才多一份骨架
   assert.deepEqual(errors, []);
 });
 
@@ -169,4 +171,25 @@ test('按著右鍵時，左鍵每一下都打出一發', { skip }, async (t) => 
     await pause(140);
   }
   assert.equal(await page.evaluate(() => window.__shots), 4);
+});
+
+test('殭屍倒地途中重新開始：沒有殘留的煙與殭屍', { skip }, async (t) => {
+  const { page, errors } = await play(t, { weapon: 'saber' });
+  const left = await page.evaluate(() => {
+    const { flow, step } = window.__app;
+    const still = { move: { x: 0, z: 0 }, aim: null, presses: 0, held: false, auto: false };
+    const near = window.__app.game.zombies.slice(0, 3);
+    near.forEach((zombie, i) => Object.assign(zombie, { x: (i - 1) * 0.7, z: 1.1, state: 'walk' }));
+    step(1 / 60, { ...still, aim: 0, presses: 1 });
+    let smoked = 0;
+    for (let i = 0; i < 50; i++) {
+      step(1 / 60, still);
+      smoked = Math.max(smoked, window.__app.smoke.alive());
+    }
+    const seen = () => window.__app.stage.scene.children.filter(({ visible, children }) => visible && children[0]?.isSkinnedMesh).length;
+    ['pause', 'restart'].forEach((action) => flow.send(action));
+    return { smoked: smoked > 0, smoke: window.__app.smoke.alive(), dying: window.__app.game.zombies.length, seen: seen() };
+  });
+  assert.deepEqual(left, { smoked: true, smoke: 0, dying: 0, seen: 1 }); // 只剩步夢
+  assert.deepEqual(errors, []);
 });

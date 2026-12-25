@@ -5,7 +5,7 @@ import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DIST } from '../tools/build.mjs';
-import { click, open, pause, play, screenOf, skip, title, until } from './open-game.mjs';
+import { click, open, pause, play, screenOf, skip, title, until, winLevel } from './open-game.mjs';
 
 describe('錯誤處理', { concurrency: 3 }, () => {
   test('模型讀取失敗時顯示原因與重試，重試成功後進入標題', { skip }, async (t) => {
@@ -23,6 +23,23 @@ describe('錯誤處理', { concurrency: 3 }, () => {
     assert.match(await page.$eval('.reason', (reason) => reason.textContent), /connection/);
     await click(page, 'retryLoad');
     await until(page, 'title');
+  });
+
+  test('任何一個殭屍模型讀取失敗時顯示原因與重試，重試後成功', { skip }, async (t) => {
+    let failures = 1;
+    const { page, errors } = await open(t, {
+      path: '?test',
+      async prepare(page) {
+        await page.setRequestInterception(true);
+        page.on('request', (request) => (/kozue.*\.bin$/.test(request.url()) && failures-- > 0 ? request.respond({ status: 503, body: '' }) : request.continue()));
+      },
+    });
+    await until(page, 'error');
+    assert.match(await page.$eval('.reason', (reason) => reason.textContent), /503/);
+    await click(page, 'retryLoad');
+    await until(page, 'title');
+    assert.ok((await page.evaluate(() => window.__app.zombies.count)) >= 10); // 10 位都到齊
+    assert.deepEqual(errors.filter((error) => !/503/.test(error)), []);
   });
 
   for (const [name, response, expected] of [
@@ -48,7 +65,7 @@ describe('錯誤處理', { concurrency: 3 }, () => {
       async prepare(page) {
         const client = await page.createCDPSession();
         await client.send('Network.enable');
-        await client.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: 1.5e6, uploadThroughput: 1e6 });
+        await client.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: 4e6, uploadThroughput: 1e6 });
         await page.evaluateOnNewDocument(() => {
           window.seen = [];
           new MutationObserver(() => {
@@ -59,7 +76,8 @@ describe('錯誤處理', { concurrency: 3 }, () => {
       },
     });
     const seen = await page.evaluate(() => window.seen);
-    assert.ok(seen.length >= 3, `${seen}`);
+    assert.ok(seen.length >= 5, `${seen}`);
+    assert.equal(seen.at(-1), 100);
     assert.ok(seen.every((value, i) => value <= 100 && (i === 0 || value > seen[i - 1])), `${seen}`);
   });
 
@@ -99,11 +117,7 @@ describe('錯誤處理', { concurrency: 3 }, () => {
     const { page, errors } = await play(t, {
       prepare: (page) => page.evaluateOnNewDocument(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('denied'); } })),
     });
-    await page.evaluate(() => {
-      const { game, step } = window.__app;
-      for (const target of game.targets)
-        for (let n = 0; n < 90 && !target.done; n++) step(1 / 60, { move: { x: 0, z: 0 }, aim: Math.atan2(target.x - game.player.x, target.z - game.player.z), presses: 0, auto: true });
-    });
+    await winLevel(page);
     await until(page, 'cleared');
     await pause(600);
     await click(page, 'toLevels');

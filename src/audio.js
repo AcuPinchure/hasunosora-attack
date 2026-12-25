@@ -30,8 +30,21 @@ export const SOUNDS = {
   // 短而清脆：一瞬間的噪音，加上往下滑的低音作為力道
   shot: sound(0.14, 0.85, (t, noise) => 0.75 * noise * fall(t, 0.016) + 0.75 * slide(t, 760, 130, 0.022) * fall(t, 0.038) + 0.18 * noise * fall(t, 0.05)),
   shell: sound(0.16, 0.16, (t) => (tone(t, 4300) + 0.6 * tone(t, 6100)) * (t < 0.07 ? fall(t, 0.02) : 0.6 * fall(t - 0.07, 0.018))),
-  hit: sound(0.16, 0.6, (t, noise) => 0.45 * noise * fall(t, 0.008) + 0.7 * (tone(t, 1180) + 0.5 * tone(t, 1770)) * fall(t, 0.035)),
-  targetDown: sound(0.42, 0.6, (t, noise) => 0.7 * slide(t, 420, 110, 0.07) * fall(t, 0.09) + 0.4 * noise * fall(t, 0.02) + (t > 0.2 ? 0.5 * noise * fall(t - 0.2, 0.03) + 0.5 * tone(t - 0.2, 150) * fall(t - 0.2, 0.05) : 0)),
+  // 殭屍：中彈的悶響、倒下時往下滑的一聲、化煙的「啵」，以及舉手時的低鳴接著揮抓
+  zombieHit: sound(0.16, 0.7, (t, noise) => 0.5 * noise * fall(t, 0.01) + 0.9 * slide(t, 420, 130, 0.025) * fall(t, 0.045) + 0.2 * tone(t, 900) * fall(t, 0.015)),
+  zombieDie: sound(0.42, 0.5, (t, noise) => (slide(t, 560, 170, 0.16) + 0.4 * slide(t, 1120, 340, 0.16)) * (0.75 + 0.25 * tone(t, 13)) * fall(t, 0.16) + 0.25 * noise * fall(t, 0.015)),
+  poof: sound(0.4, 1, (() => {
+    const air = soft();
+    return (t, noise) => 2.6 * air(t, noise, 0.16) * Math.min(1, t / 0.02) * fall(t, 0.1) + 0.6 * slide(t, 240, 620, 0.05) * fall(t, 0.05);
+  })()),
+  claw: sound(0.62, 0.6, (() => {
+    const air = soft();
+    return (t, noise) => {
+      const growl = Math.sin(Math.PI * Math.min(1, t / 0.4)) * (0.35 * Math.sign(slide(t, 90, 150, 0.3)) + 0.4 * tone(t, 190));
+      const swipe = t < 0.38 ? 0 : Math.sin(Math.PI * Math.min(1, (t - 0.38) / 0.2)) ** 2;
+      return 0.45 * growl + 2.2 * swipe * air(t, noise, 0.3);
+    };
+  })()),
   hurt: sound(0.24, 0.55, (t) => slide(t, 620, 240, 0.08) * fall(t, 0.09) + 0.3 * Math.sign(tone(t, 180)) * fall(t, 0.05)),
   down: sound(0.95, 0.45, (t) => notes(t, [[0, 523], [0.17, 440], [0.34, 349], [0.52, 262]], 0.16)),
   clear: sound(1.3, 0.38, (t) => notes(t, [[0, 523], [0.11, 659], [0.22, 784], [0.36, 1047], [0.36, 1319]], 0.26)),
@@ -56,7 +69,7 @@ export const SOUNDS = {
   overheat: sound(0.55, 0.45, (t, noise) => 0.5 * noise * fall(t, 0.16) + (t % 0.16 < 0.09 && t < 0.42 ? 0.4 * tone(t, 880) : 0)),
   button: sound(0.09, 0.4, (t) => slide(t, 700, 980, 0.02) * fall(t, 0.022)),
 };
-const VARY = { shot: 0.06, shell: 0.12, hit: 0.05, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06 }; // 每次播放的音高隨機變化，連射才不單調
+const VARY = { shot: 0.06, shell: 0.12, zombieHit: 0.08, zombieDie: 0.14, poof: 0.08, claw: 0.12, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06 }; // 每次播放的音高隨機變化，連射才不單調
 
 export function createAudio(makeContext) {
   let context = null;

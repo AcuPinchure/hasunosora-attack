@@ -92,9 +92,6 @@ export const ZOMBIE = {
 // 開場 first 隻、至少離步夢 firstDistance；之後從場邊、至少離 distance，每 every 秒補一隻，同時最多 most 隻。打倒 goal 隻過關
 export const WAVE = { first: 6, firstDistance: 7, distance: 6, every: 0.6, most: 12, goal: 30 };
 
-// 靶子：血量、倒下幾秒後立起來、位置
-export const TARGET = { hp: 100, downSeconds: 2, radius: 0.42, at: [[3.5, -1.5], [-1.5, -4], [-4, 1.5], [1.5, 4]] };
-
 // 觸控沒有在瞄準時的面向：先保持原方向 hold 秒，再以 turnRate（rad/s）轉向移動的方向
 export const FACING = { hold: 0.5, turnRate: 14 };
 

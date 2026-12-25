@@ -1,31 +1,17 @@
 // 以正式打包的頁面測試畫面與流程。需要 Chrome 與已轉好的角色檔。
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { click, countShots, pause, play, playerOf, screenOf, skip, title, until } from './open-game.mjs';
-
-// 直接推進規則，把四個靶子都擊倒
-const knockAll = (page) =>
-  page.evaluate(() => {
-    const { game } = window.__app;
-    for (let i = 0; i < game.targets.length; i++)
-      for (let n = 0; n < 40 && !game.targets[i].done; n++) {
-        const { x, z } = game.targets[i];
-        const aim = Math.atan2(x - game.player.x, z - game.player.z);
-        window.__app.step(1 / 60, { move: { x: 0, z: 0 }, aim, presses: 0, auto: true });
-        window.__app.step(1 / 60, { move: { x: 0, z: 0 }, aim, presses: 0, auto: true });
-      }
-    return game.progress;
-  });
+import { click, countShots, pause, play, playerOf, screenOf, skip, title, until, winLevel } from './open-game.mjs';
 
 // 這些測試不量時間，可以同時開幾個瀏覽器
 describe('畫面', { concurrency: 3 }, () => {
-test('標題 → 選關 → 擊倒四靶 → 過關 → 重新載入後選關顯示已過關', { skip }, async (t) => {
+test('標題 → 選關 → 打倒 30 隻 → 過關 → 重新載入後選關顯示已過關', { skip }, async (t) => {
   const { page, errors } = await title(t);
   await click(page, 'start');
   await click(page, 'play');
   await click(page, 'depart');
   await page.waitForFunction(() => window.__app.game.player.state === 'active');
-  assert.deepEqual(await knockAll(page), { done: 4, total: 4 });
+  assert.deepEqual(await winLevel(page), { done: 30, total: 30 });
   await until(page, 'cleared');
   await pause(600); // 剛跳出時不接受點擊
   await click(page, 'keepPlaying');
@@ -39,7 +25,7 @@ test('標題 → 選關 → 擊倒四靶 → 過關 → 重新載入後選關顯
   assert.deepEqual(errors, []);
 });
 
-test('受傷按五次後倒下，再試一次回到滿血與 0 / 4', { skip }, async (t) => {
+test('受傷按五次後倒下，再試一次回到滿血與 0 / 30', { skip }, async (t) => {
   const { page, errors } = await play(t);
   for (let i = 0; i < 5; i++) await click(page, 'hurt');
   assert.equal((await playerOf(page)).hp, 0);
@@ -48,7 +34,7 @@ test('受傷按五次後倒下，再試一次回到滿血與 0 / 4', { skip }, a
   await click(page, 'restart');
   assert.equal(await screenOf(page), 'playing');
   const state = await page.evaluate(() => ({ hp: __app.game.player.hp, ...__app.game.progress, life: document.querySelector('.hp i').style.width }));
-  assert.deepEqual(state, { hp: 100, done: 0, total: 4, life: '100%' });
+  assert.deepEqual(state, { hp: 100, done: 0, total: 30, life: '100%' });
   assert.deepEqual(errors, []);
 });
 
@@ -58,7 +44,7 @@ test('暫停期間完全停住；按住 W 暫停再繼續不會自己跑', { ski
   await pause(200);
   await page.keyboard.press('Escape');
   assert.equal(await screenOf(page), 'paused');
-  const read = () => page.evaluate(() => JSON.stringify([__app.game.player, __app.game.targets]));
+  const read = () => page.evaluate(() => JSON.stringify([__app.game.player, __app.game.zombies]));
   const before = await read();
   await pause(300);
   assert.equal(await read(), before);

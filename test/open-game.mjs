@@ -56,3 +56,16 @@ export const countShots = (page) =>
   });
 
 export const playerOf = (page) => page.evaluate(() => ({ ...window.__app.game.player }));
+
+// 直接推進規則，瞄準最近的殭屍連續攻擊，直到過關
+export const winLevel = (page) =>
+  page.evaluate(() => {
+    const { game, step } = window.__app;
+    for (let i = 0; i < 6000 && !game.cleared; i++) {
+      const { x, z } = game.player;
+      const far = (zombie) => Math.hypot(zombie.x - x, zombie.z - z);
+      const [near] = game.zombies.filter(({ hp }) => hp > 0).sort((a, b) => far(a) - far(b));
+      step(1 / 60, { move: { x: 0, z: 0 }, aim: near ? Math.atan2(near.x - x, near.z - z) : null, presses: 0, held: true, auto: Boolean(near) });
+    }
+    return { ...game.progress };
+  });

@@ -139,7 +139,11 @@ test('血量歸零立刻不擋路、不攻擊；0.6 秒後 poof，再 0.3 秒移
   assert.ok(player.z > 1);
   assert.equal(bites.length, 0);
   const after = run(0.1);
-  assert.deepEqual(after, [{ type: 'poof', x: zombie.x, z: zombie.z }]);
+  assert.deepEqual(after.map(({ type }) => type), ['poof']);
+  // 往後躺，所以煙在身後一點的身體中間
+  const [behind, aside] = [Math.sin(zombie.heading), Math.cos(zombie.heading)];
+  const [dx, dz] = [after[0].x - zombie.x, after[0].z - zombie.z];
+  assert.ok(Math.abs(dx * behind + dz * aside + 0.35) < 1e-9 && Math.abs(dx * aside - dz * behind) < 1e-9);
   assert.ok(zombie.vanishing > 0 && list.length === 1);
   run(ZOMBIE.vanish);
   assert.equal(list.length, 0);
