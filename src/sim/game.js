@@ -31,7 +31,7 @@ export function createGame() {
   const targets = TARGET.at.map(([x, z]) => ({ x, z, r: TARGET.radius, hits: 0, state: 'up', stateTime: 0, done: false }));
   const arena = createArena({ size: ARENA.size, blocks: targets });
   const player = createPlayer(ARENA.spawn);
-  const weapon = createWeapon();
+  const weapon = createWeapon('pistol');
   const bullets = [];
   let events = [];
   let pressed = 0; // 還沒處理的射擊
@@ -124,12 +124,12 @@ export function createGame() {
     if (player.state === 'active') {
       face(input, dt);
       movePlayer(player, input.move, dt, arena);
-      const hand = weapon.step(dt, { presses: pressed, auto: input.auto });
+      const [shot] = weapon.step(dt, { presses: pressed, held: false, auto: input.auto });
       pressed = 0;
-      if (hand) shoot(hand);
+      if (shot) shoot(shot.hand);
     } else {
       movePlayer(player, STILL, dt, arena);
-      weapon.step(dt, { presses: 0, auto: false });
+      weapon.step(dt, { presses: 0, held: false, auto: false });
       pressed = 0;
     }
 

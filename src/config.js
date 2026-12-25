@@ -43,9 +43,22 @@ export const GAIT = {
   turnAt: 0.6, // 站著時扭轉超過這個角度才移動腳步
 };
 
+// 六種武器。rate 為每秒幾下，holds 表示按住滑鼠就連續攻擊（觸控拖曳時每一種都會）
+export const WEAPONS = {
+  pistol: { kind: 'gun', rate: 6, damage: 34, hands: ['L', 'R'] },
+  shotgun: { kind: 'cone', rate: 1, arcDeg: 45, bands: [[2.5, 100], [4.5, 50]] }, // [多近以內, 傷害]
+  smg: { kind: 'gun', rate: 10, damage: 34, holds: true, heat: { limit: 5, cooling: 2 } }, // 連射幾秒過熱、冷卻的倍速
+  rifle: { kind: 'gun', rate: 8, damage: 50, burst: 3, rest: 0.5 }, // 三連發，打完停 rest 秒
+  saber: { kind: 'melee' },
+  bat: { kind: 'melee' },
+};
+
+// 近戰連段，都從每一擊按下時算起：gap 後可接下一擊，超過 cancel 就回到第一擊，第三擊之後要等 cooldown
+export const MELEE = { steps: 3, gap: 0.5, cancel: 1, cooldown: 2, lock: 0.35 };
+
+export const BUFFER = 0.5; // 可以攻擊之前這段時間內按下的，會記住一次
+
 export const WEAPON = {
-  clickRate: 8, // 滑鼠與空白鍵：每秒最多幾發，按一下一發
-  autoRate: 6, // 觸控拖曳瞄準時每秒幾發
   bulletSpeed: 32,
   muzzleHeight: 0.73, // 由真實的骨架量出來的
   muzzleAhead: 0.5, // 槍口離身體中心多遠
