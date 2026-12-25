@@ -9,7 +9,7 @@ import { measureBody } from './body.js';
 import { faceMorphs } from './face.js';
 import { CARRY, holdWeapon, raisedAt, recoilAt } from './hold.js';
 import { createHips, ready, scurry } from './locomotion.js';
-import { cutting, lengthOf, recovered, swing } from './melee.js';
+import { cutting, lengthOf, passing, recovered, swing } from './melee.js';
 import { ease, wave } from './motion.js';
 import { applyPose, blendPose, rigOf } from './pose.js';
 import { createSway } from './sway.js';
@@ -106,13 +106,13 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       now.legs = clamp01(now.legs + (share > 0.1 ? dt : -dt) / 0.12);
     }
     const t = Math.max(0, now.time - now.lag) + now.hurry;
-    if (t >= lengthOf(step)) {
+    if (t >= lengthOf(weapon, step)) {
       strike = null;
       return null;
     }
     now.pose = t; // 姿勢演到哪裡
-    const pose = swing(weapon, step, t, context);
-    const back = recovered(step, t);
+    const pose = swing(weapon, step, passing(step, t, now.legs), context);
+    const back = recovered(weapon, step, t);
     const { feet, y, z } = blendPose(pose, plain, Math.max(back, now.legs));
     return { ...blendPose(pose, plain, back), feet, y, z };
   }

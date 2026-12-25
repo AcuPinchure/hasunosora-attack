@@ -32,10 +32,13 @@ export const HOLDS = {
   shotgun: { idle: chest([-0.1, -0.11, 0.13], [0.8, 0.5, 0.33], [-0.5, 0.85, 0], { left: 1 }), aim: { at: [-0.06, 0.145, 0.11], left: 1 } },
   smg: { idle: chest([-0.09, -0.09, 0.14], [0.72, 0.5, 0.42], [-0.5, 0.85, 0], { left: 1 }), aim: { at: [-0.055, 0.145, 0.13], left: 1 } },
   rifle: { idle: chest([-0.1, -0.11, 0.13], [0.8, 0.5, 0.33], [-0.5, 0.85, 0], { left: 1 }), aim: { at: [-0.06, 0.15, 0.11], left: 1 } },
-  // 劍尖斜指前方地面；跑步時拖在身後
-  saber: { idle: chest([-0.21, -0.1, 0.07], [-0.45, -0.36, 0.82], [0, 0.9, 0.4]), run: chest([-0.25, -0.1, -0.02], [-0.8, -0.2, -0.56], [0, 0.95, -0.2]) },
-  // 扛在右肩上
-  bat: { idle: chest([-0.15, 0.06, 0.12], [-0.4, 0.62, -0.68], [0, 0.7, 0.7]), run: chest([-0.15, 0.06, 0.12], [-0.4, 0.55, -0.73], [0, 0.7, 0.7]) },
+  // 握在右腰前，劍身斜過身前、指向左上；跑步時劍尖斜指右前方的地面
+  saber: { idle: chest([-0.13, -0.09, 0.17], [0.72, 0.66, 0.26], [-0.5, 0.85, -0.1]), run: chest([-0.21, -0.1, 0.07], [-0.45, -0.36, 0.82], [0, 0.9, 0.4]) },
+  // 橫扛在頸後的肩上，右手在肩旁握著；跑步時雙手橫握在腰前，棒頭朝左上
+  bat: {
+    idle: chest([-0.23, 0.13, -0.07], [0.97, 0.2, -0.17], [0, 0, 1], { pole: [-0.5, -0.85, 0.1] }),
+    run: chest([-0.17, -0.1, 0.13], [0.93, 0.3, 0.2], [-0.3, 0.9, 0.2], { left: 1, along: 0.36 }),
+  },
 };
 
 const LOWER = 0.5; // 雙手握的槍收回得慢一點
@@ -51,8 +54,11 @@ export function holdWeapon(id, { state, stateTime, raised, running, sway, kick }
   const list = [];
   const add = (target, weight) => weight > 0 && list.push({ ...target, weight });
   if (state === 'down') {
-    const fallen = ease(0.3, 1.1, stateTime);
-    add(idle, 1 - fallen);
+    // 先放到身前，再落到地板上，才不會穿過身體
+    const lowered = hold.run ? ease(0, 0.5, stateTime) : 0;
+    const fallen = ease(hold.run ? 0.4 : 0.3, 1.15, stateTime);
+    add(idle, (1 - fallen) * (1 - lowered));
+    if (hold.run) add({ ...hold.run, left: 0 }, (1 - fallen) * lowered);
     add(FLOOR, fallen);
     return list;
   }

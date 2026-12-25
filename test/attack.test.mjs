@@ -80,7 +80,7 @@ test('子彈打死前面的，下一發飛向後面的', () => {
 for (const id of ['saber', 'bat']) {
   test(`${id}：範圍內全部命中，每一擊每人只受傷一次`, () => {
     const inside = [polar(0.65, 0, 999), polar(1.5, 55, 999), polar(1.5, -55, 999)];
-    const outside = [polar(1.5, 66, 999), polar(1.75, 0, 999), polar(0.8, 180, 999)];
+    const outside = [polar(1.5, 85, 999), polar(2.3, 0, 999), polar(0.8, 180, 999)];
     const hits = range(id, [...inside, ...outside]).run(0.45, first).struck();
     assert.deepEqual(hits.map((hit) => hit.id).sort(), inside.map((target) => target.id).sort());
     const { hitAt } = WEAPONS[id].swings[0];
@@ -89,16 +89,28 @@ for (const id of ['saber', 'bat']) {
 
   for (const dt of [1 / 60, 1 / 10])
     test(`${id}：一格 ${dt.toFixed(3)} 秒時，第三擊前衝 1.5 單位，路上的全部命中一次`, () => {
-      const path = [enemy(0.4, 1, 9999), enemy(-0.4, 1.8, 9999), enemy(0, 2.9, 9999)];
+      const path = [enemy(0.4, 2.2, 9999), enemy(-0.4, 3, 9999), enemy(0, 4.1, 9999)];
       const swing = range(id, path);
       swing.run(1.0, mash, dt);
       const before = swing.struck().length;
       swing.run(0.5, mash, dt);
-      assert.ok(Math.abs(swing.player.z - 1.5) < 1e-6 && Math.abs(swing.player.x) < 1e-9, `${swing.player.z}`);
+      assert.ok(Math.abs(swing.player.z - 2.7) < 1e-6 && Math.abs(swing.player.x) < 1e-9, `${swing.player.z}`);
       const finisher = swing.struck().slice(before).filter(({ step }) => step === 3);
       assert.equal(finisher.length, 3);
       assert.equal(new Set(finisher.map((hit) => hit.id)).size, 3);
     });
+
+  test(`${id}：前兩擊各往前踏 0.6 單位，都比第三擊短，不受幀率影響`, () => {
+    for (const dt of [1 / 60, 1 / 10]) {
+      const swing = range(id, []);
+      swing.run(0.5, mash, dt);
+      assert.ok(Math.abs(swing.player.z - 0.6) < 1e-6, `${swing.player.z}`);
+      swing.run(0.5, mash, dt);
+      assert.ok(Math.abs(swing.player.z - 1.2) < 1e-6);
+      swing.run(0.5, mash, dt);
+      assert.ok(Math.abs(swing.player.z - 2.7) < 1e-6);
+    }
+  });
 
   test(`${id}：前衝撞牆時停在場內`, () => {
     const swing = range(id, [], { z: 14.3 }).run(1.6, mash);
@@ -108,8 +120,8 @@ for (const id of ['saber', 'bat']) {
 
 test('光劍第三擊打得到背後，球棒第三擊打不到', () => {
   const behind = (id) => {
-    const swing = range(id, [enemy(0, -1.2, 9999)]).run(1.4, mash);
-    return swing.struck().length;
+    const swing = range(id, [enemy(0, 0, 9999)]).run(1.4, mash);
+    return swing.struck().filter(({ step }) => step === 3).length;
   };
   assert.equal(behind('saber'), 1);
   assert.equal(behind('bat'), 0);
@@ -119,7 +131,7 @@ test('球棒：打退 0.8 之後，第二擊仍打得到；第三擊打死並打
   const edge = enemy(0, 1.25);
   const hits = range('bat', [edge]).run(0.9, mash).struck();
   assert.deepEqual(hits.map(({ damage, knock }) => [damage, knock]), [[50, 0.8], [50, 0.8]]);
-  const fresh = enemy(0, 2.8);
+  const fresh = enemy(0, 4);
   const [last] = range('bat', [fresh]).run(1.5, mash).struck();
   assert.ok(last.damage === 100 && last.launch > 0 && last.killed);
 });

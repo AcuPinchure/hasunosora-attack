@@ -50,7 +50,8 @@ for (const id of OTHERS)
           const axis = new THREE.Line3(...ends.map((end) => group.localToWorld(end.clone())));
           let n = 0;
           heights(mesh, (bone, point) => {
-            if (/頭|髪/.test(bone)) nearest = Math.min(nearest, axis.closestPointToPoint(point, true, new THREE.Vector3()).distanceTo(point));
+            // 球棒扛在頸後時，本來就靠著背、被頭髮蓋住；只要不穿過頭
+            if ((id === 'bat' && speed === 0 ? /^頭$/ : /頭|髪/).test(bone)) nearest = Math.min(nearest, axis.closestPointToPoint(point, true, new THREE.Vector3()).distanceTo(point));
             if (!/目$/.test(bone) || n++ % 8) return;
             eyes++;
             ray.set(point, TO_CAMERA);

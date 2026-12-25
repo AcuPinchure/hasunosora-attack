@@ -3,6 +3,7 @@
 // 沒有寫到的項目沿用前後的關鍵姿勢。角度以度表示，正值為她的左邊、往上。
 //
 //   blade [水平, 仰角]          刀身的方向
+//   roll                        武器繞著自己的長軸轉多少，預設 0
 //   hand  [水平, 仰角, 距離]    握把相對於胸口中央的位置
 //   grip                        左手一起握住的程度
 //   turn, twist, lean, side     整個人轉、腰轉、上半身前傾、側傾
@@ -29,8 +30,8 @@ const SWINGS = {
       { t: 0.2, blade: [122, -33], hand: [60, -28, 0.29], twist: 54, lean: 21, y: -0.125 },
       { t: 0.38, blade: [126, -35], hand: [62, -30, 0.28], twist: 55, lean: 20, y: -0.12, off: [0.7, 0, 0.05], flare: 0.05 },
       { t: 0.5, blade: [132, -30], hand: [64, -30, 0.26], twist: 58, y: -0.125 },
-      { t: 0.66, blade: [30, -18], hand: [10, -20, 0.29], twist: 14, lean: 8, side: 0, y: -0.06, z: 0.02, off: [0.2, -0.2, -0.4] },
-      { t: 0.8, blade: [-24, -20], hand: [-52, -28, 0.27], twist: 0, lean: 3, y: -0.03, z: 0, right: [0.08, 0.02, -15, 0, 0], left: [0.08, 0, 10, 0, 0], off: [-0.1, -0.25, -0.6] },
+      { t: 0.66, blade: [104, 2], hand: [14, -26, 0.28], twist: 14, lean: 8, side: 0, y: -0.06, z: 0.02, off: [0.2, -0.2, -0.4] },
+      { t: 0.8, blade: [72, 38], hand: [-30, -40, 0.26], twist: 0, lean: 3, y: -0.03, z: 0, right: [0.08, 0.02, -15, 0, 0], left: [0.08, 0, 10, 0, 0], off: [-0.1, -0.25, -0.6] },
     ],
     // 順著轉腰，由左下反撩到右上
     [
@@ -41,8 +42,8 @@ const SWINGS = {
       { t: 0.2, blade: [-128, 54], hand: [-74, 44, 0.31], twist: -58, lean: -9, y: -0.03 },
       { t: 0.38, blade: [-132, 52], hand: [-76, 42, 0.3], twist: -60, lean: -8, y: -0.035, off: [-1.05, 0, 0.1], flare: 0.05 },
       { t: 0.5, blade: [-138, 22], hand: [-80, 20, 0.28], twist: -62, lean: 6, y: -0.08 },
-      { t: 0.66, blade: [-90, -6], hand: [-72, -6, 0.29], twist: -28, side: 0, y: -0.05, off: [-0.4, -0.1, -0.3] },
-      { t: 0.8, blade: [-40, -20], hand: [-64, -24, 0.27], twist: -6, lean: 3, y: -0.03, z: 0, left: [0.08, 0.03, 10, 0, 0], right: [0.08, -0.03, -20, 0, 0], off: [-0.1, -0.25, -0.6] },
+      { t: 0.66, blade: [-58, 0], hand: [-62, -12, 0.29], twist: -28, side: 0, y: -0.05, off: [-0.4, -0.1, -0.3] },
+      { t: 0.8, blade: [62, 36], hand: [-36, -40, 0.26], twist: -6, lean: 3, y: -0.03, z: 0, left: [0.08, 0.03, 10, 0, 0], right: [0.08, -0.03, -20, 0, 0], off: [-0.1, -0.25, -0.6] },
     ],
     // 旋身一圈的橫斬，滑步停住，劍身甩一個劍花收招
     [
@@ -56,7 +57,7 @@ const SWINGS = {
       { t: 0.58, blade: [-4, 14], hand: [-62, 2, 0.31], twist: 0, lean: 10, side: 0, y: -0.11, off: [0.4, 0, -0.1] },
       { t: 0.7, blade: [-10, 200], hand: [-74, 2, 0.32], twist: -12, lean: 5, y: -0.07 },
       { t: 0.82, blade: [-22, 338], hand: [-70, -16, 0.29], twist: -10, y: -0.05, left: [0.09, -0.1, 20, 0, 0.2], right: [0.09, 0.1, -15, 0, 0], off: [0, -0.2, -0.5] },
-      { t: 1.1, blade: [-28, 338], hand: [-64, -24, 0.27], twist: 0, lean: 3, y: -0.03, z: 0, left: [0.08, 0, 12, 0, 0], right: [0.08, 0, -18, 0, 0], off: [-0.1, -0.25, -0.6] },
+      { t: 1.1, blade: [70, 398], hand: [-34, -40, 0.26], twist: 0, lean: 3, y: -0.03, z: 0, left: [0.08, 0, 12, 0, 0], right: [0.08, 0, -18, 0, 0], off: [-0.1, -0.25, -0.6] },
     ],
   ],
 
@@ -71,8 +72,8 @@ const SWINGS = {
       { t: 0.27, blade: [124, -26], hand: [40, -18, 0.26], twist: 62, lean: 27, y: -0.17, flare: 0.05 },
       { t: 0.42, blade: [128, -27], hand: [41, -18, 0.25], twist: 63, y: -0.165 },
       { t: 0.5, blade: [132, -26], hand: [42, -18, 0.25], twist: 64 },
-      { t: 0.66, blade: [5, 38], hand: [-10, -2, 0.29], twist: 10, lean: 9, side: 0, y: -0.07, grip: 0.4 },
-      { t: 0.8, blade: [-95, 56], hand: [-48, 6, 0.26], twist: -14, lean: 3, y: -0.03, z: 0, left: [0.08, 0.04, 10, 0, 0], right: [0.08, -0.03, -20, 0, 0], off: [-0.1, -0.25, -0.6], grip: 0 },
+      { t: 0.66, blade: [0, 62], roll: 0, hand: [-40, 4, 0.27], twist: 6, lean: 7, side: 0, y: -0.07, grip: 0.3 },
+      { t: 0.95, blade: [-80, 164], roll: -90, hand: [-112, 18, 0.25], twist: -6, lean: 3, y: -0.03, z: 0, left: [0.08, 0.04, 10, 0, 0], right: [0.08, -0.03, -20, 0, 0], off: [-0.1, -0.25, -0.6], grip: 0 },
     ],
     // 由左下反手掃回，身體撐起來
     [
@@ -83,8 +84,8 @@ const SWINGS = {
       { t: 0.27, blade: [-122, 42], hand: [-46, 28, 0.25], twist: -60, lean: 0, y: -0.085, flare: 0.05 },
       { t: 0.42, blade: [-126, 42], hand: [-46, 28, 0.24], twist: -61, y: -0.1 },
       { t: 0.5, blade: [-134, 20], hand: [-48, 12, 0.24], twist: -63, lean: 10, y: -0.15 },
-      { t: 0.66, blade: [-112, 42], hand: [-50, 10, 0.26], twist: -36, lean: 5, side: 0, y: -0.07, grip: 0.35 },
-      { t: 0.8, blade: [-130, 44], hand: [-52, 6, 0.24], twist: -8, lean: 3, y: -0.03, z: 0, left: [0.08, -0.02, 14, 0, 0], right: [0.08, 0.03, -16, 0, 0], off: [-0.1, -0.25, -0.6], grip: 0 },
+      { t: 0.66, blade: [-35, 66], roll: 0, hand: [-56, 8, 0.27], twist: -26, lean: 5, side: 0, y: -0.07, grip: 0.35 },
+      { t: 0.95, blade: [-80, 164], roll: -90, hand: [-112, 18, 0.25], twist: -8, lean: 3, y: -0.03, z: 0, left: [0.08, -0.02, 14, 0, 0], right: [0.08, 0.03, -16, 0, 0], off: [-0.1, -0.25, -0.6], grip: 0 },
     ],
     // 旋身蓄滿力，由下往上的全壘打，收在肩後看著球飛出去
     [
@@ -96,8 +97,8 @@ const SWINGS = {
       { t: 0.36, turn: 360, blade: [70, 34], hand: [32, 24, 0.29], twist: 50, lean: -4, side: -10, y: -0.1, z: 0.05, left: [0.1, 0.22, 12, 0, 0], right: [0.09, -0.21, 5, 0, 0.8], flare: 0.12 },
       { t: 0.46, blade: [112, 48], hand: [42, 34, 0.27], twist: 64, lean: -10, side: -12, y: -0.075, flare: 0.05 },
       { t: 0.72, blade: [118, 48], hand: [44, 34, 0.26], twist: 65, lean: -10, side: -12, y: -0.08, grip: 1 },
-      { t: 0.92, blade: [-5, 44], hand: [-10, 4, 0.29], twist: 14, lean: 0, side: 0, y: -0.06, grip: 0.4 },
-      { t: 1.1, blade: [-95, 56], hand: [-48, 6, 0.26], twist: -10, lean: 3, y: -0.03, z: 0, left: [0.08, 0.04, 10, 0, 0], right: [0.08, -0.03, -20, 0, 0], off: [-0.1, -0.25, -0.6], grip: 0 },
+      { t: 0.92, blade: [0, 66], roll: 0, hand: [-36, 6, 0.27], twist: 10, lean: 0, side: 0, y: -0.06, grip: 0.3 },
+      { t: 1.25, blade: [-80, 164], roll: -90, hand: [-112, 18, 0.25], twist: -6, lean: 3, y: -0.03, z: 0, left: [0.08, 0.04, 10, 0, 0], right: [0.08, -0.03, -20, 0, 0], off: [-0.1, -0.25, -0.6], grip: 0 },
     ],
   ],
 };
@@ -118,6 +119,12 @@ const TRACKS = Object.fromEntries(Object.entries(SWINGS).map(([id, list]) => [id
 const CENTER = [-0.02, 0.09, 0.01]; // 胸口中央，相對於上半身的骨頭
 const direction = (yaw, rise) => [Math.sin(yaw) * Math.cos(rise), Math.sin(rise), Math.cos(yaw) * Math.cos(rise)];
 const above = (yaw, rise) => [-Math.sin(yaw) * Math.sin(rise), Math.cos(rise), -Math.cos(yaw) * Math.sin(rise)];
+// 上方再繞著刀身轉 roll
+function rolled(yaw, rise, roll) {
+  const [up, [x, y, z]] = [above(yaw, rise), direction(yaw, rise)];
+  const across = [y * up[2] - z * up[1], z * up[0] - x * up[2], x * up[1] - y * up[0]];
+  return up.map((value, i) => value * Math.cos(roll) + across[i] * Math.sin(roll));
+}
 
 // 第 step 擊在按下 t 秒後的姿勢。turn 為整個人相對於瞄準方向轉的角度
 export function swing(id, step, t, { body, twist: hips = 0 }) {
@@ -143,7 +150,7 @@ export function swing(id, step, t, { body, twist: hips = 0 }) {
     feet: { L: place(1, at('left')), R: place(-1, at('right')) },
     hands: [{
       weight: 1, space: 'front', left: clamp(at('grip')[0], 1),
-      at: CENTER.map((value, i) => value + toHand[i] * reach), dir: direction(yaw, rise), up: above(yaw, rise),
+      at: CENTER.map((value, i) => value + toHand[i] * reach), dir: direction(yaw, rise), up: rolled(yaw, rise, at('roll')[0] * RAD),
     }],
   };
 }
@@ -152,7 +159,9 @@ export function swing(id, step, t, { body, twist: hips = 0 }) {
 const CUTS = { saber: [[0.03, 0.17], [0.03, 0.17], [0.05, 0.4]], bat: [[0.05, 0.22], [0.05, 0.22], [0.06, 0.44]] };
 export const cutting = (id, step, t) => t >= CUTS[id][step - 1][0] && t <= CUTS[id][step - 1][1];
 
-const RECOVER = 0.3; // 演出結束後，回到平時姿勢的秒數
-export const lengthOf = (step) => MELEE.shown[step - 1] + RECOVER;
+const RECOVER = { saber: 0.3, bat: 0.45 }; // 演出結束後，回到平時姿勢的秒數。球棒要繞過頭頂扛回頸後
+export const lengthOf = (id, step) => MELEE.shown[step - 1] + RECOVER[id];
+// 邊跑邊收招時不必繞回站著的拿法，停在中途直接接到跑步的姿勢。running 為 0..1
+export const passing = (step, t, running) => t - running * Math.max(0, t - MELEE.shown[step - 1] - 0.14);
 // 回到平時姿勢的程度
-export const recovered = (step, t) => ease(MELEE.shown[step - 1] + 0.1, lengthOf(step), t);
+export const recovered = (id, step, t) => ease(lengthOf(id, step) - 0.2, lengthOf(id, step), t);
