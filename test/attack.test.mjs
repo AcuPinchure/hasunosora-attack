@@ -18,7 +18,7 @@ function range(id, enemies, { x = 0, z = 0, aim = 0 } = {}) {
   const log = [];
   let time = 0;
   const weapon = createWeapon(id);
-  const arena = createArena({ size: 30, blocks: [] });
+  const arena = createArena({ size: 30 });
   const attacks = createAttacks({
     id, arena, player,
     enemies: () => enemies,

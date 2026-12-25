@@ -13,7 +13,6 @@ import { createMarker } from './render/marker.js';
 import { createOrbitInput, createPreview } from './render/preview.js';
 import { createStage } from './render/stage.js';
 import { createGhosts, createTrail } from './render/trail.js';
-import { createTargetView } from './render/target.js';
 import { SHAKES, createSave } from './save.js';
 import { createGame } from './sim/game.js';
 import { createHud } from './ui/hud.js';
@@ -93,11 +92,10 @@ export function createApp({ canvas, ui }) {
 
   const preview = createPreview(stage.renderer);
   const orbit = createOrbitInput(canvas, preview);
-  const targets = createGame().targets.map(createTargetView);
   const marker = createMarker();
   const effects = createEffects(stage);
   const hitStop = createHitStop();
-  stage.scene.add(createField().group, marker.group, ...targets.map(({ group }) => group));
+  stage.scene.add(createField().group, marker.group);
   // 光劍用代表色，球棒是偏白的風切
   const trails = { saber: createTrail(stage.scene, COLORS.ayumu), bat: createTrail(stage.scene, '#f7b7c6', { strength: 0.85 }) };
   let ghosts = null;
@@ -132,8 +130,7 @@ export function createApp({ canvas, ui }) {
       hitStop.renew(FEEL.meleeStop[step - 1]);
       trails[weapon].begin();
     },
-    hit({ enemy, x, z, heading, step }) {
-      targets[enemy].hit(heading);
+    hit({ x, z, step }) {
       const at = { x, y: WEAPON.muzzleHeight, z };
       effects.spark(at, step === 3 ? 1.5 : 1);
       hitStop.hit(step ? FEEL.meleeStop[step - 1] : FEEL.hitStop);
@@ -161,7 +158,6 @@ export function createApp({ canvas, ui }) {
 
   function startLevel() {
     game = createGame({ weapon });
-    game.targets.forEach((target, i) => targets[i].bind(target));
     clearEffects();
     hero.equip(weapon);
     hero.reset();
@@ -180,7 +176,7 @@ export function createApp({ canvas, ui }) {
     stage.snap(TITLE.hero);
   }
 
-  const SOUND = new Set(['shot', 'targetDown', 'hurt', 'down', 'clear', 'overheat']);
+  const SOUND = new Set(['shot', 'hurt', 'down', 'clear', 'overheat']);
   const soundsOf = ({ type, step }) => {
     if (type === 'shot') return ['shot', 'shell'];
     if (type === 'swing') return step === 3 ? [`${weapon}Swing`, 'finisher'] : [`${weapon}Swing`];
@@ -213,7 +209,6 @@ export function createApp({ canvas, ui }) {
     const paced = hitStop.update(dt);
     trails[weapon]?.update(paced);
     ghosts.update(paced);
-    for (const target of targets) target.update(paced);
     effects.update(paced);
     marker.update(game.player, game.status);
     hud.update(game);

@@ -5,7 +5,7 @@ import { createArena } from '../src/sim/arena.js';
 import { keysToWorld } from '../src/sim/iso.js';
 import { createPlayer, movePlayer, splitFrame } from '../src/sim/player.js';
 
-const open = createArena({ size: 1000, blocks: [] });
+const open = createArena({ size: 1000 });
 const start = (x = 0, z = 0) => createPlayer({ x, z, heading: 0 });
 const speedOf = ({ vx, vz }) => Math.hypot(vx, vz);
 function walk(player, move, seconds, arena = open) {
@@ -33,25 +33,12 @@ test('八個方向速度相同', () => {
 });
 
 test('斜向撞牆會沿牆滑動，不會卡住或穿過', () => {
-  const arena = createArena({ size: 10, blocks: [] });
+  const arena = createArena({ size: 10 });
   const player = start(4, 0);
   walk(player, { x: Math.SQRT1_2, z: Math.SQRT1_2 }, 1, arena);
   assert.ok(Math.abs(player.x - 4.7) < 1e-9);
   assert.ok(player.z > 1.9, `沿牆只走了 ${player.z}`);
   assert.ok(Math.abs(player.vx) < 1e-9);
-});
-
-test('撞到靶子會繞開，任何時刻都不重疊', () => {
-  const block = { x: 0, z: 3, r: 0.42 };
-  const arena = createArena({ size: 30, blocks: [block] });
-  for (const x of [0, 0.05, -0.3, 0.6]) {
-    const player = start(x, 0);
-    for (let i = 0; i < 200; i++) {
-      movePlayer(player, { x: 0, z: 1 }, 0.01, arena);
-      assert.ok(Math.hypot(player.x - block.x, player.z - block.z) >= 0.72 - 1e-6);
-    }
-    if (Math.abs(x) >= 0.05) assert.ok(player.z > 3.5, `x=${x} 卡住了`);
-  }
 });
 
 test('卡頓很久的一格只補算 MAX_FRAME，且切成小步', () => {

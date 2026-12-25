@@ -28,7 +28,7 @@ export const WEAPON_IDS = ['pistol', 'shotgun', 'smg', 'rifle', 'saber', 'bat'];
 export const CAMERA = { yawDeg: 45, pitchDeg: 30, viewHeight: 7.4, lookY: 0.5, follow: 10 };
 
 export const ARENA = { size: 30, spawn: { x: 0, z: 0, heading: Math.PI / 4 } };
-export const PLAYER = { speed: 3, accelTime: 0.1, radius: 0.3, hp: 100, testDamage: 20 };
+export const PLAYER = { speed: 3, accelTime: 0.1, radius: 0.3, hp: 100, testDamage: 20, mercy: 0.4, shove: 1 / 3 }; // 受傷後 mercy 秒內不再被殭屍打中；推著殭屍走時的速度倍率
 
 export const MAX_STEP = 1 / 60; // 規則一次最多計算這麼久，較長的一格會切開
 export const MAX_FRAME = 0.1; // 卡頓時最多補算這麼久
@@ -82,6 +82,15 @@ export const WEAPON = {
   bulletSpeed: 32,
   muzzleHeight: 0.73, // 由真實的骨架量出來的
 };
+
+// 殭屍，每一隻都相同。舉手 windup 秒後打中 reach 以內、前方 arcDeg 度的步夢，整個動作 claw 秒，每 interval 秒一次。
+// 中彈頓 stagger 秒；死亡倒地 fall 秒後化煙，vanish 秒淡出；被打飛的先飛 flight 秒
+export const ZOMBIE = {
+  hp: 100, speed: 1.2, radius: 0.3, damage: 10, reach: 0.9, arcDeg: 120, windup: 0.5, claw: 0.85, interval: 1.2,
+  stagger: 0.15, appear: 0.4, fall: 0.6, vanish: 0.3, flight: 0.5,
+};
+// 開場 first 隻、至少離步夢 firstDistance；之後從場邊、至少離 distance，每 every 秒補一隻，同時最多 most 隻。打倒 goal 隻過關
+export const WAVE = { first: 6, firstDistance: 7, distance: 6, every: 0.6, most: 12, goal: 30 };
 
 // 靶子：血量、倒下幾秒後立起來、位置
 export const TARGET = { hp: 100, downSeconds: 2, radius: 0.42, at: [[3.5, -1.5], [-1.5, -4], [-4, 1.5], [1.5, 4]] };

@@ -1,18 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTS, MELEE, PLAYER, WEAPONS } from '../src/config.js';
+import { ACTS, MELEE, PLAYER, WAVE, WEAPONS, ZOMBIE } from '../src/config.js';
 import { wrap } from '../src/math.js';
 import { sweep } from '../src/sim/attack.js';
 import { createGame } from '../src/sim/game.js';
+import { seeded } from './seeded.mjs';
 
 const FRAME = 1 / 60;
 const STILL = { x: 0, z: 0 };
 const input = (over = {}) => ({ move: STILL, aim: null, presses: 0, held: false, auto: false, ...over });
 const headingTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 
+// 在指定的位置放殭屍；沒有指定就一隻也沒有
+const placed = (spots = []) => ({ step: () => spots.splice(0).map(([x, z]) => ({ x, z })), restart() {} });
 // 已經可以操作的遊戲
-function playing(options) {
-  const game = createGame(options);
+function playing({ spots, wave = placed(spots), ...options } = {}) {
+  const game = createGame({ random: seeded(1), wave, ...options });
   for (let t = 0; t < ACTS.spawn + 0.1; t += FRAME) game.step(FRAME, input());
   assert.equal(game.player.state, 'active');
   return game;
@@ -23,7 +26,6 @@ function run(game, seconds, over = {}, dt = FRAME) {
   return events;
 }
 const count = (events, type) => events.filter((event) => event.type === type).length;
-const shootAt = (game, i, seconds = 0.8) => run(game, seconds, () => ({ aim: headingTo(game.player, game.targets[i]), auto: true }));
 
 test('sweep：線段最先碰到圓的位置', () => {
   const circle = { x: 0, z: 5, r: 1 };
@@ -59,29 +61,25 @@ test('按下的同一格就射擊，朝瞄準的方向', () => {
   assert.ok(Math.abs(headingTo(game.player, game.bullets[0]) - 1) < 1e-9);
 });
 
-test('貼身的靶子也打得到', () => {
-  const game = playing();
-  const target = game.targets[0];
-  Object.assign(game.player, { x: target.x - target.r - PLAYER.radius - 0.01, z: target.z });
-  assert.equal(count(game.step(FRAME, input({ presses: 1, aim: Math.PI / 2 })), 'hit'), 1);
+test('貼身的殭屍也打得到', () => {
+  const game = playing({ spots: [[0, 0.65]] });
+  assert.equal(count(game.step(FRAME, input({ presses: 1, aim: 0 })), 'hit'), 1);
 });
 
-test('幀率很低時子彈也不會穿過靶子', () => {
+test('幀率很低時子彈也不會穿過殭屍', () => {
   for (const dt of [1 / 5, 1 / 10, 1 / 30]) {
-    const game = playing();
-    const aim = headingTo(game.player, game.targets[2]);
-    const events = [...game.step(dt, input({ presses: 1, aim })), ...run(game, 2, { aim }, dt)];
+    const game = playing({ spots: [[0, 6]] });
+    const events = [...game.step(dt, input({ presses: 1, aim: 0 })), ...run(game, 1, { aim: 0 }, dt)];
     assert.equal(count(events, 'hit'), 1, `dt=${dt}`);
     assert.equal(count(events, 'wall'), 0);
   }
 });
 
-test('子彈只打中第一個碰到的靶子', () => {
-  const game = playing();
-  Object.assign(game.targets[1], { x: 0, z: 3 });
-  Object.assign(game.targets[2], { x: 0, z: 5 });
-  const events = [...game.step(FRAME, input({ presses: 1, aim: 0 })), ...run(game, 1, { aim: 0 })];
-  assert.deepEqual(events.filter(({ type }) => type === 'hit').map(({ enemy }) => enemy), [1]);
+test('子彈只打中第一隻碰到的，倒下的不擋子彈', () => {
+  const game = playing({ spots: [[0, 4], [0, 6]] });
+  const [near, far] = game.zombies;
+  const shoot = () => [...game.step(FRAME, input({ presses: 1, aim: 0 })), ...run(game, 0.3, { aim: 0 })].filter(({ type }) => type === 'hit').map(({ enemy }) => enemy);
+  assert.deepEqual([shoot(), shoot(), shoot(), shoot()].flat(), [near.id, near.id, near.id, far.id]);
 });
 
 test('沒打中時飛到牆才消失', () => {
@@ -92,41 +90,89 @@ test('沒打中時飛到牆才消失', () => {
   assert.equal(game.bullets.length, 0);
 });
 
-test('三發擊倒，倒下時子彈穿過、角色仍被擋住，2 秒後恢復', () => {
-  const game = playing();
-  const events = shootAt(game, 0);
-  assert.equal(count(events, 'hit'), 3);
-  assert.equal(count(events, 'targetDown'), 1);
-  const target = game.targets[0];
-  assert.equal(target.state, 'down');
-  assert.equal(count(shootAt(game, 0, 0.5), 'hit'), 0);
+// 站著不動，見一隻打一隻；不受傷
+function clearAll(game, goal, seconds = 200) {
+  const events = [];
+  for (let t = 0; t < seconds && game.progress.done < goal; t += FRAME) {
+    game.player.hp = PLAYER.hp;
+    const near = game.zombies.filter(({ hp }) => hp > 0).sort((a, b) => Math.hypot(a.x - game.player.x, a.z - game.player.z) - Math.hypot(b.x - game.player.x, b.z - game.player.z))[0];
+    events.push(...game.step(FRAME, input({ aim: near ? headingTo(game.player, near) : 0, held: true, auto: true })));
+  }
+  return events;
+}
 
-  Object.assign(game.player, { x: target.x - 2, z: target.z });
-  run(game, 0.6, { move: { x: 1, z: 0 }, aim: 0 });
-  assert.ok(Math.hypot(game.player.x - target.x, game.player.z - target.z) >= target.r + PLAYER.radius - 1e-6);
-
-  assert.equal(count(run(game, 2, { aim: 0 }), 'targetUp'), 1);
-  assert.deepEqual([target.state, target.hp, target.done], ['up', 100, true]);
+test('開場 6 隻，之後由場邊補，同時最多 12 隻，倒地的不算', () => {
+  const game = createGame({ random: seeded(2) });
+  game.step(FRAME, input());
+  assert.equal(game.zombies.length, WAVE.first);
+  const alive = () => game.zombies.filter(({ hp }) => hp > 0).length;
+  for (let t = 0; t < 12; t += FRAME) {
+    game.player.hp = PLAYER.hp;
+    game.step(FRAME, input());
+    assert.ok(alive() <= WAVE.most);
+  }
+  assert.equal(alive(), WAVE.most);
 });
 
-test('四個靶子都倒過一次才過關，只發出一次', () => {
-  const game = playing();
-  const events = [];
-  for (const i of [0, 0, 1, 2]) events.push(...shootAt(game, i), ...run(game, 2.2, { aim: 0 }));
-  assert.deepEqual(game.progress, { done: 3, total: 4 });
-  assert.equal(count(events, 'clear'), 0);
-
-  const last = shootAt(game, 3);
-  assert.equal(count(last, 'clear'), 1);
+test('第 30 隻倒下時過關一次，其餘同時化煙；慶祝時不受傷', () => {
+  const game = createGame({ weapon: 'rifle', random: seeded(4) });
+  const events = clearAll(game, WAVE.goal);
+  assert.deepEqual(game.progress, { done: 30, total: 30 });
+  assert.equal(count(events, 'die'), 30);
+  assert.equal(count(events, 'clear'), 1);
   assert.equal(game.cleared, true);
   assert.equal(game.player.state, 'cheer');
-  assert.equal(count(run(game, ACTS.cheer + 1), 'clearShown'), 1);
+  assert.ok(game.zombies.every(({ hp }) => hp === 0));
+  const { hp } = game.player;
+  const after = run(game, ACTS.cheer + 1);
+  assert.equal(count(after, 'clearShown'), 1);
+  assert.equal(game.player.hp, hp);
+  assert.equal(game.zombies.length, 0);
+});
 
+test('留下來練習：血量補滿，殭屍持續出現，不再過關', () => {
+  const game = createGame({ weapon: 'rifle', random: seeded(4) });
+  clearAll(game, WAVE.goal);
+  run(game, ACTS.cheer + 0.5);
+  game.player.hp = 10;
   game.resume();
-  assert.equal(game.player.state, 'active');
-  const more = [...shootAt(game, 1), ...shootAt(game, 2)];
-  assert.ok(count(more, 'targetDown') >= 1);
-  assert.equal(count(more, 'clear'), 0);
+  assert.deepEqual([game.player.state, game.player.hp], ['active', PLAYER.hp]);
+  const events = [];
+  for (let i = 0; i < 40; i++) events.push(...clearAll(game, 31, 1));
+  assert.ok(count(events, 'die') > 3);
+  assert.equal(count(events, 'clear'), 0);
+  assert.deepEqual(game.progress, { done: 30, total: 30 });
+});
+
+test('殭屍打中扣 10，並回報從哪個方向來', () => {
+  const game = playing({ spots: [[0.75, 0]] });
+  const events = run(game, ZOMBIE.windup + 0.1, { aim: 0 });
+  assert.equal(game.player.hp, PLAYER.hp - ZOMBIE.damage);
+  const [hurt] = events.filter(({ type }) => type === 'hurt');
+  assert.ok(Math.abs(wrap(hurt.from - Math.PI / 2)) < 0.1);
+});
+
+test('12 隻圍住時：受傷至少相隔 0.4 秒，滿血撐 ≥ 3.6 秒；測試按鈕不受限制', () => {
+  const spots = Array.from({ length: 12 }, (_, i) => [Math.sin(i) * (i < 7 ? 0.8 : 1.5), Math.cos(i) * (i < 7 ? 0.8 : 1.5)]);
+  const game = playing({ spots });
+  const hurts = [];
+  let time = 0;
+  for (; game.player.state === 'active' && time < 30; time += FRAME) if (game.step(FRAME, input()).some(({ type }) => type === 'hurt')) hurts.push(time);
+  assert.equal(game.player.state, 'down');
+  assert.equal(hurts.length, 10);
+  for (let i = 1; i < hurts.length; i++) assert.ok(hurts[i] - hurts[i - 1] >= PLAYER.mercy - 1e-6);
+  assert.ok(hurts.at(-1) - hurts[0] >= 3.6 - 1e-6);
+});
+
+test('步夢倒下後殭屍停在原地，不再補', () => {
+  const game = createGame({ random: seeded(3) });
+  run(game, 3);
+  game.knockOut();
+  game.step(FRAME, input());
+  const before = game.zombies.map(({ id, x, z }) => [id, x, z]);
+  run(game, 2);
+  assert.deepEqual(game.zombies.map(({ id, x, z }) => [id, x, z]), before);
+  assert.ok(game.zombies.every(({ state }) => state === 'idle'));
 });
 
 test('受傷五次就倒下；倒下後不能動也不能射擊', () => {
@@ -218,14 +264,14 @@ test('暫停時清掉排隊中的一發', () => {
   assert.equal(count(run(game, 0.5), 'shot'), 0);
 });
 
-test('倒下之後，還在飛的子彈打倒最後一個靶子也不算過關', () => {
-  const game = playing();
-  for (const i of [1, 2, 3]) game.targets[i].done = true;
-  game.targets[0].hp = 1;
-  game.step(FRAME, input({ presses: 1, aim: headingTo(game.player, game.targets[0]) }));
+test('倒下之後才打死的不算過關', () => {
+  const game = playing({ spots: [[0, 8]] });
+  game.zombies[0].hp = 1;
+  game.step(FRAME, input({ presses: 1, aim: 0 }));
   game.knockOut();
   const events = run(game, 1);
-  assert.equal(count(events, 'targetDown'), 1);
+  assert.equal(count(events, 'die'), 1);
   assert.equal(count(events, 'clear'), 0);
+  assert.equal(game.progress.done, 0);
   assert.equal(game.player.state, 'down');
 });

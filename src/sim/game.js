@@ -3,21 +3,23 @@
 // step(dt, input) 推進一格，回傳這一格的事件：
 //   ready 可以開始操作　shot {hand}　blast {heading}　swing {step, heading}
 //   hit {enemy, x, z, heading, killed, step}　wall {x, z}　overheat　cooled
-//   targetDown {target}　targetUp {target}　hurt　down　clear
+//   appear {id}　windup {id}　die {id, heading, launched}　poof {x, z}　hurt {from}　down　clear
 //   downShown、clearShown 倒下與慶祝的動作做完，介面可以跳出選單
-import { ACTS, ARENA, FACING, PLAYER, TARGET, WEAPON_IDS } from '../config.js';
+import { ACTS, ARENA, FACING, PLAYER, WAVE, WEAPON_IDS, ZOMBIE } from '../config.js';
 import { clamp, wrap } from '../math.js';
 import { createArena } from './arena.js';
 import { createAttacks } from './attack.js';
 import { headingOf } from './iso.js';
 import { createPlayer, movePlayer, splitFrame } from './player.js';
+import { createWave } from './wave.js';
 import { createWeapon } from './weapon.js';
+import { createZombies } from './zombies.js';
 
 const STILL = { x: 0, z: 0 };
+const MODELS = 10; // 殭屍的模型數量
 
-export function createGame({ weapon: id = WEAPON_IDS[0] } = {}) {
-  const targets = TARGET.at.map(([x, z], i) => ({ id: i, x, z, r: TARGET.radius, hp: TARGET.hp, state: 'up', stateTime: 0, done: false }));
-  const arena = createArena({ size: ARENA.size, blocks: targets });
+export function createGame({ weapon: id = WEAPON_IDS[0], random = Math.random, wave = createWave({ random }) } = {}) {
+  const arena = createArena(ARENA);
   const player = createPlayer(ARENA.spawn);
   const weapon = createWeapon(id);
   let events = [];
@@ -25,9 +27,12 @@ export function createGame({ weapon: id = WEAPON_IDS[0] } = {}) {
   let hold = 0; // 還要保持目前面向多久
   let shown = false; // 倒下或慶祝的動作是否已經做完
   let hot = false;
+  let mercy = 0; // 還有多久不會再被殭屍打中
+  let done = 0; // 打倒了幾隻
 
   const emit = (type, details) => events.push({ type, ...details });
-  const attacks = createAttacks({ id, arena, player, enemies: () => targets, strike, emit });
+  const zombies = createZombies({ arena, random, models: MODELS, emit });
+  const attacks = createAttacks({ id, arena, player, enemies: () => zombies.list, strike, emit });
 
   function enter(state) {
     Object.assign(player, { state, stateTime: 0 });
@@ -49,17 +54,33 @@ export function createGame({ weapon: id = WEAPON_IDS[0] } = {}) {
     player.aim = wrap(player.aim + clamp(wrap(headingOf(input.move) - player.aim), FACING.turnRate * dt));
   }
 
-  function strike(target, { damage, heading, step, x = target.x - Math.sin(heading) * target.r, z = target.z - Math.cos(heading) * target.r }) {
-    target.hp = Math.max(0, target.hp - damage);
-    const killed = target.hp === 0;
-    emit('hit', { enemy: target.id, x, z, heading, killed, step });
-    if (!killed) return;
-    Object.assign(target, { state: 'down', stateTime: 0, done: true });
-    emit('targetDown', { target: target.id });
-    if (game.cleared || player.state !== 'active' || !targets.every(({ done }) => done)) return;
+  function strike(zombie, blow) {
+    const { heading, step, x = zombie.x - Math.sin(heading) * zombie.r, z = zombie.z - Math.cos(heading) * zombie.r } = blow;
+    zombies.strike(zombie, blow);
+    const killed = zombie.hp === 0;
+    emit('hit', { enemy: zombie.id, x, z, heading, killed, step });
+    if (!killed || game.cleared || player.state !== 'active') return;
+    done++;
+    if (done < WAVE.goal) return;
     game.cleared = true;
+    zombies.clear();
     emit('clear');
     enter('cheer');
+  }
+
+  // from 為傷害從哪個方向來，測試按鈕沒有
+  function hurt(amount = PLAYER.testDamage, from) {
+    if (player.state !== 'active') return;
+    player.hp = Math.max(0, player.hp - amount);
+    mercy = PLAYER.mercy;
+    emit('hurt', { from });
+    if (player.hp > 0) return;
+    enter('down');
+    emit('down');
+  }
+  // 被圍住時不管幾隻，一段時間內只受傷一次
+  function bite({ x, z }) {
+    if (mercy <= 1e-9) hurt(ZOMBIE.damage, headingOf({ x: x - player.x, z: z - player.z }));
   }
 
   function advance(dt, input) {
@@ -77,7 +98,7 @@ export function createGame({ weapon: id = WEAPON_IDS[0] } = {}) {
     const active = player.state === 'active';
     if (active && !attacks.locked) face(input, dt);
     if (active && attacks.locked) player.vx = player.vz = 0;
-    else movePlayer(player, active ? input.move : STILL, dt, arena);
+    else movePlayer(player, active ? input.move : STILL, dt, arena, zombies.list);
     const { presses, held, auto } = active ? { ...input, presses: pressed } : { presses: 0, held: false, auto: false };
     pressed = 0;
     for (const action of weapon.step(dt, { presses, held, auto })) {
@@ -88,17 +109,17 @@ export function createGame({ weapon: id = WEAPON_IDS[0] } = {}) {
     if (overheated !== hot) emit((hot = overheated) ? 'overheat' : 'cooled');
     attacks.step(dt);
 
-    targets.forEach((target, i) => {
-      target.stateTime += dt;
-      if (target.state !== 'down' || target.stateTime < TARGET.downSeconds) return;
-      Object.assign(target, { state: 'up', stateTime: 0, hp: TARGET.hp });
-      emit('targetUp', { target: i });
-    });
+    mercy -= dt;
+    if (player.state === 'spawn' || player.state === 'active') {
+      const alive = zombies.list.filter(({ hp }) => hp > 0).length;
+      for (const at of wave.step(dt, { alive, player, arena })) zombies.add(at);
+    }
+    zombies.step(dt, { player, hunting: player.state === 'active', bite });
   }
 
   const game = {
     player,
-    targets,
+    zombies: zombies.list,
     weapon: id,
     bullets: attacks.bullets,
     cleared: false,
@@ -107,7 +128,7 @@ export function createGame({ weapon: id = WEAPON_IDS[0] } = {}) {
       return weapon.status;
     },
     get progress() {
-      return { done: targets.filter(({ done }) => done).length, total: targets.length };
+      return { done, total: WAVE.goal };
     },
 
     step(dt, input) {
@@ -119,14 +140,7 @@ export function createGame({ weapon: id = WEAPON_IDS[0] } = {}) {
       return happened;
     },
 
-    hurt(amount = PLAYER.testDamage) {
-      if (player.state !== 'active') return;
-      player.hp = Math.max(0, player.hp - amount);
-      emit('hurt');
-      if (player.hp > 0) return;
-      enter('down');
-      emit('down');
-    },
+    hurt,
 
     knockOut() {
       if (player.state !== 'active') return;
@@ -141,9 +155,12 @@ export function createGame({ weapon: id = WEAPON_IDS[0] } = {}) {
       weapon.holdFire();
     },
 
-    // 過關後留下來繼續練習
+    // 過關後留下來繼續練習：血量補滿，殭屍重新來一群
     resume() {
-      if (player.state === 'cheer') enter('active');
+      if (player.state !== 'cheer') return;
+      enter('active');
+      player.hp = PLAYER.hp;
+      wave.restart();
     },
   };
   return game;

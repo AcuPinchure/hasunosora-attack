@@ -1,0 +1,186 @@
+// 殭屍：走過來、散開包圍、舉手攻擊、受擊、死亡。
+//
+// 每隻為 { id, model, seed, x, z, r, heading, hp, state, stateTime, launched, vanishing }
+//   state  appear 淡入 → walk ⇄ attack，被打中 stagger，死亡 dying；沒有人可以追時 idle
+//   vanishing  化煙後過了幾秒，還沒化煙為 null
+// 血量大於 0 的才擋路、會攻擊、會被打中。
+import { PLAYER, ZOMBIE } from '../config.js';
+import { clamp, wrap } from '../math.js';
+import { headingOf } from './iso.js';
+
+const RAD = Math.PI / 180;
+const TOUCH = ZOMBIE.radius + PLAYER.radius;
+const NEAR = TOUCH + 0.15; // 走到這麼近就開始攻擊
+const TURN = 7; // 轉向的速度（rad/s）
+const AHEAD = 0.85; // 前方這個距離內有同伴就繞開
+const ROUNDS = 6; // 每一步互相推開幾輪
+
+export function createZombies({ arena, random, models, emit }) {
+  const list = [];
+  let nextId = 0;
+
+  const living = () => list.filter(({ hp }) => hp > 0);
+  const enter = (zombie, state) => Object.assign(zombie, { state, stateTime: 0 });
+
+  function pickModel() {
+    const used = new Set(list.map(({ model }) => model));
+    const all = Array.from({ length: models }, (_, i) => i);
+    const free = all.filter((i) => !used.has(i));
+    const from = free.length ? free : all;
+    return from[Math.floor(random() * from.length)];
+  }
+
+  function add({ x, z }) {
+    const zombie = {
+      id: nextId++, model: pickModel(), seed: random(), x, z, r: ZOMBIE.radius, heading: headingOf({ x: -x, z: -z }), hp: ZOMBIE.hp,
+      state: 'appear', stateTime: 0, launched: false, vanishing: null,
+      wait: 0, // 還要多久才能再攻擊
+      side: 0, // 正在往哪一側繞：1、-1，沒有在繞為 0
+      slide: null, // 被打退或打飛：{ heading, speed, left }
+    };
+    list.push(zombie);
+    emit('appear', { id: zombie.id });
+  }
+
+  function vanish(zombie) {
+    zombie.vanishing = 0;
+    emit('poof', { x: zombie.x, z: zombie.z });
+  }
+
+  // heading 為受力的方向
+  function strike(zombie, { damage, heading, knock = 0, launch = 0 }) {
+    zombie.hp = Math.max(0, zombie.hp - damage);
+    const killed = zombie.hp === 0;
+    const flying = killed && launch > 0;
+    const [distance, seconds] = flying ? [launch, ZOMBIE.flight] : [knock, ZOMBIE.stagger];
+    if (distance > 0) zombie.slide = { heading, speed: distance / seconds, left: seconds };
+    zombie.wait = 0;
+    enter(zombie, killed ? 'dying' : 'stagger');
+    if (!killed) return;
+    zombie.launched = flying;
+    if (flying) zombie.heading = wrap(heading + Math.PI); // 面向打飛牠的人，往後飛
+    emit('die', { id: zombie.id, heading, launched: flying });
+  }
+
+  // 往步夢走的方向；前面被同伴擋住時，往比較空的一側繞
+  function route(zombie, player, crowd) {
+    const straight = headingOf({ x: player.x - zombie.x, z: player.z - zombie.z });
+    const mine = Math.hypot(player.x - zombie.x, player.z - zombie.z);
+    let blocked = false;
+    let lean = 0; // 正數表示同伴多半在左側（角度較大的一側）
+    for (const other of crowd) {
+      if (other === zombie) continue;
+      const [dx, dz] = [other.x - zombie.x, other.z - zombie.z];
+      const distance = Math.hypot(dx, dz);
+      if (distance > 2) continue;
+      const off = wrap(headingOf({ x: dx, z: dz }) - straight);
+      lean += Math.sign(off) / (0.3 + distance);
+      const closer = Math.hypot(player.x - other.x, player.z - other.z) < mine - 0.05;
+      if (closer && distance < AHEAD && Math.abs(off) < 65 * RAD) blocked = true;
+    }
+    if (!blocked) {
+      zombie.side = 0;
+      return straight;
+    }
+    zombie.side ||= lean > 0 || (lean === 0 && zombie.id % 2) ? -1 : 1;
+    return wrap(straight + zombie.side * 80 * RAD);
+  }
+
+  function think(zombie, dt, player, crowd, hunting, bite) {
+    if (zombie.state === 'appear' && zombie.stateTime < ZOMBIE.appear) return;
+    if (zombie.state === 'stagger' && zombie.stateTime < ZOMBIE.stagger - 1e-9) return;
+    if (!hunting) {
+      if (zombie.state !== 'idle') enter(zombie, 'idle');
+      return;
+    }
+    const [dx, dz] = [player.x - zombie.x, player.z - zombie.z];
+    const distance = Math.hypot(dx, dz);
+    const toward = headingOf({ x: dx, z: dz });
+
+    if (zombie.state === 'attack') {
+      const { stateTime } = zombie;
+      const facing = Math.abs(wrap(toward - zombie.heading)) <= (ZOMBIE.arcDeg / 2) * RAD;
+      if (stateTime >= ZOMBIE.windup - 1e-9 && stateTime - dt < ZOMBIE.windup - 1e-9 && distance <= ZOMBIE.reach && facing) bite(zombie);
+      if (stateTime < ZOMBIE.claw) return;
+    }
+    if (zombie.state !== 'walk') enter(zombie, 'walk');
+
+    const close = distance <= NEAR;
+    const way = close ? toward : route(zombie, player, crowd);
+    zombie.heading = wrap(zombie.heading + clamp(wrap(way - zombie.heading), TURN * dt));
+    if (!close) shift(zombie, Math.sin(way) * ZOMBIE.speed * dt, Math.cos(way) * ZOMBIE.speed * dt, zombie.r);
+    else if (zombie.wait <= 1e-9 && Math.abs(wrap(toward - zombie.heading)) < 30 * RAD) {
+      enter(zombie, 'attack');
+      zombie.wait = ZOMBIE.interval;
+      emit('windup', { id: zombie.id });
+    }
+  }
+
+  // 兩個圓太近時的方向與重疊的長度，沒有重疊為 null。位置完全相同時依編號決定方向
+  function overlap(a, b, least, id) {
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const distance = Math.hypot(dx, dz);
+    if (distance >= least) return null;
+    const [nx, nz] = distance > 1e-9 ? [dx / distance, dz / distance] : [Math.sin(id), Math.cos(id)];
+    return { nx, nz, depth: least - distance };
+  }
+  const shift = (body, x, z, r) => Object.assign(body, arena.confine(body.x + x, body.z + z, r));
+
+  // 彼此推開，並讓出步夢站的位置；被牆擋住讓不開時，才反過來推步夢
+  function settle(player, crowd) {
+    for (let round = 0; round < ROUNDS; round++) {
+      crowd.forEach((a, i) => {
+        for (const b of crowd.slice(i + 1)) {
+          const hit = overlap(a, b, a.r + b.r, b.id);
+          if (!hit) continue;
+          shift(a, (-hit.nx * hit.depth) / 2, (-hit.nz * hit.depth) / 2, a.r);
+          shift(b, (hit.nx * hit.depth) / 2, (hit.nz * hit.depth) / 2, b.r);
+        }
+      });
+      for (const zombie of crowd) {
+        const hit = overlap(player, zombie, TOUCH, zombie.id);
+        if (hit) shift(zombie, hit.nx * hit.depth, hit.nz * hit.depth, zombie.r);
+      }
+    }
+    for (const zombie of crowd) {
+      const hit = overlap(player, zombie, TOUCH, zombie.id);
+      if (hit) shift(player, -hit.nx * hit.depth, -hit.nz * hit.depth, PLAYER.radius);
+    }
+  }
+
+  return {
+    list,
+    add,
+    strike,
+
+    // hunting 為是否可以追趕；bite(zombie) 在抓到步夢的那一刻呼叫
+    step(dt, { player, hunting, bite }) {
+      const crowd = living();
+      for (const zombie of [...list]) {
+        zombie.stateTime += dt;
+        zombie.wait = Math.max(0, zombie.wait - dt);
+        const { slide } = zombie;
+        if (slide) {
+          const length = slide.speed * Math.min(dt, slide.left);
+          shift(zombie, Math.sin(slide.heading) * length, Math.cos(slide.heading) * length, zombie.r);
+          if ((slide.left -= dt) <= 1e-9) zombie.slide = null;
+        }
+        if (zombie.vanishing !== null) {
+          if ((zombie.vanishing += dt) >= ZOMBIE.vanish) list.splice(list.indexOf(zombie), 1);
+        } else if (zombie.state === 'dying') {
+          if (zombie.stateTime >= ZOMBIE.fall + (zombie.launched ? ZOMBIE.flight : 0)) vanish(zombie);
+        } else think(zombie, dt, player, crowd, hunting, bite);
+      }
+      settle(player, living());
+    },
+
+    // 活著的全部化成煙
+    clear() {
+      for (const zombie of living()) {
+        zombie.hp = 0;
+        enter(zombie, 'idle');
+        vanish(zombie);
+      }
+    },
+  };
+}
