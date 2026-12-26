@@ -113,7 +113,7 @@ test('戰鬥中的繪製次數不超過 130，重新開始後不增加', { skip 
   assert.deepEqual(errors, []);
 });
 
-test('衝鋒槍按住連射、雙槍只有一發；暫停或在視窗外放開後不會自己再射', { skip }, async (t) => {
+test('衝鋒槍按住連射；暫停或在視窗外放開後不會自己再射', { skip }, async (t) => {
   const { page } = await play(t, { weapon: 'smg' });
   await countShots(page);
   const shots = () => page.evaluate(() => window.__shots);

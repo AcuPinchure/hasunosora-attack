@@ -23,11 +23,12 @@ const times = (found, wanted, fps) => {
 };
 
 for (const fps of RATES) {
-  test(`${fps} fps：連點雙槍每秒 4 發，霰彈槍每秒 1 發；按住都只有一次`, () => {
+  test(`${fps} fps：連點雙槍每秒 4 發，霰彈槍每秒 1 發；雙槍按住也一樣快，其餘按住只有一次`, () => {
     assert.ok(Math.abs(run(createWeapon('pistol'), 10, mash, fps).length - 40) <= 1);
     assert.ok(Math.abs(run(createWeapon('shotgun'), 10, mash, fps).length - 10) <= 1);
-    for (const id of ['pistol', 'shotgun', 'saber', 'bat'])
-      assert.equal(run(createWeapon(id), 3, (t, i) => ({ presses: i === 0 ? 1 : 0, held: true }), fps).length, 1, id);
+    assert.ok(Math.abs(run(createWeapon('pistol'), 10, { held: true }, fps).length - 40) <= 1);
+    for (const id of ['shotgun', 'rifle', 'saber', 'bat'])
+      assert.equal(run(createWeapon(id), 3, (t, i) => ({ presses: i === 0 ? 1 : 0, held: true }), fps).length, id === 'rifle' ? 3 : 1, id);
   });
 
   test(`${fps} fps：衝鋒槍按住每秒 10 發，2.5 秒過熱，再 2.5 秒後仍按著就繼續`, () => {
