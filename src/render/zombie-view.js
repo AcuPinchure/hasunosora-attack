@@ -4,7 +4,8 @@ import { createZombieActor } from '../anim/zombie.js';
 import { ZOMBIE } from '../config.js';
 import { clamp, clamp01, wrap } from '../math.js';
 
-const MOST = 24; // 複本的上限
+const MOST = 44; // 複本的上限：場上最多 24 隻，加上同時倒下、正在消失的
+const FROST = { amount: 0.42, color: '#3d5cff' }; // 凍結時染成藍色
 const FLASH = { seconds: 0.09, amount: 0.75 };
 const TURN = 20; // 被打飛時轉身的速度（rad/s）
 
@@ -68,6 +69,7 @@ export function createZombieViews(scene, meshes) {
       const { state, stateTime, launched } = zombie;
       Object.assign(shown, { state, launched, stateTime: stateTime - lag });
     } else shown.stateTime += step;
+    shown.hold = zombie.hold;
     shown.vanishing = zombie.vanishing === null ? null : Math.max(0, zombie.vanishing - lag);
   }
 
@@ -91,7 +93,8 @@ export function createZombieViews(scene, meshes) {
         const opacity = seen * (shown.vanishing === null ? 1 : clamp01(1 - shown.vanishing / ZOMBIE.vanish));
         mesh.setOpacity(opacity);
         mesh.group.children[0].castShadow = opacity > 0.5;
-        mesh.setFlash(FLASH.amount * clamp01(view.flash / FLASH.seconds));
+        if (view.flash <= 0 && zombie.hold?.kind === 'freeze') mesh.setFlash(FROST.amount, FROST.color);
+        else mesh.setFlash(FLASH.amount * clamp01(view.flash / FLASH.seconds));
         view.flash = Math.max(0, view.flash - dt); // 停頓時也會退掉
       }
     },

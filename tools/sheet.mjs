@@ -1,7 +1,8 @@
 // 以遊戲的鏡頭角度畫出動作總表：每列一個瞄準方向，由左到右是時間。
-// 用法：node tools/sheet.mjs <run|idle|spawn|hurt|down|cheer|swing|cast|zombie> <輸出.png> [JSON 選項]。選項 {"fire":true} 為連射中，{"weapon":"rifle"} 為武器；
+// 用法：node tools/sheet.mjs <run|idle|spawn|hurt|down|cheer|swing|cast|zombie|power> <輸出.png> [JSON 選項]。選項 {"fire":true} 為連射中，{"weapon":"rifle"} 為武器；
 // {"characters":["mia"]} 為角色（"all" 為全部），多位時每列一位、朝 {"aimDeg":20}；
 // zombie 的選項為 {"model":"kaho"（省略為 10 位）,"state":"walk|idle|attack|stagger|dying|launched","headings":[45]}，每列一位與一個朝向。
+// power 為大招的特效，用真正的規則跑：{"characters":[…],"times":[0.2,0.6]}，輸出為 .jpg；
 // swing 另有 {"step":3} 為第幾擊、{"times":[0.02,0.08]} 為每一欄的秒數
 import { mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +19,7 @@ let opened;
 try {
   symlinkSync(join(DIST, 'assets'), join(root, 'assets'));
   await esbuild.build({
-    entryPoints: [fileURLToPath(new URL(action === 'zombie' ? 'zombie-page.js' : 'sheet-page.js', import.meta.url))],
+    entryPoints: [fileURLToPath(new URL({ zombie: 'zombie-page.js', power: 'power-page.js' }[action] ?? 'sheet-page.js', import.meta.url))],
     outfile: join(root, 'page.js'), bundle: true, format: 'iife',
   });
   writeFileSync(join(root, 'index.html'), '<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><script src="page.js"></script>');
@@ -27,7 +28,12 @@ try {
   const pathOf = (id) => `assets/${files.find((name) => name.startsWith(`${id}.`) && name.endsWith('.bin'))}`;
   const { model, characters = ['ayumu'], ...rest } = JSON.parse(options);
   const heroes = (characters === 'all' ? NIJI.map(({ id }) => id) : characters).map((id) => ({ id, url: pathOf(id) }));
-  const url = action === 'zombie'
+  const drawPowers = async () => {
+    const { url, notes } = await opened.page.evaluate((m, z, o) => window.drawPowers(m, z, o), heroes, HASU.map(({ id }) => pathOf(id)), rest);
+    console.log(notes.join('\n'));
+    return url;
+  };
+  const url = action === 'power' ? await drawPowers() : action === 'zombie'
     ? await opened.page.evaluate((m, o) => window.drawZombies(m, o), (model ? [model] : HASU.map(({ id }) => id)).map(pathOf), rest)
     : await opened.page.evaluate((m, o) => window.drawSheet(m, o), heroes, { action, ...rest });
   writeFileSync(output, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));

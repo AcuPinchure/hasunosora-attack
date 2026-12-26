@@ -66,6 +66,7 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
   let since = 0; // 換動作之後過了多久
   let change = CHANGE;
   let hurtTime = Infinity;
+  let stowed = 0; // 還要收起武器多久
   const skin = group.children[0];
   const fired = { L: Infinity, R: Infinity }; // 距離上次開火的時間
 
@@ -153,10 +154,14 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
     // 槍口（近戰為刀身末端）目前的世界座標
     muzzle: (hand) => (guns[hand].muzzle ?? guns[hand].blade.to).getWorldPosition(new THREE.Vector3()),
 
+    // 骨頭目前的世界座標，給握在手上的道具與特效使用
+    bone: (name) => mesh.bones.get(name).getWorldPosition(new THREE.Vector3()),
+
     // 移到新的位置重新開始，不從上一個姿勢接續
     reset() {
       hips = state = strike = from = null;
       hurtTime = Infinity;
+      stowed = 0;
       running = turning = 0;
       fired.L = fired.R = Infinity;
       sway.moved();
@@ -190,10 +195,12 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       if (state !== doing) {
         from = state && this.pose;
         [change, since] = [CHANGE, Math.min(cast?.time ?? player.stateTime, dt)];
-        for (const { group: held } of Object.values(guns)) held.visible = !cast;
         state = doing;
         strike = null;
       }
+      // 大招時收起武器，手回到定位後才拿出來
+      stowed = cast ? CHANGE / 2 : stowed - dt;
+      for (const { group: held } of Object.values(guns)) held.visible = stowed <= 0;
       if (player.swing && player.swing !== seen) {
         seen = player.swing;
         from = this.pose;

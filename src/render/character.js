@@ -56,6 +56,7 @@ function createInstance(shared) {
   let own = null;
   let opacity = 1;
   let flash = 0;
+  const glow = new THREE.Color();
   function dress() {
     if (opacity >= 1 && flash <= 0) {
       mesh.material = materials;
@@ -64,7 +65,7 @@ function createInstance(shared) {
     own ??= materials.map((material) => Object.assign(material.clone(), { transparent: true }));
     for (const material of own) {
       material.opacity = opacity;
-      material.emissive.setScalar(flash);
+      material.emissive.copy(glow).multiplyScalar(flash);
     }
     mesh.material = own;
   }
@@ -84,9 +85,10 @@ function createInstance(shared) {
       dress();
     },
 
-    // 閃白：0 為原本的樣子，1 為全白
-    setFlash(value) {
+    // 閃白或染色：0 為原本的樣子，1 為全白（或指定的顏色）
+    setFlash(value, color = '#ffffff') {
       flash = value;
+      glow.set(color);
       dress();
     },
 
