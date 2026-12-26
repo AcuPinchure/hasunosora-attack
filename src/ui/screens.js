@@ -1,5 +1,6 @@
 // 標題、選關、設定等選單。每次換畫面或換語言時重新產生內容。
 import { WEAPON_IDS } from '../config.js';
+import { RESOLUTIONS } from '../save.js';
 import { createGuard, onPress } from './press.js';
 import { LANGUAGES } from './strings.js';
 
@@ -10,8 +11,10 @@ const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0
 // 射擊途中會突然跳出來的畫面，先不接受按鈕（毫秒）
 const SUDDEN = { cleared: 500, downed: 500 };
 
-// onSetting(key, value)：language、volume、shake、weapon。thumbnail() 為測試場的縮圖網址
-export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) {
+const KEYS = ['language', 'shake', 'resolution', 'shadow', 'weapon']; // 按下就套用的設定
+
+// onSetting(key, value)：KEYS、volume、fullscreen。thumbnail() 為測試場的縮圖網址
+export function createScreens(root, { i18n, save, send, onSetting, fullscreen, thumbnail }) {
   const { t } = i18n;
   const element = document.createElement('div');
   element.className = 'screen';
@@ -29,10 +32,16 @@ export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) 
       .map((value) => `<button type="button" class="sign ${value === current ? 'primary' : ''}" aria-pressed="${value === current}" data-${name}="${value}">${label(value)}</button>`)
       .join('')}</div>`;
 
+  const toggle = () => `<button type="button" class="sign" data-fullscreen="${fullscreen.active ? 'off' : 'on'}">${t(fullscreen.active ? 'exitFullscreen' : 'fullscreen')}</button>`;
+  const fullscreenRow = () => {
+    if (fullscreen.needsHint) return `<p class="hint">${t('fullscreenHint')}</p>`;
+    return fullscreen.available ? `<span>${t('fullscreen')}</span>${choices('fullscreen', ['off', 'on'], fullscreen.active ? 'on' : 'off', t)}` : '';
+  };
+
   const SCREENS = {
     loading: () => `<div class="panel plain"><h1>${t('title')}</h1><p class="percent">${t('loading', { percent: detail ?? 0 })}</p><div class="bar progress"><i style="width:${detail ?? 0}%"></i></div></div>`,
     error: () => `<div class="panel menu"><h2>${t(detail === 'noWebgl' ? 'noWebgl' : 'loadError')}</h2>${detail?.reason ? `<p class="reason">${t(`loadError.${detail.reason}`, detail)}</p>` : ''}${detail === 'noWebgl' ? '' : button('retryLoad', 'reload', 'primary')}</div>`,
-    title: () => `<div class="titles"><h1>${t('title')}</h1>${i18n.language === 'en' ? '' : `<p>Hasunosora's Attack</p>`}<div class="stack">${button('start', 'start', 'primary')}${button('openSettings', 'settings')}${button('openCredits', 'credits')}</div></div>`,
+    title: () => `<div class="titles"><h1>${t('title')}</h1>${i18n.language === 'en' ? '' : `<p>Hasunosora's Attack</p>`}<div class="stack">${button('start', 'start', 'primary')}${button('openSettings', 'settings')}${button('openCredits', 'credits')}${fullscreen.available ? toggle() : ''}</div></div>`,
     levels() {
       const cards = LEVELS.map((id) => {
         const open = id === 'test';
@@ -52,6 +61,9 @@ export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) 
       <span>${t('language')}</span>${choices('language', Object.keys(LANGUAGES), i18n.language, (id) => LANGUAGES[id])}
       <label for="volume">${t('volume')}</label><input id="volume" type="range" min="0" max="1" step="0.05" value="${save.data.volume}">
       <span>${t('shake')}</span>${choices('shake', ['off', 'weak', 'normal'], save.data.shake, t)}
+      <span>${t('resolution')}</span>${choices('resolution', Object.keys(RESOLUTIONS), save.data.resolution, t)}
+      <span>${t('shadow')}</span>${choices('shadow', ['off', 'on'], save.data.shadow, t)}
+      ${fullscreenRow()}
       </div>${button('back', 'back')}</div>`,
     credits: () => `<div class="wide"><h2>${t('credits')}</h2><div class="panel credits"><p>${t('credit.model')}<br><a href="${MODEL_URL}" target="_blank" rel="noopener noreferrer">${t('credit.source')}</a></p><p>${t('credit.libs')}</p><p>${t('credit.fan')}</p></div>${button('back', 'back')}</div>`,
     playing: () => '',
@@ -68,13 +80,28 @@ export function createScreens(root, { i18n, save, send, onSetting, thumbnail }) 
     document.documentElement.lang = i18n.language;
   }
 
-  onPress(element, ({ dataset: { action, language, shake, weapon } }) => {
+  onPress(element, ({ dataset }) => {
     if (!guard.accepts()) return;
-    if (action) return send(action);
-    const [key, value] = language ? ['language', language] : weapon ? ['weapon', weapon] : ['shake', shake];
+    if (dataset.action) return send(dataset.action);
+    const key = KEYS.find((name) => name in dataset);
+    if (!key) return;
+    const value = dataset[key];
     onSetting(key, value);
     render();
     element.querySelector(`[data-${key}="${value}"]`).focus({ preventScroll: true });
+  });
+  // 全螢幕只能由 click 啟動。要求手指也是在同一顆按鈕上按下的，換畫面後補發的 click 才不會誤觸
+  let armed = null;
+  const fullscreenButton = ({ target }) => target.closest('[data-fullscreen]');
+  element.addEventListener('pointerdown', (event) => (armed = fullscreenButton(event)));
+  element.addEventListener('click', (event) => {
+    const pressed = fullscreenButton(event);
+    if (pressed && (event.detail === 0 || pressed === armed)) onSetting('fullscreen', pressed.dataset.fullscreen);
+  });
+  fullscreen.onChange(() => {
+    if (screen !== 'title' && screen !== 'settings') return;
+    render();
+    element.querySelector('[data-fullscreen]')?.focus({ preventScroll: true });
   });
   element.addEventListener('input', (event) => onSetting('volume', Number(event.target.value)));
   i18n.onChange(render);

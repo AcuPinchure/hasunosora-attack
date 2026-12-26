@@ -32,6 +32,7 @@ export function createStage(canvas) {
   const shake = createShake();
   const nudge = new THREE.Vector3();
   let width = 1;
+  let resolution = 1;
 
   function place() {
     camera.position.copy(center).add(offset);
@@ -46,7 +47,7 @@ export function createStage(canvas) {
   function resize() {
     const { clientWidth, clientHeight } = canvas;
     if (!clientWidth || !clientHeight) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO) * resolution);
     renderer.setSize(clientWidth, clientHeight, false);
     const { height, shift } = framing;
     width = (height * clientWidth) / clientHeight;
@@ -72,6 +73,15 @@ export function createStage(canvas) {
     camera,
     look,
     shake,
+    // 畫質：scale 為最高解析度的比例
+    setResolution(scale) {
+      resolution = scale;
+      resize();
+    },
+    // 關掉後連著色器裡的影子計算也省掉，所以材質會重新編譯一次
+    setShadow(on) {
+      sun.castShadow = on;
+    },
     // 震動只移動畫面，不影響 view()，瞄準才不會跟著晃
     render(dt = 0) {
       const { x, y } = shake.update(dt);

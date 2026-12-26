@@ -15,8 +15,9 @@ import { createSmoke } from './render/smoke.js';
 import { createStage } from './render/stage.js';
 import { createGhosts, createTrail } from './render/trail.js';
 import { createZombieViews } from './render/zombie-view.js';
-import { SHAKES, createSave } from './save.js';
+import { RESOLUTIONS, SHAKES, createSave } from './save.js';
 import { createGame } from './sim/game.js';
+import { createFullscreen } from './ui/fullscreen.js';
 import { createHud } from './ui/hud.js';
 import { createI18n, pickLanguage } from './ui/i18n.js';
 import { createScreens } from './ui/screens.js';
@@ -107,8 +108,9 @@ export function createApp({ canvas, ui }) {
     send(action);
     audio.play('button');
   };
+  const fullscreen = createFullscreen();
   let picture = '';
-  const screens = createScreens(ui, { i18n, save, send: press, onSetting: applySetting, thumbnail: () => picture });
+  const screens = createScreens(ui, { i18n, save, send: press, onSetting: applySetting, fullscreen, thumbnail: () => picture });
 
   let stage;
   try {
@@ -120,6 +122,8 @@ export function createApp({ canvas, ui }) {
     return { flow, i18n };
   }
   stage.shake.scale = SHAKES[save.data.shake];
+  stage.setResolution(RESOLUTIONS[save.data.resolution]);
+  stage.setShadow(save.data.shadow === 'on');
 
   const preview = createPreview(stage.renderer);
   const orbit = createOrbitInput(canvas, preview);
@@ -142,12 +146,22 @@ export function createApp({ canvas, ui }) {
   input.enabled = false;
 
   function applySetting(key, value) {
+    if (key === 'fullscreen') {
+      audio.play('button');
+      fullscreen.set(value === 'on');
+      return;
+    }
     save.update({ [key]: value });
     if (key === 'language') i18n.set(value);
     if (key === 'volume') audio.setVolume(value);
     else audio.play('button');
     if (key === 'weapon') preview.show(value, COLORS.ayumu);
     if (key === 'shake') stage.shake.scale = SHAKES[value];
+    if (key === 'resolution') stage.setResolution(RESOLUTIONS[value]);
+    if (key === 'shadow') {
+      stage.setShadow(value === 'on');
+      zombies.warm(() => stage.render()); // 現在就重新編譯，回到戰鬥時才不會卡一下
+    }
   }
 
   // ---- 關卡 ----

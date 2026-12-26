@@ -70,6 +70,52 @@ test('點測試按鈕與暫停鈕不會射擊，之後按空白鍵也不會再�
   assert.equal(await page.evaluate(() => window.__shots), 1);
 });
 
+test('畫質：降低解析度立刻生效並記住，影子可以關掉', { skip }, async (t) => {
+  const { page, errors } = await play(t, { width: 844, height: 390, scale: 2, touch: true });
+  await page.evaluate(() => ['pause', 'openSettings'].forEach((action) => __app.flow.send(action)));
+  const width = () => page.$eval('#stage', (canvas) => canvas.width);
+  const seen = {};
+  for (const level of ['high', 'medium', 'low', 'lowest']) {
+    await page.click(`[data-resolution=${level}]`);
+    seen[level] = await width();
+  }
+  assert.deepEqual(seen, { high: 1688, medium: 1266, low: 844, lowest: 590 });
+  const calls = () => page.evaluate(() => (__app.stage.render(), __app.stage.renderer.info.render.calls));
+  const shaded = await calls();
+  await page.click('[data-shadow=off]');
+  assert.ok((await calls()) < shaded);
+  await page.reload();
+  await until(page, 'title');
+  assert.equal(await width(), 590);
+  await page.evaluate(() => __app.flow.send('openSettings'));
+  assert.equal(await page.$eval('[data-shadow=off]', (button) => button.ariaPressed), 'true');
+  assert.deepEqual(errors, []);
+});
+
+test('手機可以從標題與設定進出全螢幕；電腦不顯示', { skip }, async (t) => {
+  const { page, errors } = await title(t, { width: 844, height: 390, touch: true });
+  const full = () => page.evaluate(() => Boolean(document.fullscreenElement));
+  await page.tap('.titles [data-fullscreen=on]');
+  await page.waitForFunction(() => document.fullscreenElement && document.querySelector('.titles [data-fullscreen=off]'));
+  await page.tap('[data-action=openSettings]');
+  await page.tap('[data-fullscreen=off]');
+  await page.waitForFunction(() => !document.fullscreenElement && document.querySelector('[data-fullscreen=off]').ariaPressed === 'true');
+  assert.equal(await full(), false);
+  assert.deepEqual(errors, []);
+  const desktop = await title(t);
+  assert.equal(await desktop.page.$('[data-fullscreen]'), null);
+});
+
+test('不支援全螢幕的手機：設定裡說明可以加入主畫面', { skip }, async (t) => {
+  const { page } = await title(t, {
+    width: 844, height: 390, touch: true,
+    prepare: (page) => page.evaluateOnNewDocument(() => delete Element.prototype.requestFullscreen),
+  });
+  assert.equal(await page.$('[data-fullscreen]'), null);
+  await click(page, 'openSettings');
+  assert.ok(await page.$('.hint'));
+});
+
 test('離開視窗會暫停；設定從暫停開啟後返回暫停', { skip }, async (t) => {
   const { page } = await play(t);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
@@ -101,9 +147,9 @@ const ROUTES = {
   title: [], levels: ['start'], settings: ['openSettings'], credits: ['openCredits'], weapons: ['start', 'play'], playing: ['start', 'play', 'depart'],
   paused: ['start', 'play', 'depart', 'pause'], cleared: ['start', 'play', 'depart', 'clearShown'], downed: ['start', 'play', 'depart', 'downShown'],
 };
-for (const [width, height] of [[844, 390], [1280, 720], [667, 375], [1024, 768], [820, 1180], [600, 900]])
-  test(`${width}×${height}：三種語言的每個畫面都放得下`, { skip }, async (t) => {
-    const { page } = await title(t, { width, height });
+for (const [width, height, touch = false] of [[844, 390], [1280, 720], [667, 375], [1024, 768], [820, 1180], [600, 900], [667, 375, true], [874, 292, true], [1024, 665, true]])
+  test(`${width}×${height}${touch ? '（觸控）' : ''}：三種語言的每個畫面都放得下`, { skip }, async (t) => {
+    const { page } = await title(t, { width, height, touch });
     const problems = await page.evaluate((routes) => {
       const { flow, i18n } = window.__app;
       const found = [];

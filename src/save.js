@@ -4,12 +4,15 @@ import { STRINGS } from './ui/strings.js';
 
 const KEY = 'hasunosora-attack';
 export const SHAKES = { off: 0, weak: 0.5, normal: 1 };
+export const RESOLUTIONS = { high: 1, medium: 0.75, low: 0.5, lowest: 0.35 }; // 佔裝置最高解析度的比例
 
 const READ = {
   cleared: (value) => (Array.isArray(value) ? value.filter((id) => typeof id === 'string') : []),
   language: (value) => (Object.hasOwn(STRINGS, value) ? value : null),
   volume: (value) => (typeof value === 'number' && value >= 0 && value <= 1 ? value : 0.7),
   shake: (value) => (Object.hasOwn(SHAKES, value) ? value : 'normal'),
+  resolution: (value) => (Object.hasOwn(RESOLUTIONS, value) ? value : 'high'),
+  shadow: (value) => (value === 'off' ? 'off' : 'on'),
   weapon: (value) => (WEAPON_IDS.includes(value) ? value : WEAPON_IDS[0]),
 };
 
