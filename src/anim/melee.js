@@ -126,12 +126,12 @@ function rolled(yaw, rise, roll) {
   return up.map((value, i) => value * Math.cos(roll) + across[i] * Math.sin(roll));
 }
 
-// 第 step 擊在按下 t 秒後的姿勢。turn 為整個人相對於瞄準方向轉的角度
-export function swing(id, step, t, { body, twist: hips = 0 }) {
+// 第 step 擊在按下 t 秒後的姿勢。lowest 為刀身最多往下斜幾度，太長的武器才不會陷進地板。turn 為整個人相對於瞄準方向轉的角度
+export function swing(id, step, t, { body, twist: hips = 0, lowest = -90 }) {
   const track = TRACKS[id][step - 1];
   const at = (name) => track[name]?.map((read) => read(t)) ?? [0];
   const [twist, lean, side, turn] = ['twist', 'lean', 'side', 'turn'].map((name) => at(name)[0] * RAD);
-  const [yaw, rise] = at('blade').map((value) => value * RAD);
+  const [yaw, rise] = at('blade').map((value, i) => (i ? Math.max(lowest, value) : value) * RAD);
   const [handYaw, handRise, reach] = at('hand');
   const toHand = direction(handYaw * RAD, handRise * RAD);
 

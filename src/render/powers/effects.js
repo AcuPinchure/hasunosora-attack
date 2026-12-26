@@ -5,8 +5,10 @@ import { ARENA, POWERS } from '../../config.js';
 import { clamp01, lerp } from '../../math.js';
 import { ease } from '../../anim/motion.js';
 import { createWeaponModel } from '../weapons.js';
+import { FAT } from '../../anim/hero.js';
+import { CARRY } from '../../anim/hold.js';
 import { ARC, createShocks, diskGeometry, wallGeometry } from './kit.js';
-import { baseball, board, bun, fan, goat, hammer, heart, wings } from './props.js';
+import { board, bun, fan, goat, hammer, heart, wings } from './props.js';
 import { SHAPES } from './shapes.js';
 
 const HALF = ARENA.size / 2;
@@ -221,7 +223,7 @@ export const EFFECTS = {
     };
   },
 
-  // 發光的黃色愛心拖著小心心追上去，爆成一圈
+  // 發光的黃色愛心拖著小心心往前飛，爆成一圈
   ai(kit) {
     const { geometry, material } = heart();
     const hearts = kit.crowd(geometry, 8, material, 0);
@@ -297,7 +299,7 @@ export const EFFECTS = {
         mark.position.set(x, 0.05, z);
         mark.rotation.y = rand(0, 1);
         shocks.add({ x, z }, spec.reach, '#ffd400', 0.4);
-        shocks.add({ x, z }, spec.dizzy.reach, '#ff8fb0', 0.65);
+        shocks.add({ x, z }, spec.shock.reach, '#ff8fb0', 0.65);
         shocks.add({ x, z }, spec.reach * 0.6, '#ffffff', 0.3);
         for (const [tint, count] of [['#ffe41c', 34], ['#ffffff', 14], ['#ff8fb0', 14]]) stars.burst(V(x, 0.2, z), count, { out: 9, up: 8, gravity: 13, size: 0.21, life: 1.1, color: tint, spin: 7 });
       },
@@ -690,50 +692,41 @@ export const EFFECTS = {
     };
   },
 
-  // 揮棒打出發光的大棒球，到處彈
+  // 變出巨大的球棒；打中時星星四散，時間到時化成星星。揮擊的刀光與命中的手感和一般的球棒共用
   mia(kit) {
     const spec = POWERS.mia;
-    const bat = createWeaponModel('bat', '#969788');
+    const bat = createWeaponModel('bat', kit.color);
     const club = kit.add(new THREE.Group(), 0);
+    bat.group.scale.set(FAT, FAT, 1);
     bat.group.rotation.x = -Math.PI / 2; // 武器的長邊沿 +Z，握在手上時要沿 +Y
     club.add(bat.group);
-    const ball = kit.add(baseball(spec.radius), 0);
-    const halo = kit.crowd(new THREE.CircleGeometry(1, 28), 1, kit.shader('float r = length(vAt.xy); c = vec4(mix(vec3(1.0, 0.75, 0.25), vec3(1.0), 1.0 - r), pow(max(0.0, 1.0 - r), 1.4) * 0.8);'), 2);
-    const tail = kit.swarm(new THREE.CircleGeometry(1, 20), 60, { order: 2 });
-    const stars = kit.swarm(SHAPES.star(), 90);
-    const flash = kit.swarm(SHAPES.spark(), 20, { depth: false });
-    const shocks = createShocks(kit, 5);
-    const [held, trail] = [kit.level(0.1, 0.12), every(60)];
+    const stars = kit.swarm(SHAPES.star(), 110);
+    const flash = kit.swarm(SHAPES.spark(), 24, { depth: false });
+    const shocks = createShocks(kit, 6);
+    const [held, twinkle] = [kit.level(0.2, 0.05), every(14)];
+    const burst = (at, count) => stars.burst(at, count, { out: 6, up: 5, gravity: 9, size: 0.18, life: 0.8, color: '#ffd35c', spin: 6 });
     return {
       update(dt, { view, hero, player }) {
         shocks.update(dt);
         const open = held.to(view && player.cast, dt);
-        club.visible = open > 0.01;
+        club.visible = open > 0.01 && Boolean(player.cast); // 施放完就換成真的拿在手上
         if (view) hold(club, hero, 0);
-        club.scale.setScalar(Math.max(0.001, open * 1.1));
-        const at = view?.ball;
-        ball.visible = Boolean(at);
-        halo.draw(at ? [{ at: V(at.x, 0.6, at.z), size: 1 }] : []);
-        if (!at) return;
-        ball.position.set(at.x, 0.6, at.z);
-        ball.rotateOnWorldAxis(ahead(at.heading, 0, 1), 16 * dt);
-        trail(dt, () => tail.add({ at: V(at.x + rand(-0.1, 0.1), 0.6 + rand(-0.1, 0.1), at.z + rand(-0.1, 0.1)), size: rand(0.25, 0.4), life: 0.32, color: Math.random() < 0.5 ? '#ffd35c' : '#fff6d8' }));
+        club.scale.setScalar(Math.max(0.001, ease(0, 1, open) * CARRY.bat.scale * spec.big));
+        if (!view?.armed) return;
+        const { from: near, to: far } = hero.blade();
+        twinkle(dt, () => stars.add({ at: near.lerp(far, rand(0.3, 1)), speed: V(rand(-0.3, 0.3), rand(0.2, 0.7), rand(-0.3, 0.3)), size: rand(0.06, 0.12), life: 0.5, color: Math.random() < 0.5 ? '#ffd35c' : '#ffffff', spin: 4 }));
       },
-      on({ type, x, z, heading }) {
+      on({ type, x, z }, { player, view }) {
         if (type === 'release') {
-          const at = V(x, 0.7, z).add(ahead(heading, 0.6));
-          flash.add({ at, size: 0.95, life: 0.16, color: '#ffffff' });
-          stars.burst(at, 16, { out: 7, up: 4, gravity: 7, size: 0.16, life: 0.7, color: '#ffd35c', spin: 6 });
+          shocks.add(player, 2.6, '#ffcf5a', 0.45);
+          burst(V(player.x, 1.4, player.z), 24);
         }
+        if (type === 'swing' && view) shocks.add(player, spec.bat.single.reach, '#ffe7a6', 0.4);
         if (type === 'hit') {
-          flash.add({ at: V(x, 0.7, z), size: 0.7, life: 0.14, color: '#fff3b0' });
-          stars.burst(V(x, 0.6, z), 9, { out: 6, up: 5, gravity: 10, size: 0.18, life: 0.7, color: '#ffd35c', spin: 6 });
-          shocks.add({ x, z }, 1.3, '#ffcf5a', 0.35);
+          flash.add({ at: V(x, 0.7, z), size: 0.36, life: 0.12, color: '#fff3b0' });
+          burst(V(x, 0.6, z), 5);
         }
-        if (type === 'bounce') {
-          flash.add({ at: V(x, 0.6, z), size: 0.8, life: 0.14, color: '#ffffff' });
-          shocks.add({ x, z }, 0.9, '#ffffff', 0.3);
-        }
+        if (type === 'powerEnd') burst(V(player.x, 0.9, player.z), 20);
       },
       alive: () => shocks.alive(),
       reset: () => shocks.reset(),

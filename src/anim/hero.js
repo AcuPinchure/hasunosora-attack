@@ -25,10 +25,14 @@ const FIRING = 0.6; // 開火後維持認真表情的秒數
 const HURT = { seconds: 0.25, lean: 0.26, flicker: 0.4, rate: 12 };
 const ACT = { spawn, down, cheer, title };
 
+export const FAT = 1.7;
+const SWAP = 0.22; // 途中換武器時，手臂由原本的角度接過去的秒數
+const ARM = ['腕', 'ひじ', '手首'].flatMap((part) => [`左${part}`, `右${part}`]);
+const LEVEL = 5; // 放大的武器最低揮到幾度
 const SIDES = { L: '左', R: '右' };
 
 // 把武器掛在手腕的骨頭上：槍管沿著前臂，上方為舉槍時朝上的那一側。tilt 為再往上抬的角度
-function attach(mesh, side, id, color) {
+function attach(mesh, side, id, color, big = 1) {
   const wrist = mesh.bones.get(`${side}手首`);
   const weapon = createWeaponModel(id, color);
   const { scale, tilt } = CARRY[id];
@@ -37,7 +41,8 @@ function attach(mesh, side, id, color) {
   const across = new THREE.Vector3().crossVectors(up, barrel);
   weapon.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across, up, barrel)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-tilt, 0, 0)));
   weapon.group.position.copy(barrel).multiplyScalar(PALM);
-  weapon.group.scale.setScalar(scale / mesh.group.scale.x);
+  // 放大的武器另外加粗，看起來才有份量
+  weapon.group.scale.set(big > 1 ? FAT : 1, big > 1 ? FAT : 1, 1).multiplyScalar((scale * big) / mesh.group.scale.x);
   weapon.group.name = 'weapon';
   weapon.group.userData.dispose = weapon.dispose;
   wrist.add(weapon.group);
@@ -59,6 +64,8 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
   let turning = 0;
   const guns = {}; // 雙槍為 L、R，其他武器只有 R
   let weapon = null;
+  let size = 1; // 武器放大幾倍
+  let swap = null; // 剛換武器：{ time, turns }，turns 為手臂原本的角度
   let state = null;
   let strike = null; // 近戰的一擊，收招也算在內：{ swing, time, lag, legs }。legs 為腳已經跑起來的程度
   let seen = null; // 已經開始演出的一擊
@@ -113,27 +120,30 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       return null;
     }
     now.pose = t; // 姿勢演到哪裡
-    const pose = swing(weapon, step, passing(step, t, now.legs), context);
+    const pose = swing(weapon, step, passing(step, t, now.legs), size > 1 ? { ...context, lowest: LEVEL } : context);
     const back = recovered(weapon, step, t);
     const { feet, y, z } = blendPose(pose, plain, Math.max(back, now.legs));
     return { ...blendPose(pose, plain, back), feet, y, z };
   }
 
   // 換成另一種武器，原本的模型一併移除
-  function equip(id) {
-    if (id === weapon) return;
+  function equip(id, big = 1) {
+    if (id === weapon && big === size) return;
     const rig = rigOf(mesh);
     detach(mesh);
     weapon = id;
+    size = big;
+    if (strike) [from, change, since] = [api.pose, CHANGE, 0]; // 揮到一半換掉，由目前的姿勢接回去
+    // 手臂的角度由武器的位置算出來，不在姿勢裡，要另外記住
+    if (hips) swap = { time: 0, turns: ARM.map((name) => mesh.bones.get(name).quaternion.clone()) };
+    strike = null;
     delete guns.L;
-    guns.R = attach(mesh, '右', id, color);
+    guns.R = attach(mesh, '右', id, color, big);
     if (id === 'pistol') guns.L = attach(mesh, '左', id, color);
     const { group: held, grip } = guns.R;
-    rig.mount = id === 'pistol' ? null : { at: held.position, turn: held.quaternion, scale: held.scale.x, left: grip.left?.position ?? null };
+    rig.mount = id === 'pistol' ? null : { at: held.position, turn: held.quaternion, scale: held.scale.z, left: grip.left?.position ?? null };
   }
-  equip('pistol');
-
-  return {
+  const api = {
     guns,
     equip,
     group,
@@ -165,7 +175,7 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
 
     // 移到新的位置重新開始，不從上一個姿勢接續
     reset() {
-      hips = state = strike = from = null;
+      hips = state = strike = from = swap = null;
       hurtTime = Infinity;
       stowed = 0;
       running = turning = 0;
@@ -176,7 +186,7 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
     // 刀身兩端目前的世界座標，只有近戰武器有
     blade() {
       const [from, to] = [guns.R.blade.from, guns.R.blade.to].map((node) => node.getWorldPosition(new THREE.Vector3()));
-      return { from, to };
+      return { from, to, big: size };
     },
 
     // 正在揮出，要畫刀光
@@ -214,6 +224,7 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
         strike = { swing: player.swing, time: 0, lag: 0, legs: 0, hurry: 0, pose: 0 };
       }
       let pose = (cast ? castPose(cast.id, cast.time, context, player.air) : ACT[state]?.(player.stateTime, context)) ?? blendPose(ready(clock, context), scurry(context), share);
+      if (cast?.moves) pose.feet = blendPose(pose, scurry(context), share).feet; // 邊跳邊走
       pose.hands = cast ? [] : holdWeapon(weapon, {
         state, stateTime: player.stateTime, raised, running: share,
         sway: share * wave(step.phase, 0.5), kick: weapon === 'pistol' ? 0 : recoilAt(fired.R, WEAPONS[weapon].feel?.recoil.seconds),
@@ -230,9 +241,16 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       const firing = strike !== null || Math.min(fired.L, fired.R) < FIRING;
       pose.morphs = player.face ?? faceMorphs({ state, stateTime: player.stateTime, firing, hurtTime, clock });
       applyPose(mesh, pose);
+      if (swap) {
+        const at = ease(0, SWAP, (swap.time += dt));
+        ARM.forEach((name, i) => mesh.bones.get(name).quaternion.slerpQuaternions(swap.turns[i], mesh.bones.get(name).quaternion.clone(), at));
+        if (at >= 1) swap = null;
+      }
       group.updateMatrixWorld(true);
       sway.update(dt, group);
       this.pose = pose;
     },
   };
+  equip('pistol');
+  return api;
 }

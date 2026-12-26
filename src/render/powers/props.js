@@ -43,17 +43,6 @@ export function fan() {
   return colored(parts, { emissive: '#39b184', emissiveIntensity: 0.2 });
 }
 
-// 米雅的大棒球
-export function baseball(radius = 0.45) {
-  const parts = [[new THREE.SphereGeometry(radius, 28, 20), '#ffffff']];
-  const points = Array.from({ length: 65 }, (_, i) => {
-    const t = (i / 64) * Math.PI * 2;
-    return V(Math.cos(t) + 0.42 * Math.cos(3 * t), Math.sin(t) - 0.42 * Math.sin(3 * t), 1.05 * Math.sin(2 * t)).setLength(radius * 1.005);
-  });
-  parts.push([new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, true), 96, radius * 0.045, 6, true), '#e0344c']);
-  return colored(parts, { emissive: '#fff3c4', emissiveIntensity: 0.35 });
-}
-
 // 愛的愛心：圓潤的立體心形，尖端朝 -Y
 export function heart() {
   const make = (scale, depth) => new THREE.ExtrudeGeometry(heartShape(), { depth, bevelEnabled: true, bevelThickness: 0.22, bevelSize: 0.18, bevelSegments: 4, curveSegments: 10 }).translate(0, 0, -depth / 2).scale(scale, scale, scale);

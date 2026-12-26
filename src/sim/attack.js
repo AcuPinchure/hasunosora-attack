@@ -21,9 +21,9 @@ export function sweep(from, to, { x, z, r }) {
 }
 
 // enemies() 回傳目前的敵人，strike(enemy, { damage, heading, knock, launch, step }) 讓牠受傷
-export function createAttacks({ id, arena, player, enemies, strike, emit }) {
-  const spec = WEAPONS[id];
+export function createAttacks({ id, spec = WEAPONS[id], arena, player, enemies, strike, emit }) {
   const bullets = [];
+  let mine = null; // 由這把武器揮出的一擊。大招可能換成另一把
   let struck = null; // 這一擊已經打中的
   let start = null; // 這一擊開始的位置
   let nextId = 0;
@@ -83,7 +83,7 @@ export function createAttacks({ id, arena, player, enemies, strike, emit }) {
   // 揮擊的這一小步：前衝，並在命中的時間內檢查範圍
   function swing(dt) {
     const { step, heading } = player.swing;
-    const { damage, hitAt, until = hitAt, reach, arcDeg, dash, knock, launch } = spec.swings[step - 1];
+    const { damage, hitAt, until = hitAt, reach, arcDeg, dash, knock, launch } = spec.single ?? spec.swings[step - 1];
     const before = player.swing.time;
     const now = (player.swing.time += dt);
     if (dash) {
@@ -115,7 +115,7 @@ export function createAttacks({ id, arena, player, enemies, strike, emit }) {
     act({ type, hand, step }) {
       const heading = player.aim;
       if (type === 'swing') {
-        player.swing = { step, time: 0, heading };
+        player.swing = mine = { step, time: 0, heading };
         struck = new Set();
         start = { x: player.x, z: player.z };
         emit('swing', { step, heading });
@@ -127,13 +127,13 @@ export function createAttacks({ id, arena, player, enemies, strike, emit }) {
     },
 
     step(dt) {
-      if (player.swing) swing(dt);
+      if (player.swing && player.swing === mine) swing(dt);
       for (let i = bullets.length - 1; i >= 0; i--) if (!fly(bullets[i], dt)) bullets.splice(i, 1);
     },
 
     // 中斷揮擊，已經射出的子彈繼續飛
     cancel() {
-      player.swing = null;
+      if (player.swing === mine) player.swing = null;
     },
   };
 }

@@ -5,7 +5,7 @@
 //   hit {enemy, x, z, heading, killed, step}　wall {x, z}　overheat　cooled
 //   appear {id, x, z}　windup {id}　die {id, heading, launched}　poof {x, z}　hurt {from}　down　clear
 //   charged 集滿　power {id, heading} 發動　release {id, x, z, heading} 大招主要命中的那一刻　powerEnd {id}
-//   heart、pop、bounce、linked、smash 等各招自己的事件見 power.js
+//   heart、pop、linked、slashes 等各招自己的事件見 power.js
 //   stage {stage} 試煉升到第幾階
 //   downShown、clearShown 倒下與慶祝的動作做完，介面可以跳出選單
 import { ACTS, ARENA, CHARACTER_IDS, CHARGE, FACING, PLAYER, POWERS, WEAPON_IDS, ZOMBIE } from '../config.js';
@@ -43,10 +43,19 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
   const zombies = createZombies({ arena, random, models: MODELS, emit });
   const attacks = createAttacks({ id, arena, player, enemies: () => zombies.list, strike, emit });
 
+  // 米雅的大招期間代替原本的武器
+  const { bat } = POWERS[character];
+  const giant = bat && {
+    weapon: createWeapon('bat', bat),
+    attacks: createAttacks({ id: 'bat', spec: bat, arena, player, enemies: () => zombies.list, strike: (zombie, blow) => strike(zombie, { ...blow, power: true }), emit }),
+  };
+  const armed = () => power?.view.armed === true;
+
   function endPower() {
     if (!power) return;
     const { id: ended } = power.view;
     power = null;
+    giant?.attacks.cancel();
     Object.assign(player, { cast: null, haste: 1, safe: false, ghost: false, air: 0 });
     emit('powerEnd', { id: ended });
   }
@@ -136,8 +145,9 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
       if (input.aim !== null) player.aim = input.aim;
       attacks.cancel();
       weapon.reset();
+      giant?.weapon.reset();
       charge = 0;
-      power = createPower(character, { player, arena, zombies, emit, random, strike: (zombie, blow) => strike(zombie, { ...blow, power: true }) });
+      power = createPower(character, { player, arena, zombies, emit, strike: (zombie, blow) => strike(zombie, { ...blow, power: true }) });
       emit('power', { id: character, heading: player.aim });
     }
     wanted = false;
@@ -145,16 +155,19 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
     const active = player.state === 'active' && !player.cast;
     if (active && !attacks.locked) face(input, dt);
     if (active && attacks.locked) player.vx = player.vz = 0;
-    else movePlayer(player, active ? input.move : STILL, dt, arena, zombies.list);
+    else movePlayer(player, active || player.cast?.moves ? input.move : STILL, dt, arena, zombies.list);
     const { presses, held, auto } = active ? { ...input, presses: pressed } : { presses: 0, held: false, auto: false };
     pressed = 0;
-    for (const action of weapon.step(dt, { presses, held, auto })) {
+    const using = armed() ? giant : { weapon, attacks };
+    for (const action of using.weapon.step(dt, { presses, held, auto })) {
       hold = FACING.hold;
-      attacks.act(action);
+      using.attacks.act(action);
     }
+    if (using === giant) weapon.step(dt, { presses: 0, held: false, auto: false }); // 收著的槍繼續冷卻
     const { overheated } = weapon.status;
     if (overheated !== hot) emit((hot = overheated) ? 'overheat' : 'cooled');
     attacks.step(dt);
+    giant?.attacks.step(dt);
     if (power && !power.step(dt)) endPower();
 
     if (player.state === 'spawn' || player.state === 'active') {
@@ -190,8 +203,12 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
       pace = stageOf(done);
       if (pace.stage > stage) emit('stage', { stage: pace.stage });
     },
+    // 現在拿在手上的武器
+    get held() {
+      return armed() ? 'bat' : id;
+    },
     get status() {
-      return weapon.status;
+      return (armed() ? giant.weapon : weapon).status;
     },
     get progress() {
       return { done, total: game.goal, stage: pace.stage };
@@ -221,6 +238,7 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
       pressed = 0;
       wanted = false;
       weapon.holdFire();
+      giant?.weapon.holdFire();
     },
 
     // 過關後留下來繼續練習：血量補滿，殭屍重新來一群

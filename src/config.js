@@ -107,17 +107,18 @@ export const CHARGE = { full: 1000, perHurt: 5 };
 
 // 12 招大招。cast 為施放動作的秒數，期間站在原地、不會受傷；時間都從施放開始算起，角度為度
 export const POWERS = {
-  ayumu: { cast: 1.75, from: 0.2, to: 1.7, sweep: 0.15, width: 5, damage: 100 }, // 光束由身邊伸到牆邊需要 sweep 秒
+  ayumu: { cast: 0.8, from: 0.2, to: 0.7, sweep: 0.15, width: 5, damage: 100 }, // 光束由身邊伸到牆邊需要 sweep 秒
   setsuna: { cast: 0.7, from: 0.3, spread: 0.25, reach: 4, damage: 100, launch: 2 },
-  ai: { cast: 0.5, from: 0.2, hearts: 8, every: 0.375, speed: 8, life: 3, blast: 1, damage: 100 },
-  kasumi: { cast: 0.95, leap: [0.3, 0.75], distance: 4, reach: 3, damage: 100, launch: 2.5, dizzy: { reach: 5, seconds: 2 } },
+  ai: { cast: 0.5, from: 0.2, hearts: 8, every: 0.375, speed: 14, touch: 0.25, blast: 1, damage: 100 }, // touch 為愛心的半徑
+  kasumi: { cast: 0.95, leap: [0.3, 0.75], distance: 4, reach: 3, damage: 100, launch: 2.5, shock: { reach: 6, damage: 80, knock: 3, dizzy: 2 } }, // reach 以內倒下，shock.reach 以內擊退並暈 dizzy 秒
   shizuku: { cast: 0.7, from: 0.3, spread: 0.35, reach: 6, arcDeg: 90, damage: 100, launch: 2 },
   rina: { cast: 0.6, from: 0.35, seconds: 8, reach: 7, share: 0.3 },
-  kanata: { cast: 0.7, from: 0.4, seconds: 5, reach: 6, frail: 1.5, damage: 50 },
+  kanata: { cast: 0.7, from: 0.4, seconds: 5, reach: 7.8, frail: 1.5, damage: 80 },
   emma: { cast: 0.8, from: 0.4, seconds: 8, reach: 3.5, heal: 6, slow: 0.4, tick: 0.5, damage: 7.5 }, // 每 tick 秒 damage
   karin: { cast: 0.8, from: 0.4, seconds: 4, width: 3, length: 10, frail: 3, damage: 100 },
-  shioriko: { cast: 2.5, from: 0.3, to: 2.3, reach: 5, pull: 3.2, spin: 2.6, near: 1.1, blast: 3, damage: 100, launch: 2.2 },
-  mia: { cast: 0.7, from: 0.35, seconds: 4, speed: 13, radius: 0.45, hits: 10, seek: 9, damage: 100, launch: 3 },
+  shioriko: { cast: 2.5, moves: true, from: 0.3, to: 2.3, reach: 5, pull: 4.5, spin: 2.6, near: 1.1, blast: 3, damage: 100, launch: 2.2 },
+  // 期間改用巨大球棒，big 為放大幾倍。rate 為每秒揮幾下
+  mia: { cast: 0.6, from: 0.6, seconds: 6, big: 2.2, bat: { kind: 'melee', rate: 0.5, single: { damage: 100, hitAt: 0.14, until: 0.3, reach: 3.2, arcDeg: 180, launch: 5, dash: { from: 0.04, to: 0.24, distance: 1.5 } } } },
   lanzhu: { cast: 0.5, from: 0.3, seconds: 6, haste: 1.8, touch: 0.95, damage: 100, launch: 1.6 },
 };
 

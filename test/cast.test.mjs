@@ -98,3 +98,26 @@ test('殭屍：睡著與被捲起時浮在空中，定住時完全不動，醒�
   run(0.5);
   assert.ok(largestTurn(before, snapshot(mesh)) < 1e-6);
 });
+
+test('米雅：巨大球棒揮擊時不會陷進地板，時間到換回原本的武器時動作連續', { skip }, async () => {
+  const mesh = await load('mia');
+  const hero = createHero(mesh);
+  const player = playerAt();
+  for (let i = 0; i < 30; i++) hero.update(player, FRAME);
+  hero.equip('bat', POWERS.mia.big);
+  for (let i = 0; i < 30; i++) hero.update(player, FRAME);
+  player.swing = { step: 3, time: 0, heading: 0 };
+  let lowest = Infinity;
+  for (let t = 0; t < 0.8; t += FRAME) {
+    player.swing.time = t;
+    hero.update(player, FRAME);
+    if (hero.cutting) lowest = Math.min(lowest, hero.blade().to.y);
+  }
+  assert.ok(lowest > 0.12, `最低 ${lowest.toFixed(2)}`);
+  player.swing = null;
+  const before = snapshot(mesh);
+  hero.equip('pistol');
+  hero.update(player, FRAME);
+  assert.ok(largestTurn(before, snapshot(mesh)) < 0.85);
+  assert.ok(hero.guns.L && hero.guns.R);
+});

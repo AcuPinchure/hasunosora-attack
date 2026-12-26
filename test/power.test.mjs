@@ -125,11 +125,14 @@ describe('12 招', () => {
     assert.deepEqual(hpOf(game), [100, 100]);
   });
 
-  test('步夢：光束期間才走進來的也會被打倒', () => {
-    const game = playing('ayumu', [[3.4, 4]]);
-    cast(game, 0.8);
+  test('步夢：光束只有 0.5 秒。期間走進來的也會被打倒，之後的不會', () => {
+    const game = playing('ayumu', [[3.4, 4], [-3.4, 4]]);
+    cast(game, 0.5);
     game.zombies[0].x = 2;
-    assert.equal(died(run(game, 0.4)), 1);
+    assert.equal(died(run(game, 0.15)), 1);
+    run(game, 0.1);
+    game.zombies.find(({ hp }) => hp > 0).x = -2;
+    assert.equal(died(run(game, 1)), 0);
   });
 
   test('雪菜：半徑 4 之內全部倒下，近的先倒', () => {
@@ -139,13 +142,21 @@ describe('12 招', () => {
     assert.deepEqual(hpOf(game), [0, 0, 100]);
   });
 
-  test('愛：8 顆愛心各自追殭屍，爆炸波及旁邊的', () => {
-    const spots = Array.from({ length: 8 }, (_, i) => [Math.sin(i * 0.8) * 7, Math.cos(i * 0.8) * 7]);
-    const game = playing('ai', [...spots, [spots[0][0] + 0.7, spots[0][1]]]);
-    const events = cast(game, 5);
-    assert.equal(events.filter(({ type }) => type === 'heart').length, 8);
-    assert.ok(died(events) >= 8, `${died(events)}`);
+  test('愛：8 顆愛心沿著瞄準的方向直飛，碰到殭屍就爆炸，波及旁邊的', () => {
+    const game = playing('ai', [[0, 5], [0.8, 5.2], [5, 0]]);
+    const events = cast(game, 4);
+    const hearts = events.filter(({ type }) => type === 'heart');
+    assert.equal(hearts.length, 8);
+    assert.ok(hearts.every(({ x }) => Math.abs(x) < 0.01), '不會轉彎');
+    assert.ok(hearts[0].z < 5 && hearts.at(-1).z > 14, '沒有碰到殭屍的飛到牆邊才爆');
+    assert.equal(died(events), 2);
     assert.equal(game.power, null);
+  });
+
+  test('愛：射出的途中可以改變瞄準的方向', () => {
+    const game = playing('ai', [[5, 0]]);
+    cast(game, 0.6);
+    assert.equal(died(run(game, 1.5, { aim: Math.PI / 2 })), 1);
   });
 
   test('愛：場上沒有殭屍時愛心自己爆開並結束', () => {
@@ -154,13 +165,19 @@ describe('12 招', () => {
     assert.equal(game.power, null);
   });
 
-  test('霞：往前跳 4，落點半徑 3 內倒下，5 以內暈 2 秒', () => {
-    const game = playing('kasumi', [[0, 6], [0, 8.4], [0, 1.5], [0, 10.5]]);
-    cast(game, 1.1);
+  test('霞：往前跳 4，落點半徑 3 內倒下；6 以內受 80 傷害、大幅擊退並暈 2 秒', () => {
+    const game = playing('kasumi', [[0, 6], [0, 9.8], [0, 1.5], [0, 11.8]]);
+    const landed = [];
+    game.charge = CHARGE.full;
+    for (let t = 0; t < 1.1; t += FRAME) {
+      const before = game.zombies.map(({ z }) => z);
+      if (game.step(FRAME, input({ aim: 0, power: t === 0 })).some(({ type }) => type === 'release')) landed.push(...before);
+    }
     assert.ok(Math.abs(game.player.z - 4) < 0.05, `${game.player.z}`);
     const alive = game.zombies.filter(({ hp }) => hp > 0);
-    assert.equal(alive.length, 2);
+    assert.deepEqual(alive.map(({ hp }) => hp), [20, 100]);
     const [near, far] = alive;
+    assert.ok(near.z - landed[1] > 2.4, `退了 ${near.z - landed[1]}`);
     assert.equal(near.hold?.kind, 'dizzy');
     assert.equal(far.hold, null);
     const { z } = near;
@@ -199,17 +216,18 @@ describe('12 招', () => {
     assert.deepEqual(hpOf(game), [66, 90, 90]);
   });
 
-  test('彼方：睡 5 秒，受傷 1.5 倍且不會醒，最後破掉 50 傷害', () => {
-    const game = playing('kanata', [[0, 3], [4, 0], [0, 7.5]], { weapon: 'pistol' });
+  test('彼方：半徑 7.8 內睡 5 秒，受傷 1.5 倍且不會醒，最後破掉 80 傷害', () => {
+    const game = playing('kanata', [[0, 3], [7.6, 0], [0, 9.2]], { weapon: 'pistol' });
     cast(game, 0.8);
-    assert.equal(game.zombies[0].hold.kind, 'sleep');
+    assert.deepEqual(game.zombies.map(({ hold }) => hold?.kind ?? null), ['sleep', 'sleep', null]);
     run(game, 0.3, (t) => ({ aim: 0, presses: t === 0 ? 1 : 0 }));
     assert.deepEqual(hpOf(game).slice(0, 2), [49, 100]);
     assert.equal(game.zombies[0].hold.kind, 'sleep');
-    const events = run(game, 5);
+    game.zombies[2].hp = 0.5; // 沒有睡著的不受影響
+    const events = run(game, 4.6);
     assert.equal(events.filter(({ type }) => type === 'pop').length, 2);
     assert.equal(died(events), 1);
-    assert.equal(game.zombies.find(({ hp }) => hp > 0).hp, 50);
+    assert.deepEqual(game.zombies.filter(({ hp }) => hp > 0).map(({ hp }) => hp).sort(), [0.5, 20]);
   });
 
   test('艾瑪：草地上每秒回 6，殭屍變慢並持續受傷，不會被打斷；離開後恢復', () => {
@@ -252,25 +270,56 @@ describe('12 招', () => {
     assert.equal(died(run(game, 0.7)), 3);
   });
 
-  test('米雅：球在殭屍之間彈，最多 10 次，不會離開場地', () => {
-    const spots = Array.from({ length: 14 }, (_, i) => [((i % 5) - 2) * 1.6, 3 + Math.floor(i / 5) * 2]);
-    const game = playing('mia', spots);
-    const events = [];
-    game.charge = CHARGE.full;
-    for (let t = 0; t < 5.5; t += FRAME) {
-      events.push(...game.step(FRAME, input({ aim: 0, power: t === 0 })));
-      const ball = game.power?.ball;
-      if (ball) assert.ok(Math.abs(ball.x) <= 15 && Math.abs(ball.z) <= 15);
-    }
-    assert.equal(died(events), 10);
-    assert.equal(game.power, null);
+  test('栞子：起舞時可以走動，吸進來的跟著走；不會受傷，也不能攻擊', () => {
+    const game = playing('shioriko', [[0, 4], [9, 0]]);
+    const events = cast(game, 2.4, 0, { move: { x: 1, z: 0 }, held: true });
+    assert.ok(game.player.x > 5, `${game.player.x}`);
+    assert.equal(died(events), 2, '一開始吸不到的，走過去就吸得到');
+    const { x } = events.find(({ type }) => type === 'release');
+    assert.ok(Math.abs(x - game.player.x) < 1, '在走到的地方爆開');
+    assert.ok(!types(events).has('shot') && game.player.hp === 100);
+    run(game, 0.2);
+    assert.equal(game.player.ghost, false);
   });
 
-  test('米雅：沒有殭屍時碰牆反彈，4 秒後消失', () => {
+  const click = (at) => (t) => ({ aim: 0, presses: Math.abs(t - at) < FRAME / 2 ? 1 : 0 });
+  for (const weapon of ['pistol', 'saber', 'bat'])
+    test(`米雅：不管原本拿 ${weapon}，6 秒內改用巨大球棒；按一下揮一次，範圍內全部打飛`, () => {
+      const game = playing('mia', [[0, 2.6], [2.4, 0.8], [0, -2.6], [0, 7]], { weapon });
+      cast(game, 0.7);
+      assert.equal(game.held, 'bat');
+      assert.equal(died(run(game, 0.3, { aim: 0, held: true })), 0, '不會自己揮');
+      const events = run(game, 0.5, click(0));
+      assert.equal(events.filter(({ type }) => type === 'swing').length, 1);
+      assert.ok(!types(events).has('shot'));
+      const dead = events.filter(({ type }) => type === 'die');
+      assert.equal(dead.length, 2);
+      assert.ok(dead.every(({ launched }) => launched));
+      assert.equal(game.zombies.filter(({ hp }) => hp === 100).length, 2);
+      run(game, 5.5);
+      assert.deepEqual([game.power, game.held, game.player.swing], [null, weapon, null]);
+      assert.equal(run(game, 0.2, click(0)).filter(({ type }) => type === (weapon === 'pistol' ? 'shot' : 'swing')).length, 1);
+    });
+
+  test('米雅：連點也是每 2 秒揮一次，沒有連段；最後一擊會揮完', () => {
     const game = playing('mia');
-    const events = cast(game, 5);
-    assert.ok(events.filter(({ type }) => type === 'bounce').length >= 2);
-    assert.equal(game.power, null);
+    cast(game, 0.65);
+    const events = run(game, 5.3, (t) => ({ aim: 0, presses: Math.round(t / FRAME) % 6 === 0 ? 1 : 0 }));
+    const swings = events.filter(({ type }) => type === 'swing');
+    assert.equal(swings.length, 3);
+    assert.equal(new Set(swings.map(({ step }) => step)).size, 1);
+    const late = playing('mia', [[0, 2.4]]);
+    cast(late, 6.5);
+    Object.assign(late.zombies[0], { x: late.player.x, z: late.player.z + 2.4 });
+    assert.equal(died(run(late, 0.5, click(0))), 1);
+  });
+
+  test('米雅：揮到一半倒下，球棒跟著收起來', () => {
+    const game = playing('mia');
+    cast(game, 0.8);
+    run(game, 0.05, click(0));
+    game.knockOut();
+    assert.deepEqual([game.player.swing, game.held], [null, 'pistol']);
   });
 
   test('嵐珠：6 秒內無敵、速度 1.8 倍、碰到的倒下；結束後恢復', () => {

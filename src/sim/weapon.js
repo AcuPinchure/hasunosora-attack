@@ -4,8 +4,10 @@ import { BUFFER, MELEE, WEAPONS } from '../config.js';
 const EPSILON = 1e-9;
 const SHOWN = 0.5; // 比這更長的等待才顯示給玩家看
 
-export function createWeapon(id) {
-  const { kind, rate, holds = false, burst = 1, rest = 0, heat: heating, hands = ['R'] } = WEAPONS[id];
+// spec.single：沒有連段，每次都是最後一擊的動作
+export function createWeapon(id, spec = WEAPONS[id]) {
+  const { kind, rate, holds = false, burst = 1, rest = 0, heat: heating, hands = ['R'], single } = spec;
+  const opening = single ? MELEE.steps : 1;
   let left; // 還要多久才能再出手
   let whole; // 這次總共要等多久
   let queued; // 提早按下、等時間到就出手的一次
@@ -21,7 +23,7 @@ export function createWeapon(id) {
   function reset() {
     left = whole = pending = nextShot = heat = 0;
     queued = cooling = false;
-    step = 1;
+    step = opening;
     sinceSwing = sinceShot = Infinity;
   }
   reset();
@@ -39,8 +41,11 @@ export function createWeapon(id) {
     };
     if (kind === 'melee') {
       const swing = { type: 'swing', step };
-      wait(step === MELEE.steps ? MELEE.cooldown : MELEE.gap);
-      step = (step % MELEE.steps) + 1;
+      if (single) wait(1 / rate);
+      else {
+        wait(step === MELEE.steps ? MELEE.cooldown : MELEE.gap);
+        step = (step % MELEE.steps) + 1;
+      }
       sinceSwing = late;
       return swing;
     }
@@ -71,7 +76,7 @@ export function createWeapon(id) {
       sinceShot += dt;
       sinceSwing += dt;
       left -= dt;
-      if (sinceSwing > MELEE.cancel + EPSILON) step = 1;
+      if (sinceSwing > MELEE.cancel + EPSILON) step = opening;
 
       nextShot -= dt;
       for (; pending > 0 && nextShot <= EPSILON; pending--, nextShot += 1 / rate) actions.push(shot());

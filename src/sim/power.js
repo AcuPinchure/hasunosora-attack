@@ -2,16 +2,17 @@
 //
 // view 給畫面讀取：{ id, time, x, z, heading } 與各招自己的內容：
 //   front  衝擊波或光束目前到多遠（步夢、雪菜、雫）
-//   hearts [{ id, x, z, heading, age }]（愛）　ball { x, z, heading, hits }（米雅）
+//   hearts [{ id, x, z, heading, age }]（愛）　armed 正在用巨大球棒（米雅），揮擊由 game.js 處理
 //   landing { x, z }（霞）　left 持續效果剩下的秒數，還沒開始為 null
 import { PLAYER, POWERS } from '../config.js';
-import { clamp, wrap } from '../math.js';
+import { wrap } from '../math.js';
+import { sweep } from './attack.js';
 
 const RAD = Math.PI / 180;
 const headingTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-// world：{ player, arena, zombies, strike(zombie, blow), emit, random }
+// world：{ player, arena, zombies, strike(zombie, blow), emit }
 export function createPower(id, world) {
   const spec = POWERS[id];
   const { player, zombies, emit } = world;
@@ -28,7 +29,7 @@ export function createPower(id, world) {
   const release = (more = {}) => emit('release', { id, x: view.x, z: view.z, heading: view.heading, ...more });
   const rules = RULES[id]({ ...world, spec, view, once, passing, release });
 
-  player.cast = { id, time: 0, seconds: spec.cast };
+  player.cast = { id, time: 0, seconds: spec.cast, moves: spec.moves === true };
   player.vx = player.vz = 0;
   let going = true; // 效果做完後，施放的動作可能還沒做完
   return {
@@ -112,32 +113,31 @@ const RULES = {
       emit('heart', { x: heart.x, z: heart.z });
       for (const zombie of zombies.living()) if (apart(zombie, heart) <= spec.blast) strike(zombie, { damage: spec.damage, heading: headingTo(heart, zombie), launch: 1.2 });
     }
-    // 最近的，優先找還沒有別顆愛心在追的
-    function aim(heart) {
-      const taken = new Set(view.hearts.filter((other) => other !== heart).map(({ target }) => target));
-      const near = zombies.living().sort((a, b) => apart(a, heart) - apart(b, heart));
-      return near.find((zombie) => !taken.has(zombie)) ?? near[0] ?? null;
+    // 直線往前飛，碰到殭屍或牆就爆炸
+    function fly(heart, dt) {
+      const to = { x: heart.x + Math.sin(heart.heading) * spec.speed * dt, z: heart.z + Math.cos(heart.heading) * spec.speed * dt };
+      const hits = zombies.living().map(({ x, z, r }) => sweep(heart, to, { x, z, r: r + spec.touch })).filter((t) => t !== null);
+      const share = Math.min(1, ...hits);
+      const [x, z] = [heart.x + (to.x - heart.x) * share, heart.z + (to.z - heart.z) * share];
+      const at = arena.confine(x, z, spec.touch);
+      Object.assign(heart, at);
+      if (hits.length || at.x !== x || at.z !== z) burst(heart);
     }
     return (dt) => {
       while (shot < spec.hearts && view.time >= spec.from + shot * spec.every - 1e-9) {
         if (shot === 0) release();
-        // 左右交錯射出，再彎向目標
-        const heading = player.aim + (shot % 2 ? 1 : -1) * 0.7;
-        view.hearts.push({ id: shot++, x: player.x, z: player.z, heading, age: 0, target: null });
+        view.hearts.push({ id: shot++, x: player.x, z: player.z, heading: player.aim, age: 0 });
       }
       for (const heart of [...view.hearts]) {
         heart.age += dt;
-        if (!heart.target || heart.target.hp <= 0) heart.target = aim(heart);
-        if (heart.target) heart.heading = wrap(heart.heading + clamp(wrap(headingTo(heart, heart.target) - heart.heading), (4 + heart.age * 22) * dt));
-        else heart.heading = wrap(heart.heading + 2.4 * dt); // 沒有目標時在空中繞圈
-        Object.assign(heart, arena.confine(heart.x + Math.sin(heart.heading) * spec.speed * dt, heart.z + Math.cos(heart.heading) * spec.speed * dt, 0.2));
-        if (heart.age >= spec.life || (heart.target && apart(heart, heart.target) < 0.45)) burst(heart);
+        fly(heart, dt);
       }
       return shot < spec.hearts || view.hearts.length > 0;
     };
   },
 
   kasumi({ spec, view, player, arena, zombies, once, passing, release }) {
+    const { shock } = spec;
     const [from, to] = spec.leap;
     const landing = arena.confine(view.x + Math.sin(view.heading) * spec.distance, view.z + Math.cos(view.heading) * spec.distance, PLAYER.radius);
     const start = { x: view.x, z: view.z };
@@ -153,7 +153,12 @@ const RULES = {
       for (const zombie of zombies.living()) {
         const distance = apart(zombie, view);
         if (distance <= spec.reach) once(zombie, { damage: spec.damage, launch: spec.launch });
-        else if (distance <= spec.dizzy.reach) zombies.hold(zombie, 'dizzy', spec.dizzy.seconds);
+        else if (distance <= shock.reach) {
+          once(zombie, { damage: shock.damage, knock: shock.knock });
+          const { slide } = zombie; // 一邊暈一邊往後滑
+          zombies.hold(zombie, 'dizzy', shock.dizzy);
+          if (zombie.hp > 0) zombie.slide = slide;
+        }
       }
       return false;
     };
@@ -231,9 +236,11 @@ const RULES = {
     });
   },
 
-  shioriko({ spec, view, zombies, once, passing, release }) {
+  shioriko({ spec, view, player, zombies, once, passing, release }) {
     return (dt, before) => {
+      Object.assign(view, { x: player.x, z: player.z }); // 邊跳邊走，中心跟著她
       if (view.time < spec.from - 1e-9) return true;
+      player.ghost = true; // 吸到身邊的不會擋路
       if (passing(spec.to, before)) {
         release();
         for (const zombie of zombies.living()) if (zombie.hold?.kind === 'swirl' || apart(zombie, view) <= spec.blast) once(zombie, { damage: spec.damage, launch: spec.launch });
@@ -254,43 +261,9 @@ const RULES = {
     };
   },
 
-  mia({ spec, player, arena, zombies, strike, emit, random, ...world }) {
-    const { view } = world;
-    let last = null; // 剛打中的，離開之前不會再打一次
-    const limit = arena.half - spec.radius;
-    const bounce = (ball) => {
-      const next = zombies.living().filter((zombie) => zombie !== last && apart(zombie, ball) <= spec.seek).sort((a, b) => apart(a, ball) - apart(b, ball))[0];
-      ball.heading = next ? headingTo(ball, next) : wrap(ball.heading + Math.PI + (random() - 0.5) * 1.6);
-    };
-    return lasting({ spec, ...world }, {
-      begin() {
-        view.ball = { x: player.x, z: player.z, heading: view.heading, hits: 0 };
-      },
-      during(dt) {
-        const { ball } = view;
-        ball.x += Math.sin(ball.heading) * spec.speed * dt;
-        ball.z += Math.cos(ball.heading) * spec.speed * dt;
-        const [hitX, hitZ] = [Math.abs(ball.x) > limit, Math.abs(ball.z) > limit];
-        if (hitX || hitZ) {
-          const [vx, vz] = [Math.sin(ball.heading) * (hitX ? -1 : 1), Math.cos(ball.heading) * (hitZ ? -1 : 1)];
-          ball.heading = Math.atan2(vx, vz);
-          ball.x = Math.max(-limit, Math.min(limit, ball.x));
-          ball.z = Math.max(-limit, Math.min(limit, ball.z));
-          last = null;
-          emit('bounce', { x: ball.x, z: ball.z });
-        }
-        for (const zombie of zombies.living()) {
-          if (zombie === last || apart(zombie, ball) > spec.radius + zombie.r) continue;
-          last = zombie;
-          ball.hits++;
-          strike(zombie, { damage: spec.damage, heading: ball.heading, launch: spec.launch });
-          if (ball.hits >= spec.hits) view.left = 0;
-          else bounce(ball);
-          return;
-        }
-      },
-      end: () => emit('bounce', { x: view.ball.x, z: view.ball.z }),
-    });
+  mia({ player, ...world }) {
+    const rule = lasting(world, { begin: () => (world.view.armed = true) });
+    return (dt, before) => rule(dt, before) || player.swing !== null; // 時間到時正在揮的一擊會揮完
   },
 
   lanzhu({ spec, player, zombies, strike, ...world }) {

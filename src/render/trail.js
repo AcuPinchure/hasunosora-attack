@@ -70,8 +70,8 @@ export function createTrail(scene, color, { strength = 1 } = {}) {
       first = true;
     },
 
-    // 刀身兩端目前的位置。中間補上圓弧，幀率低時也平滑
-    sample({ from, to }) {
+    // 刀身兩端目前的位置，big 為武器放大幾倍。中間補上圓弧，幀率低時也平滑
+    sample({ from, to, big = 1 }) {
       const last = first ? null : samples.at(-1);
       if (last) {
         const [before, now] = [last.to.distanceTo(last.from), to.distanceTo(from)];
@@ -82,7 +82,7 @@ export function createTrail(scene, color, { strength = 1 } = {}) {
         // 刀身兩端都繞著同一個中心轉，握把也走圓弧
         const [startA, startB] = [last.from.clone(), from.clone()];
         const flat = (point, center) => Math.hypot(point.x - center.x, point.z - center.z);
-        const center = pivot(startA, dirA, startB, dirB);
+        const center = pivot(startA, dirA, startB, dirB, 0.7 * big);
         const [ra, rb] = [flat(startA, center), flat(startB, center)];
         for (let i = 1; i < count; i++) {
           const share = i / count;
@@ -121,12 +121,12 @@ export function createTrail(scene, color, { strength = 1 } = {}) {
 }
 
 // 兩條刀身的延長線在水平面上的交點，也就是揮動的中心。幾乎平行或交在很遠的地方時取握把的中點
-function pivot(a, da, b, db) {
+function pivot(a, da, b, db, most) {
   const cross = da.x * db.z - da.z * db.x;
   const middle = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
   if (Math.abs(cross) < 0.05) return middle;
   const t = ((b.x - a.x) * db.z - (b.z - a.z) * db.x) / cross;
-  return Math.abs(t) > 0.7 ? middle : { x: a.x + da.x * t, z: a.z + da.z * t };
+  return Math.abs(t) > most ? middle : { x: a.x + da.x * t, z: a.z + da.z * t };
 }
 
 // 殘影：把角色目前的樣子留在原地，單色半透明，很快淡出

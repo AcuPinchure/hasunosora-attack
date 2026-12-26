@@ -90,7 +90,7 @@ export const SOUNDS = {
       return rise + hit + pose;
     };
   })()),
-  power_ayumu: sound(1.6, 0.55, (t, noise) => Math.min(1, t / 0.03) * Math.min(1, (1.55 - t) / 0.2) * (0.35 * Math.sign(tone(t, 110)) * 0.5 + 0.4 * tone(t, 440 + 12 * tone(t, 9)) + 0.3 * tone(t, 662) + 0.18 * noise) + 0.8 * slide(t, 700, 60, 0.06) * fall(t, 0.14)),
+  power_ayumu: sound(0.7, 0.55, (t, noise) => Math.min(1, t / 0.03) * Math.min(1, (0.65 - t) / 0.15) * (0.35 * Math.sign(tone(t, 110)) * 0.5 + 0.4 * tone(t, 440 + 12 * tone(t, 9)) + 0.3 * tone(t, 662) + 0.18 * noise) + 0.8 * slide(t, 700, 60, 0.06) * fall(t, 0.14)),
   power_setsuna: sound(1, 1, (() => {
     const air = soft();
     return (t, noise) => 3 * air(t, noise, 0.12) * Math.min(1, t / 0.03) * fall(t, 0.28) + 0.9 * slide(t, 200, 36, 0.1) * fall(t, 0.24);
@@ -120,12 +120,11 @@ export const SOUNDS = {
   })()),
   heartPop: sound(0.3, 0.6, (t, noise) => slide(t, 420, 1100, 0.03) * fall(t, 0.06) + 0.5 * slide(t, 200, 70, 0.03) * fall(t, 0.08) + 0.3 * noise * fall(t, 0.01)),
   bubblePop: sound(0.2, 0.5, (t, noise) => slide(t, 380, 1500, 0.025) * fall(t, 0.035) + 0.4 * noise * fall(t, 0.008)),
-  bounce: sound(0.2, 0.6, (t, noise) => 0.7 * slide(t, 520, 210, 0.03) * fall(t, 0.05) + 0.4 * noise * fall(t, 0.007)),
   slashes: sound(0.8, 0.7, (t, noise) => [0, 0.08, 0.16, 0.24].reduce((sum, at) => (t < at ? sum : sum + 0.45 * noise * fall(t - at, 0.02) + 0.35 * slide(t - at, 3000, 900, 0.03) * fall(t - at, 0.07)), 0) + 0.5 * slide(t, 160, 45, 0.08) * fall(t, 0.2)),
   zap: sound(0.16, 0.32, (t, noise) => Math.sign(tone(t, 160 + 900 * fall(t, 0.03))) * noise * fall(t, 0.045)),
   button: sound(0.09, 0.4, (t) => slide(t, 700, 980, 0.02) * fall(t, 0.022)),
 };
-const VARY = { shot: 0.06, shotgunShot: 0.05, smgShot: 0.07, rifleShot: 0.05, pump: 0.04, shell: 0.12, zombieHit: 0.08, zombieDie: 0.14, poof: 0.08, claw: 0.12, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06, heartPop: 0.1, bubblePop: 0.2, bounce: 0.1, zap: 0.15 }; // 每次播放的音高隨機變化，連射才不單調
+const VARY = { shot: 0.06, shotgunShot: 0.05, smgShot: 0.07, rifleShot: 0.05, pump: 0.04, shell: 0.12, zombieHit: 0.08, zombieDie: 0.14, poof: 0.08, claw: 0.12, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06, heartPop: 0.1, bubblePop: 0.2, zap: 0.15 }; // 每次播放的音高隨機變化，連射才不單調
 
 export function createAudio(makeContext) {
   let context = null;

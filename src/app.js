@@ -3,7 +3,7 @@ import { Color, Vector3 } from 'three';
 import { createHero } from './anim/hero.js';
 import { createAudio } from './audio.js';
 import { decodeChar } from './char-format.js';
-import { ARENA, CHARGE, COLORS, FEEL, MAX_FRAME, PUMP, WEAPON, WEAPONS } from './config.js';
+import { ARENA, CHARGE, COLORS, FEEL, MAX_FRAME, POWERS, PUMP, WEAPON, WEAPONS } from './config.js';
 import { createFlow, escapeAction } from './flow.js';
 import { createInput } from './input/input.js';
 import { createCharacterMesh } from './render/character.js';
@@ -200,6 +200,9 @@ export function createApp({ canvas, ui, tools = false }) {
     }
   };
 
+  const paleOf = (color) => `#${new Color(color).lerp(new Color('#ffffff'), 0.45).getHexString()}`;
+  const GOLD = '#ffc02e'; // 巨大球棒的刀光
+
   // 換上場的角色：模型、殘影與所有代表色
   function cast(id) {
     if (character === id) return;
@@ -217,7 +220,7 @@ export function createApp({ canvas, ui, tools = false }) {
     ghosts = createGhosts(stage.scene, mesh, color, stage.camera.getWorldDirection(new Vector3()));
     // 光劍用代表色，球棒是偏白的風切
     trails.saber.setColor(color);
-    trails.bat.setColor(`#${new Color(color).lerp(new Color('#ffffff'), 0.45).getHexString()}`);
+    trails.bat.setColor(paleOf(color));
     effects.setColor(color);
     marker.setColor(color);
   }
@@ -287,16 +290,16 @@ export function createApp({ canvas, ui, tools = false }) {
     },
     swing({ step }) {
       hitStop.renew(FEEL.meleeStop[step - 1]);
-      trails[weapon].begin();
+      trails[game.held].begin();
     },
     hit({ x, z, step, power: special }) {
-      if (special) return hitStop.hit(0.03); // 特效由大招自己負責
+      if (special && !step) return hitStop.hit(0.03); // 特效由大招自己負責
       const at = { x, y: WEAPON.muzzleHeight, z };
       effects.spark(at, step === 3 ? 1.5 : 1);
       hitStop.hit(step ? FEEL.meleeStop[step - 1] : WEAPONS[weapon].feel.stop);
       if (!step) return;
-      stage.shake.kick(FEEL.shakeMelee[weapon][step - 1]);
-      if (weapon === 'saber') effects.slash(at, step === 3 ? 1.5 : 1);
+      stage.shake.kick(FEEL.shakeMelee[game.held][step - 1]);
+      if (game.held === 'saber') effects.slash(at, step === 3 ? 1.5 : 1);
       else effects.ring(at, step === 3 ? '#ffffff' : '#ffd9e2', step === 3 ? 1.7 : 1);
     },
     appear: ({ x, z }) => smoke.hint({ x, y: 0.1, z }),
@@ -313,6 +316,10 @@ export function createApp({ canvas, ui, tools = false }) {
       for (const trail of Object.values(trails)) trail.reset();
     },
     release() {
+      if (game.power?.armed) {
+        hero.equip('bat', POWERS[character].big);
+        trails.bat.setColor(GOLD);
+      }
       hitStop.renew(IMPACT.stop);
       hitStop.hit(IMPACT.stop);
       stage.shake.kick(IMPACT.shake);
@@ -323,8 +330,11 @@ export function createApp({ canvas, ui, tools = false }) {
       hitStop.hit(IMPACT.stop);
       stage.shake.kick(IMPACT.shake);
     },
+    powerEnd() {
+      hero.equip(weapon);
+      trails.bat.setColor(paleOf(COLORS[character]));
+    },
     heart: () => stage.shake.kick(0.06),
-    bounce: () => stage.shake.kick(0.04),
     clear: () => save.update({ cleared: [...new Set([...save.data.cleared, LEVEL])] }), // 馬上存，不等畫面跳出
     stage({ stage: level }) {
       hud.announce(level);
@@ -395,13 +405,13 @@ export function createApp({ canvas, ui, tools = false }) {
     stage.snap(TITLE.hero);
   }
 
-  const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof', 'charged', 'stage', 'bounce', 'slashes']);
+  const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof', 'charged', 'stage', 'slashes']);
   const NAMED = { power: 'cutin', heart: 'heartPop', pop: 'bubblePop', linked: 'zap', windup: 'claw', die: 'zombieDie' };
   const SHOT = { pistol: ['shot', 'shell'], shotgun: ['shotgunShot'], smg: ['smgShot', 'shell'], rifle: ['rifleShot', 'shell'] };
   const soundsOf = ({ type, step, id }) => {
     if (type === 'shot') return SHOT[weapon];
-    if (type === 'swing') return step === 3 ? [`${weapon}Swing`, 'finisher'] : [`${weapon}Swing`];
-    if (type === 'hit') return [step ? `${weapon}Hit` : 'zombieHit'];
+    if (type === 'swing') return step === 3 ? [`${game.held}Swing`, 'finisher'] : [`${game.held}Swing`];
+    if (type === 'hit') return [step ? `${game.held}Hit` : 'zombieHit'];
     if (type === 'release') return [`power_${id}`];
     if (NAMED[type]) return [NAMED[type]];
     return SOUND.has(type) ? [type] : [];
@@ -412,9 +422,9 @@ export function createApp({ canvas, ui, tools = false }) {
   let sinceGhost = 0;
   function strike(dt) {
     if (!hero.cutting) return;
-    trails[weapon].sample(hero.blade());
+    trails[game.held].sample(hero.blade());
     sinceGhost += dt;
-    if (weapon !== 'saber' || game.player.swing?.step !== 3 || game.player.swing.time > 0.26 || sinceGhost < GHOST_EVERY) return;
+    if (game.held !== 'saber' || game.player.swing?.step !== 3 || game.player.swing.time > 0.26 || sinceGhost < GHOST_EVERY) return;
     sinceGhost = 0;
     ghosts.drop();
   }
@@ -455,7 +465,7 @@ export function createApp({ canvas, ui, tools = false }) {
     strike(dt);
     handle(dt);
     const paced = hitStop.update(dt);
-    trails[weapon]?.update(paced);
+    for (const trail of Object.values(trails)) trail.update(paced);
     ghosts.update(paced);
     effects.update(paced, dt);
     power.update(paced, scene());
