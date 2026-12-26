@@ -19,6 +19,8 @@ export async function createCharacterMesh(data) {
     return createInstance({
       bones: data.bones,
       order,
+      parents: data.bones.map(({ parent }) => parent),
+      rests: data.bones.map(({ pos }) => pos),
       // 骨頭在原始姿勢下都沒有旋轉，反矩陣就是反向平移
       boneInverses: data.bones.map(({ pos: [x, y, z] }) => new THREE.Matrix4().makeTranslation(-x, -y, -z)),
       geometry: createGeometry(data),
@@ -57,6 +59,7 @@ function createInstance(shared) {
   let opacity = 1;
   let flash = 0;
   const glow = new THREE.Color();
+  const tint = new THREE.Color();
   function dress() {
     if (opacity >= 1 && flash <= 0) {
       mesh.material = materials;
@@ -72,6 +75,15 @@ function createInstance(shared) {
   return {
     group,
     bones: new Map(bones.map((bone) => [bone.name, bone])),
+    influences: mesh.morphTargetInfluences,
+    // 給 crowd.js 一次畫很多位時使用
+    parts: { geometry, materials, rig: { bones, order: shared.order, parents: shared.parents, rests: shared.rests } },
+    get glow() {
+      return tint.copy(glow).multiplyScalar(flash);
+    },
+    get opacity() {
+      return opacity;
+    },
 
     setMorph(key, value) {
       const index = mesh.morphTargetDictionary?.[key];

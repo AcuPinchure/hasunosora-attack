@@ -5,7 +5,7 @@ import { createGuard, onPress } from './press.js';
 import { LANGUAGES } from './strings.js';
 
 const MODEL_URL = 'https://www.deviantart.com/mmdblackcat/art/.%3AMMD-x-Love-Live%3A.-Rummy-Nijigasaki-DOWNLOAD-1003783615';
-const LEVELS = ['test', '3f', '2f', '1f']; // 只有測試場已經做好
+const LEVELS = ['trial', '3f', '2f', '1f']; // 只有試煉已經做好
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>';
 
 // 射擊途中會突然跳出來的畫面，先不接受按鈕（毫秒）
@@ -13,7 +13,7 @@ const SUDDEN = { cleared: 500, downed: 500 };
 
 const KEYS = ['language', 'shake', 'resolution', 'shadow', 'impact', 'character', 'weapon']; // 按下就套用的設定
 
-// onSetting(key, value)：KEYS、volume、fullscreen。thumbnail() 為測試場的縮圖網址
+// onSetting(key, value)：KEYS、volume、fullscreen。thumbnail() 為試煉的縮圖網址
 export function createScreens(root, { i18n, save, send, onSetting, fullscreen, thumbnail }) {
   const { t } = i18n;
   const element = document.createElement('div');
@@ -45,10 +45,10 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
     title: () => `<div class="titles"><h1>${t('title')}</h1>${i18n.language === 'en' ? '' : `<p>Hasunosora's Attack</p>`}<div class="stack">${button('start', 'start', 'primary')}${button('openSettings', 'settings')}${button('openCredits', 'credits')}${fullscreen.available ? toggle() : ''}</div></div>`,
     levels() {
       const cards = LEVELS.map((id) => {
-        const open = id === 'test';
+        const open = id === 'trial';
         const done = save.data.cleared.includes(id);
         const picture = open ? `<span class="picture" style="background-image:url(${thumbnail()})"></span>` : `<span class="picture">${LOCK}</span>`;
-        return `<button type="button" class="level ${done ? 'done' : ''}" data-level="${id}" ${open ? 'data-action="play"' : 'disabled'}>${picture}<b>${t(`level.${id}`)}</b><small>${t(!open ? 'soon' : done ? 'done' : 'playable')}</small></button>`;
+        return `<button type="button" class="level ${done ? 'done' : ''}" data-level="${id}" ${open ? 'data-action="play"' : 'disabled'}>${picture}<b>${t(`level.${id}`)}</b><small>${t(!open ? 'soon' : done ? 'done' : id === 'trial' && save.data.best ? 'best' : 'playable', save.data)}</small></button>`;
       });
       return `<div class="wide"><h2>${t('levels')}</h2><div class="levels">${cards.join('')}</div>${button('back', 'back')}</div>`;
     },
@@ -77,7 +77,8 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
     playing: () => '',
     paused: () => menu('paused', button('resume', 'resume', 'primary'), button('restart', 'restart'), button('changeCharacter', 'changeCharacter'), button('changeWeapon', 'changeWeapon'), button('toLevels', 'levels'), button('openSettings', 'settings')),
     cleared: () => menu('cleared', button('toLevels', 'levels', 'primary'), button('keepPlaying', 'keepPlaying'), button('changeCharacter', 'changeCharacter'), button('changeWeapon', 'changeWeapon')),
-    downed: () => menu('downed', button('restart', 'retry', 'primary'), button('changeCharacter', 'changeCharacter'), button('changeWeapon', 'changeWeapon'), button('toLevels', 'levels')),
+    // detail 為這一次的成績：{ done, stage, best, fresh }
+    downed: () => menu('downed', detail?.stage ? `<div class="result"><p>${t('result', detail)}</p><p class="${detail.fresh ? 'fresh' : ''}">${detail.fresh ? t('newBest') : t('best', detail)}</p></div>` : '', button('restart', 'retry', 'primary'), button('changeCharacter', 'changeCharacter'), button('changeWeapon', 'changeWeapon'), button('toLevels', 'levels')),
   };
 
   function render() {

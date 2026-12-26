@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSave } from '../src/save.js';
 
-const DEFAULTS = { version: 1, cleared: [], language: null, volume: 0.7, shake: 'normal', resolution: 'high', shadow: 'on', weapon: 'pistol', character: 'ayumu', impact: 'on' };
+const DEFAULTS = { version: 1, cleared: [], best: 0, language: null, volume: 0.7, shake: 'normal', resolution: 'high', shadow: 'on', weapon: 'pistol', character: 'ayumu', impact: 'on' };
 function memory(text = null) {
   return { text, getItem: () => text, setItem(key, value) { this.key = key; text = this.text = value; } };
 }

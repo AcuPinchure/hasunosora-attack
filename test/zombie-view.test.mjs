@@ -22,7 +22,7 @@ function watch(mesh) {
 }
 const meshes = async (count) => Promise.all(Array.from({ length: count }, async () => watch(await makeMesh())));
 
-test('連續 200 隻出現又死亡：複本不超過 44 個，場景物件不再增加', async () => {
+test('連續 200 隻出現又死亡：複本不超過上限，場景物件不再增加', async () => {
   const scene = new THREE.Scene();
   const models = await meshes(3);
   const views = createZombieViews(scene, models);
@@ -33,30 +33,76 @@ test('連續 200 隻出現又死亡：複本不超過 44 個，場景物件不�
     if (list.length > 14) list.shift();
     views.sync(list, FRAME, 0);
     most = Math.max(most, views.count);
-    assert.equal(scene.children.filter(({ visible }) => visible).length, list.length);
+    assert.equal(views.drawn, list.length);
   }
   assert.ok(most <= 44, `${most}`);
-  assert.ok(scene.children.length <= 44, `${scene.children.length}`);
+  assert.equal(scene.children.length, 6); // 每種模型兩批：不透明的與淡入淡出中的
 });
 
 test('換掉一整批 24 隻時全部畫得出來，複本不超過上限', async () => {
   const scene = new THREE.Scene();
   const views = createZombieViews(scene, await meshes(3));
   views.sync(Array.from({ length: 24 }, (_, id) => zombieAt({ id, model: id % 3 })), FRAME, 0);
-  assert.equal(scene.children.filter(({ visible }) => visible).length, 24);
+  assert.equal(views.drawn, 24);
   views.sync(Array.from({ length: 24 }, (_, id) => zombieAt({ id: id + 100, model: 0 })), FRAME, 0);
-  assert.equal(scene.children.filter(({ visible }) => visible).length, 24);
+  assert.equal(views.drawn, 24);
   assert.ok(views.count <= 44, `${views.count}`);
 });
 
 test('凍結時染成藍色，解除後恢復', async () => {
   const scene = new THREE.Scene();
   const views = createZombieViews(scene, await meshes(1));
-  const glow = () => [scene.children[0].children[0].material].flat()[0].emissive.getHexString();
+  const glow = () => views.crowds[0].glowAt(0).getHexString();
   views.sync([zombieAt({ id: 1, state: 'held', hold: { kind: 'freeze', left: 1 } })], FRAME, 0);
   assert.notEqual(glow(), '000000');
   views.sync([zombieAt({ id: 1 })], FRAME, 0);
   assert.equal(glow(), '000000');
+});
+
+test('一次畫很多隻的骨架和 three.js 自己算的一致，換很多種姿勢都一樣', async () => {
+  const [mesh] = await meshes(1);
+  const views = createZombieViews(new THREE.Scene(), [mesh]);
+  const { rig } = mesh.parts;
+  const row = views.crowds[0].createRow();
+  const matrix = new THREE.Matrix4();
+  for (const state of ['walk', 'attack', 'stagger', 'idle', 'dying'])
+    for (const stateTime of [0.1, 0.4, 0.7]) {
+      views.sync([zombieAt({ state, stateTime, x: 2, z: -3, heading: 1.1 })], FRAME, 0);
+      views.crowds[0].pose(mesh, row);
+      mesh.group.updateMatrixWorld(true);
+      const inverse = mesh.group.matrixWorld.clone().invert();
+      rig.bones.forEach((bone, i) => {
+        const [x, y, z] = rig.rests[i];
+        matrix.copy(inverse).multiply(bone.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z)).transpose();
+        for (let n = 0; n < 12; n++) assert.ok(Math.abs(matrix.elements[n] - row[i * 12 + n]) < 1e-4, `${state} ${bone.name}`);
+      });
+    }
+});
+
+test('戰鬥中重新預熱：場上的殭屍不變，全部都在場上時也不出錯', async () => {
+  const scene = new THREE.Scene();
+  const views = createZombieViews(scene, await meshes(3));
+  for (const count of [2, 3, 7]) {
+    const list = Array.from({ length: count }, (_, id) => zombieAt({ id, model: id % 3 }));
+    views.sync(list, FRAME, 0);
+    let rendered = 0;
+    views.warm(() => rendered++);
+    assert.equal(rendered, 1);
+    assert.equal(views.drawn, count);
+    assert.equal(scene.children.length, 6);
+  }
+});
+
+test('120 隻：全部畫得出來；看不到的不畫，走進畫面就出現', async () => {
+  const views = createZombieViews(new THREE.Scene(), await meshes(3), { sees: ({ x }) => x < 100 });
+  const list = Array.from({ length: 120 }, (_, id) => zombieAt({ id, model: id % 3, x: id < 90 ? id : 200 }));
+  views.sync(list, FRAME, 0);
+  assert.equal(views.drawn, 90);
+  for (const zombie of list) zombie.x = 5;
+  views.sync(list, FRAME, 0);
+  assert.equal(views.drawn, 120);
+  views.sync([], FRAME, 0);
+  assert.equal(views.drawn, 0);
 });
 
 test('死亡：先倒地，化煙時淡出，最後回收；再出現時不透明、站著、沒有閃白', async () => {
@@ -83,9 +129,9 @@ test('死亡：先倒地，化煙時淡出，最後回收；再出現時不透�
   views.sync([zombie], FRAME, 0);
   assert.ok(mesh.looks.opacity > 0.1 && mesh.looks.opacity < 0.9);
   views.sync([], FRAME, 0);
-  assert.equal(mesh.group.visible, false);
+  assert.equal(views.drawn, 0);
   views.sync([zombieAt({ id: 2 })], FRAME, 0);
-  assert.equal(mesh.group.visible, true);
+  assert.equal(views.drawn, 1);
   assert.deepEqual([mesh.looks.opacity, mesh.looks.flash], [1, 0]);
   assert.ok(Math.abs(head() - standing) < 0.1);
 });
@@ -133,7 +179,7 @@ test('重新開始後沒有任何殭屍，也不留下停頓', async () => {
   const views = createZombieViews(new THREE.Scene(), models);
   views.sync([zombieAt()], FRAME, 0.1);
   views.reset();
-  assert.equal(models[0].group.visible, false);
+  assert.equal(views.drawn, 0);
   views.sync([zombieAt({ id: 9, x: 3 })], FRAME, 0);
   assert.equal(models[0].group.position.x, 3);
 });

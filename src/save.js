@@ -8,6 +8,7 @@ export const RESOLUTIONS = { high: 1, medium: 0.75, low: 0.5, lowest: 0.35 }; //
 
 const READ = {
   cleared: (value) => (Array.isArray(value) ? value.filter((id) => typeof id === 'string') : []),
+  best: (value) => (Number.isSafeInteger(value) && value > 0 ? value : 0), // 試煉中最多打倒幾隻
   language: (value) => (Object.hasOwn(STRINGS, value) ? value : null),
   volume: (value) => (typeof value === 'number' && value >= 0 && value <= 1 ? value : 0.7),
   shake: (value) => (Object.hasOwn(SHAKES, value) ? value : 'normal'),

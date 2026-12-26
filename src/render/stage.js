@@ -6,6 +6,7 @@ import { createShake } from './shake.js';
 const RAD = Math.PI / 180;
 const DISTANCE = 30; // 正交投影下只影響前後裁切
 const MAX_PIXEL_RATIO = 2;
+const MARGIN = 1.6; // 畫面外這麼遠的仍要畫：身體的大小、影子與鏡頭震動
 const SUN = new THREE.Vector3(-4, 9, 5);
 const SHADOW = { size: 2048, half: 11 };
 
@@ -31,6 +32,8 @@ export function createStage(canvas) {
   let framing;
   const shake = createShake();
   const nudge = new THREE.Vector3();
+  const spot = new THREE.Vector3();
+  const back = new THREE.Quaternion();
   let width = 1;
   let resolution = 1;
 
@@ -100,6 +103,12 @@ export function createStage(canvas) {
     snap({ x, z }) {
       center.set(x, framing.lookY, z);
       place();
+    },
+    // 站在這裡的人（或他的影子）是否可能出現在畫面上
+    sees({ x, z }) {
+      spot.set(x, 0.7, z).sub(camera.position).applyQuaternion(back.copy(camera.quaternion).invert());
+      const { left, right, top, bottom } = camera;
+      return spot.x > left - MARGIN && spot.x < right + MARGIN && spot.y > bottom - MARGIN && spot.y < top + MARGIN;
     },
     // 把目前的畫面存成小圖
     snapshot(w, h) {

@@ -1,5 +1,5 @@
 // 殭屍的演出：依規則中的狀態擺出姿勢。每一隻的節奏、歪頭與手的高度由 seed 決定。
-import { ZOMBIE } from '../config.js';
+import { PLAYER, TRIAL, ZOMBIE } from '../config.js';
 import { clamp01, lerp, wrap } from '../math.js';
 import { measureBody } from './body.js';
 import { zombieMorphs } from './face.js';
@@ -7,8 +7,10 @@ import { FEET_APART, foot, lerpArms, setArms, setHead, setSkirt } from './parts.
 import { curve, ease, hash, wave } from './motion.js';
 import { applyPose, blendPose } from './pose.js';
 
-const CYCLE = 0.62; // 左右各拖一步前進的距離
-const REACH = 0.16; // 著地的腳前後各伸多遠
+const CYCLE = [0.62, 1.5]; // 左右各一步前進的距離：拖著走、最快時跑起來
+const REACH = [0.16, 0.2]; // 著地的腳前後各伸多遠
+const TOP = PLAYER.speed * TRIAL.speed; // 最快的速度
+const rushOf = (speed) => clamp01((speed - ZOMBIE.speed * 1.15) / (TOP - ZOMBIE.speed * 1.15)); // 0 為拖著走，1 為全速衝過來
 const CHANGE = 0.1; // 換動作時，由目前的姿勢接過去的秒數
 const SETTLE = 0.15; // 走與停之間過渡的秒數
 
@@ -48,22 +50,23 @@ function standing(clock, body, character, more) {
   return { y: -0.03, pitch: 0, roll: 0, bones: shamble(clock, character, { energy: 0.7, lean: 0.08, droop: 0.35, ...more }), feet: still(body) };
 }
 
-// 拖著腳走：著地的腳相對身體等速往後，所以在地板上不滑動
-function walking(clock, body, character, phase) {
-  const duty = (2 * REACH) / CYCLE;
+// 拖著腳走：著地的腳相對身體等速往後，所以在地板上不滑動。rush 越大步伐越長、越往前撲，最快時兩腳會騰空
+function walking(clock, body, character, phase, rush) {
+  const [cycle, reach] = [lerp(...CYCLE, rush), lerp(...REACH, rush)];
+  const duty = (2 * reach) / cycle;
   const step = (side, since) => {
     const at = ((since % 1) + 1) % 1;
     const dragged = side === character.drag;
-    if (at < duty) return foot(side, body, { z: REACH - CYCLE * at, yaw: side * 0.12 });
+    if (at < duty) return foot(side, body, { z: reach - cycle * at, yaw: side * 0.12 });
     const u = (at - duty) / (1 - duty);
     return foot(side, body, {
-      z: lerp(-REACH, REACH, u * u * (3 - 2 * u)),
-      lift: (dragged ? 0.012 : 0.04) * Math.sin(Math.PI * u) ** 2,
-      pitch: (dragged ? 0.55 : 0.25) * Math.sin(Math.PI * u) ** 2,
+      z: lerp(-reach, reach, u * u * (3 - 2 * u)),
+      lift: lerp(dragged ? 0.012 : 0.04, 0.12, rush) * Math.sin(Math.PI * u) ** 2,
+      pitch: lerp(dragged ? 0.55 : 0.25, 0.7, rush) * Math.sin(Math.PI * u) ** 2,
       yaw: side * 0.12,
     });
   };
-  const bones = shamble(clock, character, { energy: 1, lean: 0.14 });
+  const bones = shamble(clock * (1 + 0.6 * rush), character, { energy: 1 + 0.5 * rush, lean: 0.14 + 0.2 * rush, droop: -0.12 * rush });
   const limp = wave(phase, 1);
   bones.上半身[2] += 0.07 * limp;
   return {
@@ -166,6 +169,7 @@ export function createZombieActor(mesh) {
   let clock = 0;
   let phase = 0;
   let moving = 0; // 0 為站著，1 為走路
+  let pace = 0; // 平順後的速度
   let push = Math.PI; // 受力的方向，相對於身體
   let last = null; // 上一格的位置
   let state = null;
@@ -180,7 +184,7 @@ export function createZombieActor(mesh) {
     if (HELD[state]) return HELD[state](t, clock, body, character);
     if (state === 'attack') return clawing(t, clock, body, character);
     if (state === 'stagger') return reeling(t, clock, body, character, push);
-    return blendPose(standing(clock, body, character), walking(clock, body, character, phase), moving);
+    return blendPose(standing(clock, body, character), walking(clock, body, character, phase, rushOf(pace)), moving);
   }
 
   return {
@@ -194,7 +198,7 @@ export function createZombieActor(mesh) {
       character = characterOf(zombie.seed);
       clock = zombie.seed * 40;
       phase = zombie.seed;
-      moving = 0;
+      moving = pace = 0;
       state = from = pose = last = null;
       entered = Infinity;
     },
@@ -204,20 +208,23 @@ export function createZombieActor(mesh) {
       push = wrap(heading - group.rotation.y);
     },
 
-    update(zombie, dt) {
+    // show 為 pose 時擺好姿勢；keep 只移動，沿用上一次的姿勢；hide 看不到，之後也不必接續。回傳姿勢是否換過
+    update(zombie, dt, show = 'pose') {
       group.position.set(zombie.x, 0, zombie.z);
       // 凍住：姿勢完全不變
       if (zombie.state === 'held' && zombie.hold?.kind === 'freeze' && pose) {
         entered = zombie.stateTime;
         last = { x: zombie.x, z: zombie.z };
-        return;
+        return false;
       }
       clock += dt;
       since += dt;
       const { sin, cos } = Math;
       const ahead = last && dt > 0 ? ((zombie.x - last.x) * sin(zombie.heading) + (zombie.z - last.z) * cos(zombie.heading)) / dt : 0;
       last = { x: zombie.x, z: zombie.z };
-      phase += (Math.max(0, Math.min(ahead, 2 * ZOMBIE.speed)) * dt) / CYCLE;
+      const speed = Math.max(0, Math.min(ahead, 1.2 * TOP));
+      pace += (speed - pace) * (1 - Math.exp(-8 * dt));
+      phase += (speed * dt) / lerp(...CYCLE, rushOf(pace));
       const goal = ahead > 0.3 ? 1 : 0;
       moving += Math.max(-dt / SETTLE, Math.min(dt / SETTLE, goal - moving));
 
@@ -228,13 +235,19 @@ export function createZombieActor(mesh) {
         state = kind;
       }
       entered = zombie.stateTime;
+      group.rotation.y = zombie.heading;
+      if (show === 'hide') {
+        pose = from = null;
+        return false;
+      }
+      if (show === 'keep' && pose && !from) return false;
       pose = poseOf(zombie);
       if (from && since < CHANGE) pose = blendPose(from, pose, ease(0, CHANGE, since));
       else from = null;
       pose.morphs = zombieMorphs({ state, stateTime: zombie.stateTime, clock, seed: zombie.seed });
 
-      group.rotation.y = zombie.heading;
       applyPose(mesh, pose);
+      return true;
     },
   };
 }

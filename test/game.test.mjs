@@ -114,11 +114,11 @@ test('開場先出現一批，之後由場邊補，同時不超過上限，倒�
   assert.equal(alive(), WAVE.most);
 });
 
-test('達到目標時過關一次，其餘同時化煙；慶祝時不受傷', () => {
-  const game = createGame({ weapon: 'rifle', random: seeded(4) });
-  const events = clearAll(game, WAVE.goal);
-  assert.deepEqual(game.progress, { done: WAVE.goal, total: WAVE.goal });
-  assert.equal(count(events, 'die'), WAVE.goal);
+test('有目標的關卡：達到目標時過關一次，其餘同時化煙；慶祝時不受傷', () => {
+  const game = createGame({ weapon: 'rifle', random: seeded(4), goal: 40 });
+  const events = clearAll(game, 40);
+  assert.deepEqual(game.progress, { done: 40, total: 40, stage: 1 });
+  assert.equal(count(events, 'die'), 40);
   assert.equal(count(events, 'clear'), 1);
   assert.equal(game.cleared, true);
   assert.equal(game.player.state, 'cheer');
@@ -131,17 +131,17 @@ test('達到目標時過關一次，其餘同時化煙；慶祝時不受傷', ()
 });
 
 test('留下來練習：血量補滿，殭屍持續出現，不再過關', () => {
-  const game = createGame({ weapon: 'rifle', random: seeded(4) });
-  clearAll(game, WAVE.goal);
+  const game = createGame({ weapon: 'rifle', random: seeded(4), goal: 40 });
+  clearAll(game, 40);
   run(game, ACTS.cheer + 0.5);
   game.player.hp = 10;
   game.resume();
   assert.deepEqual([game.player.state, game.player.hp], ['active', PLAYER.hp]);
   const events = [];
-  for (let i = 0; i < 40; i++) events.push(...clearAll(game, WAVE.goal + 1, 1));
+  for (let i = 0; i < 40; i++) events.push(...clearAll(game, 41, 1));
   assert.ok(count(events, 'die') > 3);
   assert.equal(count(events, 'clear'), 0);
-  assert.deepEqual(game.progress, { done: WAVE.goal, total: WAVE.goal });
+  assert.deepEqual(game.progress, { done: 40, total: 40, stage: 1 });
 });
 
 test('殭屍打中扣 10，並回報從哪個方向來', () => {

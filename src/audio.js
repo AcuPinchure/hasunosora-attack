@@ -79,6 +79,7 @@ export const SOUNDS = {
   finisher: sound(0.6, 0.85, (t, noise) => 0.9 * slide(t, 190, 38, 0.07) * fall(t, 0.2) + 0.45 * noise * fall(t, 0.03) + 0.3 * slide(t, 1500, 300, 0.09) * fall(t, 0.12)),
   overheat: sound(0.55, 0.45, (t, noise) => 0.5 * noise * fall(t, 0.16) + (t % 0.16 < 0.09 && t < 0.42 ? 0.4 * tone(t, 880) : 0)),
   // 大招：集滿、動畫（吸氣般的上升 → 睜眼的一擊），以及每一招放出的那一刻
+  stage: sound(1.3, 0.5, (t, noise) => 0.8 * slide(t, 150, 42, 0.12) * fall(t, 0.3) + 0.2 * noise * fall(t, 0.03) + 0.4 * notes(t, [[0.1, 392], [0.22, 466], [0.34, 587], [0.48, 784]], 0.3)), // 試煉升階
   charged: sound(0.7, 0.34, (t) => notes(t, [[0, 784], [0.07, 988], [0.14, 1175], [0.21, 1568]], 0.2)),
   cutin: sound(1.7, 0.8, (() => {
     const air = soft();

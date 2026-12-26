@@ -5,14 +5,14 @@ import { click, countShots, pause, play, playerOf, screenOf, skip, title, until,
 
 // 這些測試不量時間，可以同時開幾個瀏覽器
 describe('畫面', { concurrency: 3 }, () => {
-test('標題 → 選關 → 打倒 100 隻 → 過關 → 重新載入後選關顯示已過關', { skip }, async (t) => {
+test('標題 → 選關 → 達到目標 → 過關 → 重新載入後選關顯示已過關', { skip }, async (t) => {
   const { page, errors } = await title(t);
   await click(page, 'start');
   await click(page, 'play');
   await click(page, 'choose');
   await click(page, 'depart');
   await page.waitForFunction(() => window.__app.game.player.state === 'active');
-  assert.deepEqual(await winLevel(page), { done: 100, total: 100 });
+  assert.deepEqual(await winLevel(page), { done: 40, total: 40, stage: 1 });
   await until(page, 'cleared');
   await pause(600); // 剛跳出時不接受點擊
   await click(page, 'keepPlaying');
@@ -21,12 +21,12 @@ test('標題 → 選關 → 打倒 100 隻 → 過關 → 重新載入後選關�
   await page.reload();
   await until(page, 'title');
   await click(page, 'start');
-  assert.equal(await page.$eval('[data-level=test]', (card) => card.classList.contains('done')), true);
+  assert.equal(await page.$eval('[data-level=trial]', (card) => card.classList.contains('done')), true);
   assert.equal(await page.$$eval('.level:disabled', (cards) => cards.length), 3);
   assert.deepEqual(errors, []);
 });
 
-test('受傷按五次後倒下，再試一次回到滿血與 0 / 100', { skip }, async (t) => {
+test('受傷按五次後倒下，再試一次回到滿血與 0 隻', { skip }, async (t) => {
   const { page, errors } = await play(t);
   for (let i = 0; i < 5; i++) await click(page, 'hurt');
   assert.equal((await playerOf(page)).hp, 0);
@@ -34,8 +34,8 @@ test('受傷按五次後倒下，再試一次回到滿血與 0 / 100', { skip },
   await pause(600);
   await click(page, 'restart');
   assert.equal(await screenOf(page), 'playing');
-  const state = await page.evaluate(() => ({ hp: __app.game.player.hp, ...__app.game.progress, life: document.querySelector('.hp i').style.width }));
-  assert.deepEqual(state, { hp: 100, done: 0, total: 100, life: '100%' });
+  const state = await page.evaluate(() => ({ hp: __app.game.player.hp, done: __app.game.progress.done, life: document.querySelector('.hp i').style.width }));
+  assert.deepEqual(state, { hp: 100, done: 0, life: '100%' });
   assert.deepEqual(errors, []);
 });
 

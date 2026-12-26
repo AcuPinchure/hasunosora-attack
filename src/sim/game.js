@@ -6,14 +6,16 @@
 //   appear {id, x, z}　windup {id}　die {id, heading, launched}　poof {x, z}　hurt {from}　down　clear
 //   charged 集滿　power {id, heading} 發動　release {id, x, z, heading} 大招主要命中的那一刻　powerEnd {id}
 //   heart、pop、bounce、linked、smash 等各招自己的事件見 power.js
+//   stage {stage} 試煉升到第幾階
 //   downShown、clearShown 倒下與慶祝的動作做完，介面可以跳出選單
-import { ACTS, ARENA, CHARACTER_IDS, CHARGE, FACING, PLAYER, POWERS, WAVE, WEAPON_IDS, ZOMBIE } from '../config.js';
+import { ACTS, ARENA, CHARACTER_IDS, CHARGE, FACING, PLAYER, POWERS, WEAPON_IDS, ZOMBIE } from '../config.js';
 import { clamp, wrap } from '../math.js';
 import { createArena } from './arena.js';
 import { createAttacks } from './attack.js';
 import { headingOf } from './iso.js';
 import { createPlayer, movePlayer, splitFrame } from './player.js';
 import { createPower } from './power.js';
+import { stageOf } from './trial.js';
 import { createWave } from './wave.js';
 import { createWeapon } from './weapon.js';
 import { createZombies } from './zombies.js';
@@ -21,7 +23,8 @@ import { createZombies } from './zombies.js';
 const STILL = { x: 0, z: 0 };
 const MODELS = 10; // 殭屍的模型數量
 
-export function createGame({ character = CHARACTER_IDS[0], weapon: id = WEAPON_IDS[0], random = Math.random, wave = createWave({ random }) } = {}) {
+// goal 為打倒幾隻過關，不給就沒有終點
+export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weapon: id = WEAPON_IDS[0], random = Math.random, wave = createWave({ random }) } = {}) {
   const arena = createArena(ARENA);
   const player = createPlayer(ARENA.spawn);
   const weapon = createWeapon(id);
@@ -31,6 +34,7 @@ export function createGame({ character = CHARACTER_IDS[0], weapon: id = WEAPON_I
   let shown = false; // 倒下或慶祝的動作是否已經做完
   let hot = false;
   let done = 0; // 打倒了幾隻
+  let pace = stageOf(0); // 目前這一階的難度
   let charge = 0;
   let wanted = false; // 按了大招，還沒處理
   let power = null; // 進行中的大招，見 power.js
@@ -91,7 +95,10 @@ export function createGame({ character = CHARACTER_IDS[0], weapon: id = WEAPON_I
     }
     if (!killed || game.cleared || player.state !== 'active') return;
     done++;
-    if (done < WAVE.goal) return;
+    const { stage } = pace;
+    pace = stageOf(done);
+    if (pace.stage > stage) emit('stage', { stage: pace.stage });
+    if (done < game.goal) return;
     game.cleared = true;
     zombies.clear();
     emit('clear');
@@ -152,9 +159,9 @@ export function createGame({ character = CHARACTER_IDS[0], weapon: id = WEAPON_I
 
     if (player.state === 'spawn' || player.state === 'active') {
       const alive = zombies.list.filter(({ hp }) => hp > 0).length;
-      for (const at of wave.step(dt, { alive, player, arena })) zombies.add(at);
+      for (const at of wave.step(dt, { alive, player, arena, every: pace.every, most: pace.most })) zombies.add(at);
     }
-    zombies.step(dt, { player, hunting: player.state === 'active', bite });
+    zombies.step(dt, { player, hunting: player.state === 'active', bite, speed: pace.speed });
   }
 
   const game = {
@@ -164,6 +171,7 @@ export function createGame({ character = CHARACTER_IDS[0], weapon: id = WEAPON_I
     bullets: attacks.bullets,
     character,
     cleared: false,
+    goal,
 
     get charge() {
       return charge;
@@ -175,11 +183,18 @@ export function createGame({ character = CHARACTER_IDS[0], weapon: id = WEAPON_I
     get power() {
       return power?.view ?? null;
     },
+    // 測試用：直接從打倒 value 隻之後開始
+    skipTo(value) {
+      const { stage } = pace;
+      done = value;
+      pace = stageOf(done);
+      if (pace.stage > stage) emit('stage', { stage: pace.stage });
+    },
     get status() {
       return weapon.status;
     },
     get progress() {
-      return { done, total: WAVE.goal };
+      return { done, total: game.goal, stage: pace.stage };
     },
 
     step(dt, input) {

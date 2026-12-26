@@ -121,7 +121,7 @@ describe('錯誤處理', { concurrency: 3 }, () => {
     await until(page, 'cleared');
     await pause(600);
     await click(page, 'toLevels');
-    assert.equal(await page.$eval('[data-level=test]', (card) => card.classList.contains('done')), true);
+    assert.equal(await page.$eval('[data-level=trial]', (card) => card.classList.contains('done')), true);
     assert.deepEqual(errors, []);
   });
 

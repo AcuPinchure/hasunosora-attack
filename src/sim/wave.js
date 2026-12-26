@@ -36,16 +36,16 @@ export function createWave({ random }) {
   }
 
   return {
-    // 回傳這一步要出現的位置。alive 為場上活著的數量
-    step(dt, { alive, ...place }) {
+    // 回傳這一步要出現的位置。alive 為場上活著的數量，every 為幾秒一隻，most 為同時最多幾隻
+    step(dt, { alive, every = WAVE.every, most = WAVE.most, ...place }) {
       wait -= dt;
       if (!opened) {
         opened = true;
-        wait = WAVE.every;
+        wait = every;
         return opening(place);
       }
-      if (wait > 1e-9 || alive >= WAVE.most) return [];
-      wait = WAVE.every;
+      if (wait > 1e-9 || alive >= most) return [];
+      wait = every;
       return [edge(place)];
     },
     restart() {

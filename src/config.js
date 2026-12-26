@@ -96,7 +96,11 @@ export const ZOMBIE = {
   stagger: 0.15, appear: 0.4, fall: 0.6, vanish: 0.3, flight: 0.5,
 };
 // 開場 first 隻、至少離步夢 firstDistance；之後從場邊、至少離 distance，每 every 秒補一隻，同時最多 most 隻。打倒 goal 隻過關
-export const WAVE = { first: 12, firstDistance: 7, distance: 5, every: 0.25, most: 24, goal: 100 };
+export const WAVE = { first: 12, firstDistance: 7, distance: 5, every: 0.25, most: 24 };
+
+// 試煉：沒有終點，每打倒 kills 隻升一階，殭屍變快、變多，血量不變。
+// 共升 steps 次，平均地到達上限：速度為玩家的 speed 倍，出現的快慢與同時的數量為 WAVE 的 crowd 倍
+export const TRIAL = { kills: 100, steps: 10, speed: 1.5, crowd: 5 };
 
 // 集氣：full 為集滿需要的點數。造成 1 點傷害算 1 點，失去 1 HP 算 perHurt 點
 export const CHARGE = { full: 1000, perHurt: 5 };

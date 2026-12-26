@@ -1,5 +1,7 @@
 // 進入點
 import { createApp } from './app.js';
 
-const app = createApp({ canvas: document.getElementById('stage'), ui: document.getElementById('ui') });
-if (new URLSearchParams(location.search).has('test')) window.__app = app; // 供瀏覽器測試使用
+const query = new URLSearchParams(location.search);
+const test = query.has('test');
+const app = createApp({ canvas: document.getElementById('stage'), ui: document.getElementById('ui'), tools: test || query.has('debug') }); // 網址加 ?debug 會顯示測試按鈕
+if (test) window.__app = app; // 供瀏覽器測試使用

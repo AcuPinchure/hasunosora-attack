@@ -1,27 +1,33 @@
 // 殭屍的畫面：把規則中的每一隻對應到一個模型複本，消失後留著給下一隻用。
+// 模型本身不放進場景，只用來擺姿勢；由 crowd.js 把同一位成員一次畫完，淡入淡出中的是另外一批。
 import { ease } from '../anim/motion.js';
 import { createZombieActor } from '../anim/zombie.js';
 import { ZOMBIE } from '../config.js';
 import { clamp, clamp01, wrap } from '../math.js';
+import { createCrowd } from './crowd.js';
 
-const MOST = 44; // 複本的上限：場上最多 24 隻，加上同時倒下、正在消失的
+const MOST = 160; // 複本的上限：試煉最後一階同時 120 隻，加上正在倒下、消失的
+const BUSY = 40; // 畫面上超過這麼多隻時，每隻的姿勢隔一格更新一次，位置仍然每格都動
 const FROST = { amount: 0.42, color: '#3d5cff' }; // 凍結時染成藍色
 const FLASH = { seconds: 0.09, amount: 0.75 };
 const TURN = 20; // 被打飛時轉身的速度（rad/s）
 
 // meshes 依 model 編號排列，第一隻直接用原本的模型
-export function createZombieViews(scene, meshes) {
+// sees(位置) 為是否可能出現在畫面上，看不到的不擺姿勢也不畫
+export function createZombieViews(scene, meshes, { sees = () => true } = {}) {
+  const crowds = meshes.map((mesh) => createCrowd(scene, mesh));
+  const fading = meshes.map((mesh) => createCrowd(scene, mesh, { fading: true }));
+  const batches = [...crowds, ...fading];
   const free = meshes.map(() => []);
   const views = new Map(); // 殭屍的 id → 畫面
   let count = 0;
   let behind = 0; // 上一格畫面落後規則多少
+  let busy = false;
+  let tick = 0;
 
   function build(model, mesh) {
-    mesh.group.visible = false;
-    mesh.group.children[0].castShadow = true;
-    scene.add(mesh.group);
     count++;
-    return { model, mesh, actor: createZombieActor(mesh), shown: null, flash: 0 };
+    return { model, mesh, actor: createZombieActor(mesh), shown: null, flash: 0, row: crowds[model].createRow(), posed: false };
   }
   meshes.forEach((mesh, model) => free[model].push(build(model, mesh)));
 
@@ -34,7 +40,7 @@ export function createZombieViews(scene, meshes) {
     view.shown = { ...zombie };
     view.flash = 0;
     view.mesh.setFlash(0);
-    view.mesh.group.visible = true;
+    view.posed = false;
     view.actor.bind(zombie);
     views.set(zombie.id, view);
     return view;
@@ -52,7 +58,6 @@ export function createZombieViews(scene, meshes) {
   }
 
   function release(id, view) {
-    view.mesh.group.visible = false;
     free[view.model].push(view);
     views.delete(id);
   }
@@ -73,7 +78,14 @@ export function createZombieViews(scene, meshes) {
     shown.vanishing = zombie.vanishing === null ? null : Math.max(0, zombie.vanishing - lag);
   }
 
+  const draw = ({ model, mesh, row }) => (mesh.opacity < 1 ? fading : crowds)[model].add(mesh, row);
+
   return {
+    crowds,
+    // 這一格畫了幾隻
+    get drawn() {
+      return batches.reduce((sum, batch) => sum + batch.count, 0);
+    },
     get count() {
       return count;
     },
@@ -82,21 +94,33 @@ export function createZombieViews(scene, meshes) {
     sync(list, dt, lag) {
       const step = Math.max(0, dt + behind - lag);
       behind = lag;
+      tick++;
+      let near = 0;
+      for (const batch of batches) batch.begin();
       const alive = new Set(list.map(({ id }) => id));
       for (const [id, view] of views) if (!alive.has(id)) release(id, view);
       for (const zombie of list) {
         const view = views.get(zombie.id) ?? acquire(zombie);
         follow(view, zombie, step, lag);
         const { mesh, actor, shown } = view;
-        actor.update(shown, step);
+        const visible = sees(shown);
+        if (visible) near++;
+        const rest = busy && view.posed && (zombie.id + tick) % 2 === 0;
+        if (actor.update(shown, step, visible ? (rest ? 'keep' : 'pose') : 'hide')) {
+          crowds[view.model].pose(mesh, view.row);
+          view.posed = true;
+        }
+        if (!visible) view.posed = false;
         const seen = shown.state === 'appear' ? ease(0, ZOMBIE.appear, shown.stateTime) : 1;
         const opacity = seen * (shown.vanishing === null ? 1 : clamp01(1 - shown.vanishing / ZOMBIE.vanish));
         mesh.setOpacity(opacity);
-        mesh.group.children[0].castShadow = opacity > 0.5;
         if (view.flash <= 0 && zombie.hold?.kind === 'freeze') mesh.setFlash(FROST.amount, FROST.color);
         else mesh.setFlash(FLASH.amount * clamp01(view.flash / FLASH.seconds));
         view.flash = Math.max(0, view.flash - dt); // 停頓時也會退掉
+        if (visible && opacity > 0) draw(view);
       }
+      for (const batch of batches) batch.end();
+      busy = near > BUSY;
     },
 
     // 被打中：閃白，並往受力的方向仰
@@ -109,19 +133,24 @@ export function createZombieViews(scene, meshes) {
 
     // 先畫一次全部的模型，貼圖與著色器才不會等到遊戲中第一次出現時才準備而卡頓
     warm(render) {
-      const all = free.flat();
-      for (const opacity of [0.5, 1]) {
-        for (const { mesh } of all) {
-          mesh.group.visible = true;
-          mesh.setOpacity(opacity);
+      // 戰鬥中改設定時也會呼叫：只借用閒置的，加在場上的後面，畫完就拿掉
+      const spares = free.flatMap(([view]) => view ?? []);
+      const before = batches.map(({ count: shown }) => shown);
+      for (const view of spares) {
+        crowds[view.model].pose(view.mesh, view.row);
+        for (const opacity of [0.6, 1]) {
+          view.mesh.setOpacity(opacity);
+          draw(view);
         }
-        render();
       }
-      for (const { mesh } of all) mesh.group.visible = false;
+      for (const batch of batches) batch.end();
+      render();
+      batches.forEach((batch, i) => batch.trim(before[i]));
     },
 
     reset() {
       for (const [id, view] of [...views]) release(id, view);
+      for (const batch of batches) batch.trim(0);
       behind = 0;
     },
   };

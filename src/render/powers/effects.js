@@ -266,7 +266,7 @@ export const EFFECTS = {
     const mark = kit.add(new THREE.Mesh(SHAPES.star().rotateX(-Math.PI / 2), kit.glow({ color: '#ffe41c' })), 2);
     mark.visible = false;
     const shocks = createShocks(kit, 5);
-    const dizzy = kit.crowd(SHAPES.star(), 72, kit.glow({ color: '#ffd400' }), 6);
+    const dizzy = kit.crowd(SHAPES.star(), 360, kit.glow({ color: '#ffd400' }), 6);
     const trail = every(80);
     const TINTS = ['#ffe41c', '#ffffff', '#ff8fb0', '#ffd400'];
     const [size, fade] = [kit.level(0.18, 0.12), kit.level(0.02, 0.7)];
@@ -368,7 +368,7 @@ export const EFFECTS = {
       vec3 neon = mix(vec3(1.0, 0.25, 0.62), vec3(0.2, 0.75, 1.0), 0.5 + 0.5 * sin(r * 0.9 - time * 2.0));
       float bright = clamp(line * (0.65 + 0.35 * wave) + lit * 0.5, 0.0, 1.0);
       c = vec4(mix(mix(vec3(0.05, 0.03, 0.2), neon, bright), vec3(1.0), rim * 0.7), (inside * 0.62 + rim) * show);`, { grown: { value: 0 } })), 2);
-    const bolts = createBolts(kit, 40, camera);
+    const bolts = createBolts(kit, 150, camera);
     bolts.mesh.material.uniforms.pale = { value: new THREE.Color('#ff5fb4') };
     const pixels = kit.swarm(SHAPES.pixel(), 90);
     const sign = kit.add(board(), 7);
@@ -403,8 +403,12 @@ export const EFFECTS = {
         const links = [];
         const rest = [...linked];
         for (let now = rest.shift(); rest.length; ) {
-          rest.sort((a, b) => Math.hypot(a.x - now.x, a.z - now.z) - Math.hypot(b.x - now.x, b.z - now.z));
-          const next = rest.shift();
+          let [best, least] = [0, Infinity];
+          rest.forEach(({ x, z }, i) => {
+            const far = (x - now.x) ** 2 + (z - now.z) ** 2;
+            if (far < least) [best, least] = [i, far];
+          });
+          const [next] = rest.splice(best, 1);
           links.push({ from: from(now, 0.75), to: from(next, 0.75), wide: 0.085 });
           now = next;
         }
@@ -434,7 +438,7 @@ export const EFFECTS = {
       vec3 rainbow = 0.5 + 0.5 * cos(6.28 * (vec3(0.0, 0.33, 0.67) + vUv.y * 1.4 + rim + time * 0.25 + vSeed * 0.2));
       vec3 n = normalize(vNormalView); float shine = 0.85 * smoothstep(0.978, 0.988, dot(n, normalize(vec3(-0.5, 0.55, 0.62))));
       c = vec4(mix(mix(tint, rainbow, 0.45), vec3(1.0), shine + rim * 0.35), 0.2 + rim * 0.9 + shine);`, {}, { side: THREE.FrontSide });
-    const bubbles = kit.crowd(new THREE.SphereGeometry(1, 28, 20), 30, film, 6);
+    const bubbles = kit.crowd(new THREE.SphereGeometry(1, 20, 14), 120, film, 6);
     const haze = kit.add(new THREE.Mesh(diskGeometry(), kit.shader(`float r = length(vAt.xz); float n = cloud(vAt.xz * 4.0 + vec2(time * 0.3, -time * 0.2));
       c = vec4(mix(tint, vec3(0.95, 0.8, 1.0), n), smoothstep(1.0, 0.7, r) * (0.15 + 0.45 * n) * show);`)), 2);
     const letters = kit.swarm(SHAPES.zed(), 50);
@@ -570,7 +574,7 @@ export const EFFECTS = {
     const cone = new THREE.ConeGeometry(0.62, 3.2, 24, 1, true).rotateX(Math.PI).translate(0, 1.6, 0);
     const lights = kit.crowd(cone, 10, kit.shader('float facing = abs(normalize(vNormalView).z); c = vec4(mix(pale, vec3(1.0), 1.0 - vUv.y), pow(vUv.y, 1.7) * facing * 0.5 * show);'), 6);
     const lamps = kit.crowd(new THREE.CylinderGeometry(0.12, 0.16, 0.16, 12).translate(0, 0.08, 0), 10, new THREE.MeshBasicMaterial({ color: '#f4f7ff', toneMapped: false }), 0);
-    const ice = kit.crowd(SHAPES.spark(), 24, kit.glow({ color: '#ffffff' }), 6);
+    const ice = kit.crowd(SHAPES.spark(), 120, kit.glow({ color: '#ffffff' }), 6);
     const stars = kit.swarm(SHAPES.spark(), 110);
     const slash = kit.swarm(new THREE.CircleGeometry(1, 4).scale(1, 0.07, 1), 28, { order: 7, depth: false });
     const [show, twinkle] = [kit.level(0.1, 0.45), every(30)];

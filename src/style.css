@@ -184,3 +184,15 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 /* 主要命中的那一刻，一格黑白 */
 .impact canvas { filter: grayscale(1) contrast(5) brightness(0.95); }
 @media (prefers-reduced-motion: reduce) { .super, .charge kbd, .sp i { animation: none !important; } }
+
+/* 試煉：升階的提示與結算 */
+.hud .banner { left: 0; right: 0; top: calc(var(--edge-y) + 3.2em); display: grid; justify-items: center; padding: 0.2em 0; color: #fff; background: linear-gradient(90deg, transparent, rgb(38 58 110 / 0.6) 35% 65%, transparent); animation: banner 1.9s ease-out both; }
+.hud .banner[hidden] { display: none; }
+.banner b { font-size: 1.9em; line-height: 1.15; -webkit-text-stroke: 0.16em var(--navy); paint-order: stroke fill; }
+@keyframes banner { from { opacity: 0; transform: scaleY(0.2); } 9% { opacity: 1; transform: none; } 82% { opacity: 1; } to { opacity: 0; } }
+[data-cutin] .banner, .hud[inert] .banner { visibility: hidden; }
+.result { text-align: center; color: #fff; }
+.result p { margin: 0 0 0.15em; }
+.result p:first-child { font-size: 1.25em; }
+.result .fresh { color: #ffd23f; font-size: 1.2em; }
+.menu:has(.result) .result { grid-column: 1 / -1; }

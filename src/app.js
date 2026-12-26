@@ -27,7 +27,7 @@ import { createI18n, pickLanguage } from './ui/i18n.js';
 import { createScreens } from './ui/screens.js';
 import { createTouchView } from './ui/touch-view.js';
 
-const LEVEL = 'test';
+const LEVEL = 'trial';
 const KEEP = 3; // 最多留著幾位玩家角色的模型，換回來時不必重新下載
 const IMPACT = { seconds: 0.085, stop: 0.1, shake: 0.22 }; // 大招命中的那一刻：黑白畫面、停頓、震動
 const STARTS = new Set(['depart', 'restart', 'resume', 'keepPlaying']); // 會進入戰鬥的操作
@@ -97,7 +97,8 @@ async function loadCharacters(files, report, stop) {
   }
 }
 
-export function createApp({ canvas, ui }) {
+// tools 為是否顯示測試按鈕
+export function createApp({ canvas, ui, tools = false }) {
   const save = createSave(openStorage());
   const i18n = createI18n(save.data.language ?? pickLanguage(navigator.languages));
   const flow = createFlow();
@@ -105,7 +106,7 @@ export function createApp({ canvas, ui }) {
   audio.setVolume(save.data.volume);
   const touchView = createTouchView(ui);
   const cutinView = createCutinView(ui, { i18n }); // 在 HUD 下面，動畫中仍能按暫停
-  const hud = createHud(ui, { i18n });
+  const hud = createHud(ui, { i18n, tools });
   // WebGL 中斷期間不能進入戰鬥，否則遊戲會在沒有畫面時進行
   let lost = false;
   const send = (action) => {
@@ -143,7 +144,7 @@ export function createApp({ canvas, ui }) {
   const effects = createEffects(stage);
   const smoke = createSmoke(stage.scene);
   const hitStop = createHitStop();
-  stage.scene.add(createField().group, marker.group);
+  stage.scene.add(createField().group, marker.group, marker.beacon);
   const trails = { saber: createTrail(stage.scene, COLORS.ayumu), bat: createTrail(stage.scene, COLORS.ayumu, { strength: 0.85 }) };
   const models = new Map(); // 已下載的玩家角色，越後面越近用過
   let character = null; // 場上的角色。選單上選的是 save.data.character
@@ -218,6 +219,7 @@ export function createApp({ canvas, ui }) {
     trails.saber.setColor(color);
     trails.bat.setColor(`#${new Color(color).lerp(new Color('#ffffff'), 0.45).getHexString()}`);
     effects.setColor(color);
+    marker.setColor(color);
   }
 
   // 出擊前先畫過一次，發動大招的那一刻才不會卡住
@@ -324,9 +326,24 @@ export function createApp({ canvas, ui }) {
     heart: () => stage.shake.kick(0.06),
     bounce: () => stage.shake.kick(0.04),
     clear: () => save.update({ cleared: [...new Set([...save.data.cleared, LEVEL])] }), // 馬上存，不等畫面跳出
+    stage({ stage: level }) {
+      hud.announce(level);
+      stage.shake.kick(0.12);
+    },
     clearShown: () => flow.send('clearShown'),
+    down: record, // 馬上存，不等畫面跳出
     downShown: () => flow.send('downShown'),
   };
+
+  // 試煉的成績。用過測試按鈕的不算紀錄
+  let aided = false;
+  let result = null;
+  function record() {
+    const { done, stage: level } = game.progress;
+    const fresh = !aided && done > save.data.best;
+    if (fresh) save.update({ best: done });
+    result = { done, stage: level, best: save.data.best, fresh };
+  }
 
   function flash(seconds) {
     impact = seconds;
@@ -342,6 +359,7 @@ export function createApp({ canvas, ui }) {
   function clearEffects() {
     endCutin();
     flash(0);
+    hud.announce();
     power?.reset();
     pumpIn = Infinity;
     sinceWisp = 0;
@@ -355,6 +373,8 @@ export function createApp({ canvas, ui }) {
 
   function startLevel() {
     game = createGame({ character, weapon });
+    aided = false;
+    result = null;
     rehearse();
     clearEffects();
     hero.equip(weapon);
@@ -370,12 +390,12 @@ export function createApp({ canvas, ui }) {
     hero.equip('pistol'); // 標題的姿勢是為雙槍設計的
     hero.reset();
     clearEffects();
-    marker.group.visible = false;
+    marker.group.visible = marker.beacon.visible = false;
     stage.look(TITLE.view);
     stage.snap(TITLE.hero);
   }
 
-  const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof', 'charged', 'bounce', 'slashes']);
+  const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof', 'charged', 'stage', 'bounce', 'slashes']);
   const NAMED = { power: 'cutin', heart: 'heartPop', pop: 'bubblePop', linked: 'zap', windup: 'claw', die: 'zombieDie' };
   const SHOT = { pistol: ['shot', 'shell'], shotgun: ['shotgunShot'], smg: ['smgShot', 'shell'], rifle: ['rifleShot', 'shell'] };
   const soundsOf = ({ type, step, id }) => {
@@ -441,6 +461,7 @@ export function createApp({ canvas, ui }) {
     power.update(paced, scene());
     smoke.update(paced);
     marker.update(game.player, game.status);
+    marker.locate(game.player, game.zombies, stage.camera.quaternion, dt);
     if (game.player.cast) marker.group.visible = false;
     showStatus();
     stage.follow(game.player, dt);
@@ -496,7 +517,7 @@ export function createApp({ canvas, ui }) {
       const [mesh, ...others] = await loadCharacters([__MODELS__.heroes[id], ...__MODELS__.zombies], screens.progress);
       remember(id, mesh);
       cast(id);
-      zombies = createZombieViews(stage.scene, others);
+      zombies = createZombieViews(stage.scene, others, { sees: stage.sees });
       startLevel();
       zombies.warm(() => stage.render());
       // 選關畫面的縮圖：殭屍正在靠近
@@ -519,6 +540,8 @@ export function createApp({ canvas, ui }) {
 
   flow.onChange(({ screen, from, action, payload }) => {
     if (action === 'retryLoad') load();
+    // 中途離開或重來也算成績
+    if (inLevel && ((from === 'paused' && ['restart', 'toLevels'].includes(action)) || action === 'depart')) record();
     if (from === 'characters') {
       forget();
       showcase.clear();
@@ -544,7 +567,7 @@ export function createApp({ canvas, ui }) {
     cutinView.setVisible(inLevel && screen === 'playing' && Boolean(cutin?.active));
     if (game) showStatus();
     showMode();
-    screens.show(screen, payload);
+    screens.show(screen, screen === 'downed' ? result : payload);
     if (screen === 'playing' && portrait.matches) pause();
   });
   input.onMode(showMode);
@@ -554,8 +577,13 @@ export function createApp({ canvas, ui }) {
   hud.onKnockOut(() => game.knockOut());
   hud.onFill(() => {
     if (game.power || game.charge >= CHARGE.full) return;
+    aided = true;
     game.charge = CHARGE.full;
     audio.play('charged');
+  });
+  hud.onSkip(() => {
+    aided = true;
+    game.skipTo(game.progress.done + 100);
   });
   touchView.onSuper(() => input.pressPower());
   // 恢復由 three.js 處理

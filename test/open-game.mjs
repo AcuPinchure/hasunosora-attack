@@ -63,6 +63,7 @@ export const playerOf = (page) => page.evaluate(() => ({ ...window.__app.game.pl
 export const winLevel = (page) =>
   page.evaluate(() => {
     const { game, step } = window.__app;
+    game.goal = 40; // 試煉沒有終點，這裡當成一般的關卡
     for (let i = 0; i < 12000 && !game.cleared; i++) {
       game.player.hp = 100; // 站著不動也不會倒下
       const { x, z } = game.player;
