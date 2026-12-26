@@ -6,6 +6,8 @@ import http from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -14,6 +16,9 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8',
   '.woff2': 'font/woff2',
 };
+
+const compress = promisify(gzip);
+const HASHED = /\.[0-9A-Za-z]{8}\.\w+$/; // 內容一變檔名就會變，瀏覽器可以一直重用
 
 export async function serve({ root, port = 0, host = '127.0.0.1' }) {
   const base = resolve(root) + sep;
@@ -29,11 +34,15 @@ export async function serve({ root, port = 0, host = '127.0.0.1' }) {
     const file = resolve(base, '.' + (name.endsWith('/') ? `${name}index.html` : name));
     if (!file.startsWith(base)) return reject(404);
     try {
-      const body = await readFile(file);
+      let body = await readFile(file);
+      const small = extname(file) !== '.woff2' && /\bgzip\b/.test(req.headers['accept-encoding']);
+      if (small) body = await compress(body);
       res.writeHead(200, {
         'Content-Type': MIME[extname(file)] ?? 'application/octet-stream',
         'Content-Length': body.length,
-        'Cache-Control': 'no-cache',
+        'Cache-Control': HASHED.test(file) ? 'max-age=31536000, immutable' : 'no-cache',
+        Vary: 'Accept-Encoding',
+        ...(small && { 'Content-Encoding': 'gzip' }),
       });
       res.end(body);
     } catch {
