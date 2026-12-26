@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHARACTER_IDS } from '../src/config.js';
-import { click, pause, play, screenOf, skip, title, until } from './open-game.mjs';
+import { click, pause, play, screenOf, skip, title, until, winLevel } from './open-game.mjs';
 
 test('選角色：下載時顯示百分比且不能按下一步，完成後換上並記住；重新載入後只下載那一位', { skip }, async (t) => {
   let release;
@@ -109,10 +109,8 @@ test('按 E 發動：動畫播放時遊戲停住、可以暫停，再按 E 跳�
   await pause(100);
   const read = () => page.evaluate(() => ({ time: __app.game.power?.time, cut: __app.cutin.time, mark: document.documentElement.dataset.cutin ?? null }));
   const before = await read();
-  await pause(150);
-  const after = await read();
-  assert.equal(after.time, before.time); // 規則停著
-  assert.ok(after.cut > before.cut);
+  await page.waitForFunction((cut) => __app.cutin.time > cut, {}, before.cut);
+  assert.equal((await read()).time, before.time); // 規則停著
   await page.keyboard.press('Escape');
   await until(page, 'paused');
   assert.equal(await page.$eval('.cutin', ({ hidden }) => hidden), true);
@@ -197,5 +195,59 @@ test('大招進行中暫停、重新開始：動畫、特效與黑白都清掉',
   await page.waitForFunction(() => __app.power.alive() && __app.game.power?.time > 1);
   await page.evaluate(() => ['pause', 'restart'].forEach((action) => __app.flow.send(action)));
   assert.deepEqual(await clean(), none);
+  assert.deepEqual(errors, []);
+});
+
+test('過關後繼續練習：集滿時集氣條發亮、★ 可以按', { skip }, async (t) => {
+  const { page, errors } = await play(t, { width: 844, height: 390, touch: true });
+  await page.evaluate(() => (__app.game.player.safe = true));
+  await winLevel(page);
+  await until(page, 'cleared');
+  await page.evaluate(() => {
+    __app.flow.send('keepPlaying');
+    __app.game.charge = 1000;
+  });
+  await page.waitForFunction(() => __app.game.player.state === 'active');
+  await pause(150);
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('.super').disabled, document.querySelector('.hud').dataset.charge]), [false, 'ready']);
+  assert.deepEqual(errors, []);
+});
+
+test('黑白的那一格：很慢的裝置也看得到，暫停時不會留在畫面上', { skip }, async (t) => {
+  const { page } = await play(t, { character: 'setsuna' });
+  const seen = await page.evaluate(() => {
+    const { game, step, stage, cutin, flow } = window.__app;
+    stage.renderer.setAnimationLoop(null);
+    const still = { move: { x: 0, z: 0 }, aim: 0, presses: 0, held: false, auto: false };
+    const on = () => document.documentElement.classList.contains('impact');
+    game.charge = 1000;
+    step(0.1, { ...still, power: true });
+    cutin.stop();
+    let frames = 0;
+    for (let i = 0; i < 10 && !on(); i++) step(0.1, still);
+    if (on()) frames++;
+    flow.send('pause');
+    return { frames, paused: on() };
+  });
+  assert.deepEqual(seen, { frames: 1, paused: false });
+});
+
+test('發動的同一刻過關：大招已取消，不播動畫', { skip }, async (t) => {
+  const { page, errors } = await play(t);
+  const seen = await page.evaluate(() => {
+    const { game, step, stage, cutin } = window.__app;
+    stage.renderer.setAnimationLoop(null);
+    const still = { move: { x: 0, z: 0 }, aim: 0, presses: 0, held: false, auto: false };
+    game.charge = 1000;
+    const real = game.step;
+    game.step = (...args) => {
+      const events = real(...args);
+      if (events.some(({ type }) => type === 'power')) game.knockOut(); // 同一格內大招就被取消
+      return events;
+    };
+    step(1 / 60, { ...still, power: true });
+    return { power: game.power, cutin: cutin.active };
+  });
+  assert.deepEqual(seen, { power: null, cutin: false });
   assert.deepEqual(errors, []);
 });

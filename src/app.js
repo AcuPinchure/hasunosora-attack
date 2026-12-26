@@ -305,6 +305,7 @@ export function createApp({ canvas, ui }) {
       stage.shake.kick(FEEL.shakeHurt);
     },
     power({ id }) {
+      if (!game.power) return; // 同一格內就過關或倒下，大招已經取消
       cutin.start();
       cutinView.show(id, COLORS[id]);
       for (const trail of Object.values(trails)) trail.reset();
@@ -418,6 +419,7 @@ export function createApp({ canvas, ui }) {
 
   // 推進一格：規則、角色、特效都在同一格更新，按下去的下一個畫面就看得到結果
   function step(dt, sample) {
+    if (impact > 0) flash(impact - dt); // 在新的事件之前倒數，再慢的裝置也至少看得到一格
     const events = game.step(dt, sample);
     for (const { type, hand } of events) if (type === 'shot') hero.kick(hand);
     // 同一格打中很多個時，同樣的聲音只播一次
@@ -437,7 +439,6 @@ export function createApp({ canvas, ui }) {
     ghosts.update(paced);
     effects.update(paced, dt);
     power.update(paced, scene());
-    if (impact > 0) flash(impact - dt);
     smoke.update(paced);
     marker.update(game.player, game.status);
     if (game.player.cast) marker.group.visible = false;
@@ -447,7 +448,7 @@ export function createApp({ canvas, ui }) {
 
   function showStatus() {
     hud.update(game);
-    touchView.charge(game.power ? 1 : game.charge / CHARGE.full, !game.power && game.charge >= CHARGE.full && !game.cleared);
+    touchView.charge(game.power ? 1 : game.charge / CHARGE.full, !game.power && game.charge >= CHARGE.full && game.player.state === 'active');
   }
 
   // 大招的動畫。遊戲停著，再按一次大招可以跳過
@@ -538,6 +539,7 @@ export function createApp({ canvas, ui }) {
     }
     input.enabled = screen === 'playing';
     document.documentElement.dataset.screen = screen;
+    if (screen !== 'playing') flash(0);
     hud.setVisible(inLevel && screen !== 'weapons' && screen !== 'characters', screen === 'playing');
     cutinView.setVisible(inLevel && screen === 'playing' && Boolean(cutin?.active));
     if (game) showStatus();

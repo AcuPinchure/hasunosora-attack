@@ -37,8 +37,8 @@ export function createHud(root, { i18n }) {
     update({ player, progress, cleared, character, charge, power: active }) {
       // 持續型的大招進行中，藍色條顯示還剩多久
       const share = active ? (active.left === null ? 1 : active.left / (POWERS[active.id].seconds ?? 1)) : charge / CHARGE.full;
-      const ready = !active && charge >= CHARGE.full && !cleared;
-      const next = `${player.hp} ${progress.done} ${cleared} ${character} ${share.toFixed(3)} ${Boolean(active)}`;
+      const ready = !active && charge >= CHARGE.full && player.state === 'active';
+      const next = `${player.hp} ${progress.done} ${cleared} ${character} ${share.toFixed(3)} ${Boolean(active)} ${ready}`;
       if (next === shown) return;
       shown = next;
       life.style.width = `${player.hp}%`;
