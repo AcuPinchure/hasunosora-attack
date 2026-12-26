@@ -1,0 +1,17 @@
+name: hasunosora-attack
+services:
+  web:
+    image: nginx:1.28-alpine
+    container_name: hasunosora-attack
+    restart: unless-stopped
+    ports:
+      - '5757:80'
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    read_only: true
+    tmpfs: [/var/cache/nginx, /var/run]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 128m
+    logging:
+      options: { max-size: 5m, max-file: '2' }

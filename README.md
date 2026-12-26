@@ -59,6 +59,10 @@ LoveLive! 粉絲自製的 2.5D 網頁射擊遊戲，用電腦或手機的瀏覽�
 
 用手機試玩時改執行 `npm run build && node tools/serve.mjs --lan`，手機連同一個 Wi-Fi，開啟畫面上列出的網址。
 
+## 部署試玩版
+
+`deploy/deploy.sh 使用者@主機 遠端資料夾`：打包後上傳，用 Docker 的 nginx 開在 5757。更新時再執行一次即可。
+
 ## 調整手感
 
 數值都在 `src/config.js`，每一項都有說明：
