@@ -27,13 +27,15 @@ export async function title(t, options) {
 }
 
 // 開啟並進入測試場，等到可以操作
-export async function play(t, { weapon = 'pistol', ...options } = {}) {
+export async function play(t, { weapon = 'pistol', character = 'ayumu', ...options } = {}) {
   const opened = await title(t, options);
-  await opened.page.evaluate((id) => {
-    const { flow, save } = window.__app;
+  await opened.page.evaluate(async (id, who) => {
+    const { flow, save, choose } = window.__app;
     save.update({ weapon: id });
-    ['start', 'play', 'depart'].forEach((action) => flow.send(action));
-  }, weapon);
+    ['start', 'play'].forEach((action) => flow.send(action));
+    if (who !== save.data.character) await choose(who);
+    ['choose', 'depart'].forEach((action) => flow.send(action));
+  }, weapon, character);
   await opened.page.waitForFunction(() => window.__app.game.player.state === 'active', { timeout: 15000 });
   return opened;
 }
@@ -61,7 +63,8 @@ export const playerOf = (page) => page.evaluate(() => ({ ...window.__app.game.pl
 export const winLevel = (page) =>
   page.evaluate(() => {
     const { game, step } = window.__app;
-    for (let i = 0; i < 6000 && !game.cleared; i++) {
+    for (let i = 0; i < 12000 && !game.cleared; i++) {
+      game.player.hp = 100; // 站著不動也不會倒下
       const { x, z } = game.player;
       const far = (zombie) => Math.hypot(zombie.x - x, zombie.z - z);
       const [near] = game.zombies.filter(({ hp }) => hp > 0).sort((a, b) => far(a) - far(b));

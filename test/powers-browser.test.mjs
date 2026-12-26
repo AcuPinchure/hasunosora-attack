@@ -1,0 +1,59 @@
+// 12 位角色各自走完一次大招。需要 Chrome 與已轉好的角色檔。
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CHARACTER_IDS } from '../src/config.js';
+import { STRINGS } from '../src/ui/strings.js';
+import { play, skip } from './open-game.mjs';
+
+// 集滿並發動，跳過動畫，再推進規則直到大招結束。回傳看到的狀況
+const unleash = (page) =>
+  page.evaluate(() => {
+    const app = window.__app;
+    const { game, step, stage } = app;
+    stage.renderer.setAnimationLoop(null);
+    const still = { move: { x: 0, z: 0 }, aim: 0.6, presses: 0, held: false, auto: false };
+    const calls = () => {
+      stage.render();
+      return stage.renderer.info.render.calls;
+    };
+    const seen = { alive: false, most: 0, released: 0, bad: 0 };
+    game.zombies.forEach((zombie, i) => Object.assign(zombie, { x: Math.sin(i * 0.5) * (1.4 + (i % 4)), z: Math.cos(i * 0.5) * (1.4 + (i % 4)), state: 'walk' }));
+    for (let i = 0; i < 40; i++) step(1 / 60, still);
+    game.charge = 1000;
+    const { on } = app.power;
+    app.power.on = (event, now) => {
+      if (event.type === 'release') seen.released++;
+      on(event, now);
+    };
+    step(1 / 60, { ...still, power: true });
+    seen.cutin = app.cutin.active;
+    app.cutin.stop();
+    for (let i = 0; i < 60 * 12 && (game.power || i < 60 * 2.5 || app.power.alive()); i++) {
+      game.player.hp = 100;
+      step(1 / 60, still);
+      seen.alive ||= app.power.alive();
+      if (i % 10 === 0) {
+        const all = calls();
+        const { visible } = stage.scene.getObjectByName('power');
+        stage.scene.getObjectByName('power').visible = false;
+        seen.most = Math.max(seen.most, all - calls());
+        stage.scene.getObjectByName('power').visible = visible;
+      }
+      if (![game.player.x, game.player.z, ...game.zombies.flatMap(({ x, z }) => [x, z])].every(Number.isFinite)) seen.bad++;
+    }
+    return { ...seen, over: game.power === null, left: app.power.alive(), cast: game.player.cast, impact: document.documentElement.classList.contains('impact') };
+  });
+
+describe('12 位角色', { concurrency: 3 }, () => {
+  for (const id of CHARACTER_IDS)
+    test(`${id}：選角、出擊、發動大招到結束，沒有錯誤與殘留`, { skip }, async (t) => {
+      const { page, errors } = await play(t, { character: id });
+      assert.equal(await page.evaluate(() => window.__app.character), id);
+      const names = Object.values(STRINGS).map((strings) => strings[`name.${id}`]);
+      assert.ok(names.includes(await page.$eval('.hud .name', (name) => name.textContent)));
+      const { most, ...seen } = await unleash(page);
+      assert.deepEqual(seen, { alive: true, released: 1, bad: 0, cutin: true, over: true, left: false, cast: null, impact: false });
+      assert.ok(most > 0 && most <= 40, `大招多畫了 ${most} 次`);
+      assert.deepEqual(errors, []);
+    });
+});

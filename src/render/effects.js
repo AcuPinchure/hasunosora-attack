@@ -103,9 +103,10 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
   const glow = (options) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, ...options });
 
   // 曳光彈：頭在原點，往 -Z 拖出長度 1
-  const tail = new THREE.Color('#ff9d2e').lerp(new THREE.Color(color), 0.45); // 帶一點代表色
+  const tail = () => new THREE.Color('#ff9d2e').lerp(new THREE.Color(color), 0.45); // 帶一點代表色
+  const rod = new THREE.CylinderGeometry(0.026, 0.005, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5);
   const streak = merged([
-    [new THREE.CylinderGeometry(0.026, 0.005, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), tail],
+    [rod, tail()],
     [new THREE.SphereGeometry(0.034, 8, 6).scale(1, 1, 0.1), '#fff6c8'],
   ]);
   const tracers = new THREE.InstancedMesh(streak, glow({ vertexColors: true }), POOL.tracers);
@@ -126,7 +127,9 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
 
   // 劍的命中閃光：又細又長的四角星，外圈粉色、內圈白色
   const thin = (scale, z) => starGeometry(2, 0.09).scale(scale * 1.6, scale, 1).translate(0, 0, z);
-  const cuts = createSwarm(scene, merged([[thin(1, 0), color], [thin(0.72, 0.02), '#ffffff']]), glow({ vertexColors: true, depthTest: false, toneMapped: false }), POOL.cuts);
+  const outer = thin(1, 0);
+  const cut = merged([[outer, color], [thin(0.72, 0.02), '#ffffff']]);
+  const cuts = createSwarm(scene, cut, glow({ vertexColors: true, depthTest: false, toneMapped: false }), POOL.cuts);
 
   // 衝擊波：貼著地板往外擴大的圓環
   const rings = Array.from({ length: POOL.rings }, () => {
@@ -181,6 +184,17 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
     },
 
     tracers: () => shown,
+
+    // 換角色時，曳光彈與劍光跟著換成代表色
+    setColor(next) {
+      color = next;
+      for (const [geometry, part, tint] of [[streak, rod, tail()], [cut, outer, new THREE.Color(color)]]) {
+        const { color: colors } = geometry.attributes;
+        const count = part.index?.count ?? part.attributes.position.count; // 合併時代表色的部分排在最前面
+        for (let i = 0; i < count; i++) colors.setXYZ(i, tint.r, tint.g, tint.b);
+        colors.needsUpdate = true;
+      }
+    },
 
     // 霰彈槍的彈丸：從步夢的位置往前鋪滿扇形，飛到射程或牆為止
     blast(from, heading) {

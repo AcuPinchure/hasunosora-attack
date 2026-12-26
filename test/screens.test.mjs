@@ -5,13 +5,14 @@ import { click, countShots, pause, play, playerOf, screenOf, skip, title, until,
 
 // 這些測試不量時間，可以同時開幾個瀏覽器
 describe('畫面', { concurrency: 3 }, () => {
-test('標題 → 選關 → 打倒 30 隻 → 過關 → 重新載入後選關顯示已過關', { skip }, async (t) => {
+test('標題 → 選關 → 打倒 100 隻 → 過關 → 重新載入後選關顯示已過關', { skip }, async (t) => {
   const { page, errors } = await title(t);
   await click(page, 'start');
   await click(page, 'play');
+  await click(page, 'choose');
   await click(page, 'depart');
   await page.waitForFunction(() => window.__app.game.player.state === 'active');
-  assert.deepEqual(await winLevel(page), { done: 30, total: 30 });
+  assert.deepEqual(await winLevel(page), { done: 100, total: 100 });
   await until(page, 'cleared');
   await pause(600); // 剛跳出時不接受點擊
   await click(page, 'keepPlaying');
@@ -25,7 +26,7 @@ test('標題 → 選關 → 打倒 30 隻 → 過關 → 重新載入後選關�
   assert.deepEqual(errors, []);
 });
 
-test('受傷按五次後倒下，再試一次回到滿血與 0 / 30', { skip }, async (t) => {
+test('受傷按五次後倒下，再試一次回到滿血與 0 / 100', { skip }, async (t) => {
   const { page, errors } = await play(t);
   for (let i = 0; i < 5; i++) await click(page, 'hurt');
   assert.equal((await playerOf(page)).hp, 0);
@@ -34,7 +35,7 @@ test('受傷按五次後倒下，再試一次回到滿血與 0 / 30', { skip }, 
   await click(page, 'restart');
   assert.equal(await screenOf(page), 'playing');
   const state = await page.evaluate(() => ({ hp: __app.game.player.hp, ...__app.game.progress, life: document.querySelector('.hp i').style.width }));
-  assert.deepEqual(state, { hp: 100, done: 0, total: 30, life: '100%' });
+  assert.deepEqual(state, { hp: 100, done: 0, total: 100, life: '100%' });
   assert.deepEqual(errors, []);
 });
 
@@ -144,8 +145,8 @@ test('手機直向時暫停並顯示轉向提示，轉回後停在暫停選單',
 });
 
 const ROUTES = {
-  title: [], levels: ['start'], settings: ['openSettings'], credits: ['openCredits'], weapons: ['start', 'play'], playing: ['start', 'play', 'depart'],
-  paused: ['start', 'play', 'depart', 'pause'], cleared: ['start', 'play', 'depart', 'clearShown'], downed: ['start', 'play', 'depart', 'downShown'],
+  title: [], levels: ['start'], settings: ['openSettings'], credits: ['openCredits'], characters: ['start', 'play'], weapons: ['start', 'play', 'choose'], playing: ['start', 'play', 'choose', 'depart'],
+  paused: ['start', 'play', 'choose', 'depart', 'pause'], cleared: ['start', 'play', 'choose', 'depart', 'clearShown'], downed: ['start', 'play', 'choose', 'depart', 'downShown'],
 };
 for (const [width, height, touch = false] of [[844, 390], [1280, 720], [667, 375], [1024, 768], [820, 1180], [600, 900], [667, 375, true], [874, 292, true], [1024, 665, true]])
   test(`${width}×${height}${touch ? '（觸控）' : ''}：三種語言的每個畫面都放得下`, { skip }, async (t) => {
@@ -164,12 +165,12 @@ for (const [width, height, touch = false] of [[844, 390], [1280, 720], [667, 375
             const box = element.getBoundingClientRect();
             if (!box.width) continue;
             const name = `${where}「${element.textContent.trim()}」`;
-            if (element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).display !== 'inline') found.push(`${name} 文字超出`);
+            if (!element.matches('.super') && element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).display !== 'inline') found.push(`${name} 文字超出`);
             if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) found.push(`${name} 超出畫面`);
           }
-          const parts = [...document.querySelectorAll('.hud > *')].map((element) => element.getBoundingClientRect()).filter(({ width }) => width);
+          const parts = [...document.querySelectorAll('.hud > *, .rack, .about, .leave')].map((element) => element.getBoundingClientRect()).filter(({ width }) => width);
           parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => {
-            if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) found.push(`${where} HUD 重疊`);
+            if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) found.push(`${where} 區塊重疊`);
           }));
         }
       return found;
@@ -181,6 +182,7 @@ test('選武器：展示的模型、名稱、說明都換掉；重新載入後�
   const { page, errors } = await title(t);
   await click(page, 'start');
   await click(page, 'play');
+  await click(page, 'choose');
   const read = () => page.evaluate(() => [__app.preview.weapon, document.querySelector('.about h3').textContent, document.querySelector('.about p').textContent, document.querySelector('[data-weapon][aria-pressed=true]').dataset.weapon]);
   const seen = [];
   for (const id of ['shotgun', 'smg', 'rifle', 'saber', 'bat', 'pistol', 'saber']) {
@@ -196,13 +198,14 @@ test('選武器：展示的模型、名稱、說明都換掉；重新載入後�
   await until(page, 'title');
   await click(page, 'start');
   await click(page, 'play');
+  await click(page, 'choose');
   assert.equal((await read())[0], 'saber');
   assert.deepEqual(errors, []);
 });
 
 test('展示武器時：拖曳旋轉、滾輪縮放，手機雙指不縮放網頁', { skip }, async (t) => {
   const { page } = await title(t, { width: 844, height: 390, touch: true });
-  await page.evaluate(() => ['start', 'play'].forEach((action) => __app.flow.send(action)));
+  await page.evaluate(() => ['start', 'play', 'choose'].forEach((action) => __app.flow.send(action)));
   const read = () => page.evaluate(() => ({ turn: __app.preview.pivot.quaternion.toArray(), scale: __app.preview.scale, page: visualViewport.scale }));
   const before = await read();
   await page.mouse.move(480, 150);

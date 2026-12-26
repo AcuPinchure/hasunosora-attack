@@ -10,10 +10,24 @@ export function createTouchView(root) {
     <div class="stick" data-side="aim"><i></i></div>
     <button class="super" type="button" disabled>★</button>`;
   root.append(element);
+  const star = element.querySelector('.super');
+  let shown = '';
   const sticks = { move: element.querySelector('[data-side=move]'), aim: element.querySelector('[data-side=aim]') };
 
   return {
-    superButton: element.querySelector('.super'),
+    // 用 pointerdown：另一手按著搖桿時也要能按
+    onSuper: (listener) => star.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      if (!star.disabled) listener();
+    }),
+    // share 為集氣的進度；usable 為現在按了有作用
+    charge(share, usable) {
+      const next = `${share.toFixed(3)} ${usable}`;
+      if (next === shown) return;
+      shown = next;
+      star.style.setProperty('--share', share);
+      star.disabled = !usable;
+    },
     // view 同 sticks.js；沒有按住的搖桿回到樣式表中的固定位置
     update(view) {
       for (const [side, stick] of Object.entries(sticks)) {

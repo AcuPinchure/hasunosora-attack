@@ -41,6 +41,7 @@ test('第一次點擊後聲音啟用；暫停與繼續的按鈕都有完整的�
   await click(page, 'start');
   await page.waitForFunction(() => window.__app.audio.state === 'running');
   await click(page, 'play');
+  await click(page, 'choose');
   await click(page, 'depart');
   await pause(300); // 等前一個按鈕的聲音播完
   await page.evaluate(() => {
@@ -241,9 +242,9 @@ test('衝鋒槍過熱時槍口冒白煙，冷卻完停止；霰彈槍開火後�
   assert.deepEqual(errors, []);
 });
 
-test('12 隻殭屍在場：每隻含影子最多畫 4 次，全部不超過 130 次', { skip }, async (t) => {
+test('殭屍滿場（24 隻）：每隻含影子最多畫 4 次，全部不超過 170 次', { skip }, async (t) => {
   const { page, errors } = await play(t);
-  const { none, most } = await page.evaluate(() => {
+  const { none, most, count } = await page.evaluate(() => {
     const { stage, step, zombies } = window.__app;
     stage.renderer.setAnimationLoop(null);
     const still = { move: { x: 0, z: 0 }, aim: null, presses: 0, held: false, auto: false };
@@ -251,14 +252,19 @@ test('12 隻殭屍在場：每隻含影子最多畫 4 次，全部不超過 130 
       stage.render();
       return stage.renderer.info.render.calls;
     };
-    while (window.__app.game.zombies.length < 12) step(1 / 60, still);
-    for (let i = 0; i < 40; i++) step(1 / 60, still); // 等淡入完
+    const { game } = window.__app;
+    for (let i = 0; i < 60 * 5; i++) {
+      game.player.hp = 100;
+      step(1 / 60, still); // 等到補滿、淡入完
+    }
+    const count = game.zombies.length;
     const most = calls();
     zombies.reset();
-    return { none: calls(), most };
+    return { none: calls(), most, count };
   });
-  assert.ok((most - none) / 12 <= 4, `${(most - none) / 12}`);
-  assert.ok(most <= 130, `${most}`);
+  assert.equal(count, 24);
+  assert.ok((most - none) / count <= 4, `${(most - none) / count}`);
+  assert.ok(most <= 170, `${most}`);
   assert.deepEqual(errors, []);
 });
 

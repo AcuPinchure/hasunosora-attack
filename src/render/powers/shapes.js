@@ -76,17 +76,16 @@ const ball = () => {
   return merged([[new THREE.CircleGeometry(1, 32), '#ffffff'], [seam(1), '#e8506f'], [seam(-1), '#e8506f']]);
 };
 const pixel = () => merged([[new THREE.PlaneGeometry(1.5, 1.5), '#ffffff']]);
-const spot = () => polygon([[-0.16, 1], [0.16, 1], [0.85, -1], [-0.85, -1]]);
 const bubble = () => merged([[new THREE.RingGeometry(0.88, 1, 32), '#ffffff'], [new THREE.CircleGeometry(0.16, 12).translate(-0.42, 0.42, 0), '#ffffff']]);
 
 export const SHAPES = {
   star: () => star(), spark: () => star(4, 0.3), heart: () => new THREE.ShapeGeometry(heartShape(), 10), flower: () => flower(5, '#ffd23f'), daisy: () => flower(8, '#ffc93c'),
-  drop, flame, feather, leaf, note, zed, ball, pixel, spot, bubble,
+  drop, flame, feather, leaf, note, zed, ball, pixel, bubble,
   triangle: () => star(3, 0.5), circle: () => new THREE.RingGeometry(0.78, 1, 40),
 };
 
 // 代表每位角色的圖案，發動動畫中會飛出來
 export const MOTIFS = {
   ayumu: 'flower', setsuna: 'flame', ai: 'heart', kasumi: 'star', shizuku: 'drop', rina: 'pixel',
-  kanata: 'bubble', emma: 'note', karin: 'spot', shioriko: 'leaf', mia: 'ball', lanzhu: 'feather',
+  kanata: 'bubble', emma: 'note', karin: 'spark', shioriko: 'leaf', mia: 'ball', lanzhu: 'feather',
 };

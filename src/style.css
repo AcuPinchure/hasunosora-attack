@@ -83,7 +83,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .choices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5em; }
 .hint { grid-column: 1 / -1; font-size: 0.85em; }
 /* 橫放的手機高度不夠，設定改成一排兩項 */
-@media (max-height: 480px) and (min-aspect-ratio: 3/2) {
+@media (max-height: 700px) and (min-aspect-ratio: 3/2) {
   .wide:has(.settings) { width: min(98%, 54em); gap: 0.7em; }
   .settings { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); width: 100%; padding: 1em; gap: 0.7em 0.9em; }
   .settings .choices { gap: 0.3em; }
@@ -125,4 +125,62 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .rotate { position: absolute; inset: 0; display: none; place-items: center; text-align: center; font-size: 1.5em; color: #fff; background: var(--navy); pointer-events: auto; }
 @media (orientation: portrait) and (pointer: coarse) { .rotate { display: grid; } }
 /* 比 3:2 更窄的視窗，上方放不下一整排，目標改到血條下面 */
-@media (max-aspect-ratio: 3/2) { .hud .goal { left: var(--edge-x); top: calc(var(--edge-y) + 4.2em); translate: none; } }
+@media (max-aspect-ratio: 3/2) { .hud .goal { left: var(--edge-x); top: calc(var(--edge-y) + 5.2em); translate: none; } }
+
+/* 選角色：版面和選武器相同，名單排兩欄 */
+.screen[data-screen='characters'] { grid-template: auto 1fr auto / minmax(19em, 24em) 1fr auto; gap: 0.7em 1.2em; pointer-events: none; }
+.screen[data-screen='characters'] > * { pointer-events: auto; }
+.screen[data-screen='characters'] h2 { grid-column: 1 / -1; justify-self: start; color: var(--navy); -webkit-text-stroke: 0.2em #fff; paint-order: stroke fill; pointer-events: none; }
+.screen[data-screen='characters'], .screen[data-screen='characters'] * { touch-action: none; }
+.cast { grid-area: 2 / 1; grid-template-columns: 1fr 1fr; gap: 0.4em; }
+.cast .sign { min-height: 2.25em; padding: 0.2em 0.6em; border-left: 0.6em solid var(--tint); white-space: nowrap; }
+.screen[data-screen='characters'] .about { grid-area: 3 / 1 / 4 / 3; width: min(100%, 27em); box-sizing: border-box; border-left: 0.6em solid var(--tint); }
+.about .power { display: grid; line-height: 1.25; margin: 0.1em 0 0.25em; }
+.about .power small { font-size: 0.72em; opacity: 0.75; }
+.about .power span { font-size: 1.1em; }
+.about .fetching { color: #b9480f; }
+.about .trouble { color: #b3203a; }
+.leave .sign:disabled { opacity: 0.45; cursor: default; }
+[data-screen='characters'] canvas { cursor: grab; }
+
+/* 很矮的手機：名單改三欄 */
+@media (max-height: 340px) {
+  .screen[data-screen='characters'] { grid-template-columns: 32em 1fr auto; gap: 0.35em 1em; }
+  .cast { grid-template-columns: repeat(3, 1fr); gap: 0.3em; }
+  .cast .sign { min-height: 2em; }
+  .menu:has(> :nth-child(6)) { grid-template-columns: 1fr 1fr; width: 28em; }
+  .menu h2 { grid-column: 1 / -1; }
+}
+
+/* 集氣 */
+.charge { display: flex; align-items: center; gap: 0.45em; }
+.charge .sp { flex: 0 0 78%; }
+.charge kbd { visibility: hidden; font: inherit; font-size: 0.95em; line-height: 1.35; padding: 0 0.5em; background: #fff; border: 0.13em solid var(--navy); border-radius: 0.35em; }
+.hud[data-charge='ready'] .sp i { background: linear-gradient(90deg, #3b8ef0, #7be3ff, #3b8ef0) 0 / 200% 100%; animation: flow 1s linear infinite; }
+.hud[data-charge='ready'] .sp { box-shadow: 0 0 0.7em 0.15em #58c8ff; }
+.hud[data-charge='active'] .sp i { background: #ff5fb4; transition: none; }
+[data-mode='desktop'] .hud[data-charge='ready'] kbd { visibility: visible; animation: nudge 0.8s ease-in-out infinite; }
+@keyframes flow { to { background-position: -200% 0; } }
+@keyframes nudge { 50% { transform: translateY(-0.18em); } }
+.super::before { content: ''; position: absolute; inset: -9px; border-radius: 50%; background: conic-gradient(#3b8ef0 calc(var(--share, 0) * 1turn), rgb(255 255 255 / 0.55) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); }
+.super:not(:disabled) { background: #ffd23f; color: #fff; -webkit-text-stroke: 3px var(--navy); paint-order: stroke fill; opacity: 1; box-shadow: 0 0 18px 5px #58c8ff; animation: beat 0.9s ease-in-out infinite; }
+@keyframes beat { 50% { transform: scale(1.1); } }
+
+/* 發動大招的動畫：黑邊、招式名 */
+.cutin { position: absolute; inset: 0; overflow: hidden; }
+.cutin::before, .cutin::after { content: ''; position: absolute; left: 0; right: 0; height: 11.5%; background: #05040c; animation: bar 0.18s ease-out both; }
+.cutin::before { top: 0; --from: -100%; }
+.cutin::after { bottom: 0; --from: 100%; }
+@keyframes bar { from { transform: translateY(var(--from)); } }
+.shout { position: absolute; left: 0; right: 0; bottom: 15%; padding-left: max(4vw, env(safe-area-inset-left)); transform: rotate(-3deg); transform-origin: left bottom; visibility: hidden; }
+.shout p { font-size: min(13vh, calc(88vw / var(--letters))); line-height: 1.1; white-space: nowrap; color: var(--tint); -webkit-text-stroke: 0.2em #fff; paint-order: stroke fill; filter: drop-shadow(0.06em 0.07em 0 #1a0b4a); }
+.shout small { display: inline-block; padding: 0.05em 0.8em; font-size: 1.15em; color: #fff; background: #1a0b4a; }
+.named .shout { visibility: visible; animation: shout 0.2s cubic-bezier(0.2, 1.6, 0.5, 1) both; }
+@keyframes shout { from { opacity: 0; transform: rotate(-3deg) translateX(12%) scale(1.5); } }
+.cutin .skip { position: absolute; right: max(3vw, env(safe-area-inset-right)); bottom: 3.5%; font-style: normal; font-size: 0.85em; color: rgb(255 255 255 / 0.7); }
+[data-cutin='grey'] canvas { filter: grayscale(1); }
+[data-cutin] :is(.status, .goal, .stick, .hud .small) { visibility: hidden; }
+[data-cutin] .super { opacity: 0.25; animation: none; }
+/* 主要命中的那一刻，一格黑白 */
+.impact canvas { filter: grayscale(1) contrast(5) brightness(0.95); }
+@media (prefers-reduced-motion: reduce) { .super, .charge kbd, .sp i { animation: none !important; } }

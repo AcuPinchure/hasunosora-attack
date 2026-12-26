@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { POWERS } from '../src/config.js';
 import { createAudio, SOUNDS } from '../src/audio.js';
 
 // 假的 AudioContext：記錄正在播放的聲音
@@ -64,7 +65,8 @@ test('每種聲音都算得出來：有聲音、不爆音、結尾歸零', () =>
     assert.ok(peak > 0.1 && peak <= 1, `${name} ${peak}`);
     assert.ok(Math.abs(data.at(-1)) < 0.02, name);
   }
-  assert.deepEqual(Object.keys(SOUNDS).sort(), ['batHit', 'batSwing', 'button', 'claw', 'clear', 'down', 'finisher', 'hurt', 'overheat', 'poof', 'pump', 'rifleShot', 'saberHit', 'saberSwing', 'shell', 'shot', 'shotgunShot', 'smgShot', 'zombieDie', 'zombieHit']);
+  const powers = Object.keys(POWERS).map((id) => `power_${id}`);
+  assert.deepEqual(Object.keys(SOUNDS).sort(), ['batHit', 'batSwing', 'button', 'claw', 'clear', 'down', 'finisher', 'hurt', 'overheat', 'poof', 'pump', 'rifleShot', 'saberHit', 'saberSwing', 'shell', 'shot', 'shotgunShot', 'smgShot', 'zombieDie', 'zombieHit', 'charged', 'cutin', 'wind', 'heartPop', 'bubblePop', 'bounce', 'slashes', 'zap', ...powers].sort());
   assert.ok(SOUNDS.shot.seconds <= 0.2);
 });
 

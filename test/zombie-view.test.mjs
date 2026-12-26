@@ -22,7 +22,7 @@ function watch(mesh) {
 }
 const meshes = async (count) => Promise.all(Array.from({ length: count }, async () => watch(await makeMesh())));
 
-test('連續 200 隻出現又死亡：複本不超過 24 個，場景物件不再增加', async () => {
+test('連續 200 隻出現又死亡：複本不超過 44 個，場景物件不再增加', async () => {
   const scene = new THREE.Scene();
   const models = await meshes(3);
   const views = createZombieViews(scene, models);
@@ -35,8 +35,28 @@ test('連續 200 隻出現又死亡：複本不超過 24 個，場景物件不�
     most = Math.max(most, views.count);
     assert.equal(scene.children.filter(({ visible }) => visible).length, list.length);
   }
-  assert.ok(most <= 24, `${most}`);
-  assert.ok(scene.children.length <= 24, `${scene.children.length}`);
+  assert.ok(most <= 44, `${most}`);
+  assert.ok(scene.children.length <= 44, `${scene.children.length}`);
+});
+
+test('換掉一整批 24 隻時全部畫得出來，複本不超過上限', async () => {
+  const scene = new THREE.Scene();
+  const views = createZombieViews(scene, await meshes(3));
+  views.sync(Array.from({ length: 24 }, (_, id) => zombieAt({ id, model: id % 3 })), FRAME, 0);
+  assert.equal(scene.children.filter(({ visible }) => visible).length, 24);
+  views.sync(Array.from({ length: 24 }, (_, id) => zombieAt({ id: id + 100, model: 0 })), FRAME, 0);
+  assert.equal(scene.children.filter(({ visible }) => visible).length, 24);
+  assert.ok(views.count <= 44, `${views.count}`);
+});
+
+test('凍結時染成藍色，解除後恢復', async () => {
+  const scene = new THREE.Scene();
+  const views = createZombieViews(scene, await meshes(1));
+  const glow = () => [scene.children[0].children[0].material].flat()[0].emissive.getHexString();
+  views.sync([zombieAt({ id: 1, state: 'held', hold: { kind: 'freeze', left: 1 } })], FRAME, 0);
+  assert.notEqual(glow(), '000000');
+  views.sync([zombieAt({ id: 1 })], FRAME, 0);
+  assert.equal(glow(), '000000');
 });
 
 test('死亡：先倒地，化煙時淡出，最後回收；再出現時不透明、站著、沒有閃白', async () => {

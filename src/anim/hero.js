@@ -154,6 +154,12 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
     // 槍口（近戰為刀身末端）目前的世界座標
     muzzle: (hand) => (guns[hand].muzzle ?? guns[hand].blade.to).getWorldPosition(new THREE.Vector3()),
 
+    // 連同模型一起釋放
+    dispose() {
+      detach(mesh);
+      mesh.dispose();
+    },
+
     // 骨頭目前的世界座標，給握在手上的道具與特效使用
     bone: (name) => mesh.bones.get(name).getWorldPosition(new THREE.Vector3()),
 

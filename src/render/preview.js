@@ -29,7 +29,7 @@ const RIGHT = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const turn = new THREE.Quaternion();
 
-function createBackdrop() {
+export function createBackdrop() {
   // 由上而下的漸層。不受光照影響
   const geometry = new THREE.PlaneGeometry(40, 16, 1, 1);
   const [top, bottom] = [new THREE.Color('#e9f2fc'), new THREE.Color('#9fbde0')];

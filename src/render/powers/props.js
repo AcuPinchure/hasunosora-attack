@@ -214,7 +214,7 @@ export function mask() {
     shape.moveTo(0, 0.42);
     shape.bezierCurveTo(0.3, 0.46, 0.44, 0.25, 0.42, 0.02);
     shape.bezierCurveTo(0.4, -0.25, 0.18, -0.42, 0, -0.44);
-    for (const [x, y] of [[0.03, -0.3], [-0.03, -0.16], [0.04, -0.02], [-0.03, 0.14], [0.03, 0.28]]) shape.lineTo(x, y);
+    for (const [x, y] of [[0.03, -0.3], [-0.03, -0.16], [0.04, -0.02], [-0.03, 0.14], [0.03, 0.28]]) shape.lineTo(side * x, y); // 兩半的裂縫剛好相合
     const eye = new THREE.Path();
     eye.moveTo(0.1, 0.02);
     eye.quadraticCurveTo(0.21, 0.12, 0.33, 0.02);

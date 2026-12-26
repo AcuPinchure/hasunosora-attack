@@ -28,7 +28,8 @@ export function createTrail(scene, color, { strength = 1 } = {}) {
   mesh.renderOrder = 5;
   scene.add(mesh);
 
-  const shades = BANDS.map(([, white]) => new THREE.Color(color).offsetHSL(0, 0.2, -0.1).lerp(new THREE.Color('#ffffff'), white)); // 地板很亮，顏色要濃一點才看得見
+  const shadesOf = (value) => BANDS.map(([, white]) => new THREE.Color(value).offsetHSL(0, 0.2, -0.1).lerp(new THREE.Color('#ffffff'), white)); // 地板很亮，顏色要濃一點才看得見
+  let shades = shadesOf(color);
   const samples = []; // { from, to, age, first }，舊的在前
   let first = true;
 
@@ -60,6 +61,10 @@ export function createTrail(scene, color, { strength = 1 } = {}) {
   }
 
   return {
+    setColor(value) {
+      shades = shadesOf(value);
+    },
+
     // 新的一擊，不和之前的相連
     begin() {
       first = true;
@@ -170,6 +175,13 @@ export function createGhosts(scene, source, color, away = new THREE.Vector3()) {
     },
     reset() {
       for (const { mesh } of list) mesh.visible = false;
+    },
+    dispose() {
+      for (const { mesh, material } of list) {
+        mesh.removeFromParent();
+        mesh.skeleton.dispose();
+        material.dispose();
+      }
     },
     alive: () => list.filter(({ mesh }) => mesh.visible).length,
   };

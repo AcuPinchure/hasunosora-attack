@@ -78,9 +78,53 @@ export const SOUNDS = {
   // 第三擊：低音往下重重一沉
   finisher: sound(0.6, 0.85, (t, noise) => 0.9 * slide(t, 190, 38, 0.07) * fall(t, 0.2) + 0.45 * noise * fall(t, 0.03) + 0.3 * slide(t, 1500, 300, 0.09) * fall(t, 0.12)),
   overheat: sound(0.55, 0.45, (t, noise) => 0.5 * noise * fall(t, 0.16) + (t % 0.16 < 0.09 && t < 0.42 ? 0.4 * tone(t, 880) : 0)),
+  // 大招：集滿、動畫（吸氣般的上升 → 睜眼的一擊），以及每一招放出的那一刻
+  charged: sound(0.7, 0.34, (t) => notes(t, [[0, 784], [0.07, 988], [0.14, 1175], [0.21, 1568]], 0.2)),
+  cutin: sound(1.7, 0.8, (() => {
+    const air = soft();
+    return (t, noise) => {
+      const rise = t < 0.62 ? (t / 0.62) ** 2 * (0.35 * slide(t, 130, 900, 0.6) + 1.1 * air(t, noise, 0.25)) : 0;
+      const hit = t < 0.62 ? 0 : 0.8 * slide(t - 0.62, 260, 46, 0.05) * fall(t - 0.62, 0.22) + 0.5 * noise * fall(t - 0.62, 0.04);
+      const pose = t < 0.98 ? 0 : 0.3 * notes(t - 0.98, [[0, 659], [0, 988], [0.06, 1319], [0.12, 1976]], 0.22);
+      return rise + hit + pose;
+    };
+  })()),
+  power_ayumu: sound(1.6, 0.55, (t, noise) => Math.min(1, t / 0.03) * Math.min(1, (1.55 - t) / 0.2) * (0.35 * Math.sign(tone(t, 110)) * 0.5 + 0.4 * tone(t, 440 + 12 * tone(t, 9)) + 0.3 * tone(t, 662) + 0.18 * noise) + 0.8 * slide(t, 700, 60, 0.06) * fall(t, 0.14)),
+  power_setsuna: sound(1, 1, (() => {
+    const air = soft();
+    return (t, noise) => 3 * air(t, noise, 0.12) * Math.min(1, t / 0.03) * fall(t, 0.28) + 0.9 * slide(t, 200, 36, 0.1) * fall(t, 0.24);
+  })()),
+  power_ai: sound(0.4, 0.45, (t) => slide(t, 500, 1300, 0.08) * fall(t, 0.12) + 0.4 * tone(t, 1760) * fall(t, 0.08)),
+  power_kasumi: sound(1, 0.9, (t, noise) => 0.95 * slide(t, 170, 34, 0.08) * fall(t, 0.26) + 0.6 * noise * fall(t, 0.035) + 0.28 * notes(t, [[0.04, 1568], [0.1, 2093], [0.16, 2637]], 0.16)),
+  power_shizuku: sound(1, 1, (() => {
+    const air = soft();
+    return (t, noise) => 2.8 * air(t, noise, 0.3) * Math.min(1, t / 0.09) * fall(t, 0.24) + 0.4 * slide(t, 280, 760, 0.12) * fall(t, 0.1) + 0.2 * tone(t, 900 + 500 * tone(t, 17)) * fall(t, 0.16);
+  })()),
+  power_rina: sound(0.8, 0.36, (t) => Math.sign(tone(t, [330, 494, 659, 988, 1319][Math.min(4, Math.floor(t / 0.07))])) * 0.5 * fall(Math.max(0, t - 0.28), 0.14) + 0.3 * tone(t, 1976) * fall(t, 0.2)),
+  power_kanata: sound(1.2, 0.36, (t) => notes(t, [[0, 1319], [0.12, 988], [0.24, 784], [0.4, 659]], 0.3)),
+  power_emma: sound(1.6, 0.32, (t) => notes(t, [[0, 392], [0.1, 494], [0.2, 587], [0.32, 784], [0.32, 988]], 0.45)),
+  power_karin: sound(1, 0.4, (t, noise) => notes(t, [[0, 1175], [0.05, 1568], [0.1, 2349]], 0.24) + 0.5 * slide(t, 180, 60, 0.08) * fall(t, 0.2) + 0.25 * noise * fall(t, 0.02)),
+  power_shioriko: sound(1, 1, (() => {
+    const air = soft();
+    return (t, noise) => 2.8 * air(t, noise, 0.2) * Math.min(1, t / 0.02) * fall(t, 0.22) + 0.6 * slide(t, 420, 60, 0.07) * fall(t, 0.2) + 0.25 * notes(t, [[0, 1175], [0.09, 1760]], 0.2);
+  })()),
+  power_mia: sound(0.7, 1, (t, noise) => 0.8 * noise * fall(t, 0.008) + 0.9 * slide(t, 300, 60, 0.03) * fall(t, 0.13) + 0.6 * (tone(t, 760) + 0.5 * tone(t, 1340)) * fall(t, 0.05)),
+  power_lanzhu: sound(1.3, 0.42, (() => {
+    const air = soft();
+    return (t, noise) => notes(t, [[0, 587], [0.08, 880], [0.16, 1175], [0.26, 1760]], 0.32) + 1.6 * air(t, noise, 0.3) * Math.sin(Math.PI * Math.min(1, t / 0.4));
+  })()),
+  wind: sound(2.1, 0.8, (() => {
+    const air = soft();
+    return (t, noise) => 2.4 * air(t, noise, 0.1 + 0.12 * (t / 2.1)) * Math.min(1, t / 0.3) * Math.min(1, (2.1 - t) / 0.15) * (0.75 + 0.25 * tone(t, 3 + t * 1.5));
+  })()),
+  heartPop: sound(0.3, 0.6, (t, noise) => slide(t, 420, 1100, 0.03) * fall(t, 0.06) + 0.5 * slide(t, 200, 70, 0.03) * fall(t, 0.08) + 0.3 * noise * fall(t, 0.01)),
+  bubblePop: sound(0.2, 0.5, (t, noise) => slide(t, 380, 1500, 0.025) * fall(t, 0.035) + 0.4 * noise * fall(t, 0.008)),
+  bounce: sound(0.2, 0.6, (t, noise) => 0.7 * slide(t, 520, 210, 0.03) * fall(t, 0.05) + 0.4 * noise * fall(t, 0.007)),
+  slashes: sound(0.8, 0.7, (t, noise) => [0, 0.08, 0.16, 0.24].reduce((sum, at) => (t < at ? sum : sum + 0.45 * noise * fall(t - at, 0.02) + 0.35 * slide(t - at, 3000, 900, 0.03) * fall(t - at, 0.07)), 0) + 0.5 * slide(t, 160, 45, 0.08) * fall(t, 0.2)),
+  zap: sound(0.16, 0.32, (t, noise) => Math.sign(tone(t, 160 + 900 * fall(t, 0.03))) * noise * fall(t, 0.045)),
   button: sound(0.09, 0.4, (t) => slide(t, 700, 980, 0.02) * fall(t, 0.022)),
 };
-const VARY = { shot: 0.06, shotgunShot: 0.05, smgShot: 0.07, rifleShot: 0.05, pump: 0.04, shell: 0.12, zombieHit: 0.08, zombieDie: 0.14, poof: 0.08, claw: 0.12, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06 }; // 每次播放的音高隨機變化，連射才不單調
+const VARY = { shot: 0.06, shotgunShot: 0.05, smgShot: 0.07, rifleShot: 0.05, pump: 0.04, shell: 0.12, zombieHit: 0.08, zombieDie: 0.14, poof: 0.08, claw: 0.12, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06, heartPop: 0.1, bubblePop: 0.2, bounce: 0.1, zap: 0.15 }; // 每次播放的音高隨機變化，連射才不單調
 
 export function createAudio(makeContext) {
   let context = null;

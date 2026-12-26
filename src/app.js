@@ -1,22 +1,26 @@
 // 載入素材、主迴圈，並把流程、規則、畫面與輸入接起來。
-import { Vector3 } from 'three';
+import { Color, Vector3 } from 'three';
 import { createHero } from './anim/hero.js';
 import { createAudio } from './audio.js';
 import { decodeChar } from './char-format.js';
-import { ARENA, COLORS, FEEL, MAX_FRAME, PUMP, WEAPON, WEAPONS } from './config.js';
+import { ARENA, CHARGE, COLORS, FEEL, MAX_FRAME, PUMP, WEAPON, WEAPONS } from './config.js';
 import { createFlow, escapeAction } from './flow.js';
 import { createInput } from './input/input.js';
 import { createCharacterMesh } from './render/character.js';
+import { CUTIN, createCutin } from './render/cutin.js';
 import { createEffects, createHitStop } from './render/effects.js';
 import { createField } from './render/field.js';
 import { createMarker } from './render/marker.js';
+import { createPowerEffects } from './render/powers/index.js';
 import { createOrbitInput, createPreview } from './render/preview.js';
+import { createShowcase } from './render/showcase.js';
 import { createSmoke } from './render/smoke.js';
 import { createStage } from './render/stage.js';
 import { createGhosts, createTrail } from './render/trail.js';
 import { createZombieViews } from './render/zombie-view.js';
 import { RESOLUTIONS, SHAKES, createSave } from './save.js';
 import { createGame } from './sim/game.js';
+import { createCutinView } from './ui/cutin-view.js';
 import { createFullscreen } from './ui/fullscreen.js';
 import { createHud } from './ui/hud.js';
 import { createI18n, pickLanguage } from './ui/i18n.js';
@@ -24,8 +28,10 @@ import { createScreens } from './ui/screens.js';
 import { createTouchView } from './ui/touch-view.js';
 
 const LEVEL = 'test';
+const KEEP = 3; // 最多留著幾位玩家角色的模型，換回來時不必重新下載
+const IMPACT = { seconds: 0.085, stop: 0.1, shake: 0.22 }; // 大招命中的那一刻：黑白畫面、停頓、震動
 const STARTS = new Set(['depart', 'restart', 'resume', 'keepPlaying']); // 會進入戰鬥的操作
-// 標題畫面：步夢站在牆角前面，鏡頭拉近放低，人物在畫面右側
+// 標題畫面：主角站在牆角前面，鏡頭拉近放低，人物在畫面右側
 const CORNER = -ARENA.size / 2 + 2.6;
 const TITLE = { hero: { x: CORNER, z: CORNER, vx: 0, vz: 0, aim: Math.PI / 4 - 0.35, state: 'title' }, view: { height: 2.15, pitchDeg: 9, lookY: 0.76, shift: 0.2 } };
 
@@ -61,10 +67,11 @@ async function download({ url, size }, report, signal) {
   return bytes.buffer;
 }
 
-// 同時下載全部的模型並建好，report 為整體的百分比。任何一個失敗就全部取消，之後可以重來
-async function loadCharacters(files, report) {
+// 同時下載全部的模型並建好，report 為整體的百分比。任何一個失敗（或被 stop 中斷）就全部取消，之後可以重來
+async function loadCharacters(files, report, stop) {
   const total = files.reduce((sum, { size }) => sum + size, 0);
   const cancel = new AbortController();
+  stop?.addEventListener('abort', () => cancel.abort());
   const made = [];
   let received = 0;
   const progress = (more) => {
@@ -97,10 +104,12 @@ export function createApp({ canvas, ui }) {
   const audio = createAudio(() => new AudioContext({ latencyHint: 'interactive' }));
   audio.setVolume(save.data.volume);
   const touchView = createTouchView(ui);
+  const cutinView = createCutinView(ui, { i18n }); // 在 HUD 下面，動畫中仍能按暫停
   const hud = createHud(ui, { i18n });
   // WebGL 中斷期間不能進入戰鬥，否則遊戲會在沒有畫面時進行
   let lost = false;
   const send = (action) => {
+    if (action === 'choose' && fetching) return; // 還沒下載完
     if (!lost || !STARTS.has(action)) flow.send(action);
   };
   // 先換畫面再播放：進入暫停會停掉所有聲音，按鈕的音效要留著
@@ -126,17 +135,24 @@ export function createApp({ canvas, ui }) {
   stage.setShadow(save.data.shadow === 'on');
 
   const preview = createPreview(stage.renderer);
-  const orbit = createOrbitInput(canvas, preview);
+  const showcase = createShowcase(stage.renderer);
+  // 展示武器或角色時，拖曳轉動的是畫面上的那一個
+  const onShow = () => (flow.screen === 'characters' ? showcase : preview);
+  const orbit = createOrbitInput(canvas, { rotate: (...by) => onShow().rotate(...by), zoom: (by) => onShow().zoom(by) });
   const marker = createMarker();
   const effects = createEffects(stage);
   const smoke = createSmoke(stage.scene);
   const hitStop = createHitStop();
   stage.scene.add(createField().group, marker.group);
-  // 光劍用代表色，球棒是偏白的風切
-  const trails = { saber: createTrail(stage.scene, COLORS.ayumu), bat: createTrail(stage.scene, '#f7b7c6', { strength: 0.85 }) };
+  const trails = { saber: createTrail(stage.scene, COLORS.ayumu), bat: createTrail(stage.scene, COLORS.ayumu, { strength: 0.85 }) };
+  const models = new Map(); // 已下載的玩家角色，越後面越近用過
+  let character = null; // 場上的角色。選單上選的是 save.data.character
   let ghosts = null;
   let zombies = null;
   let hero = null;
+  let power = null; // 大招的特效與動畫，出擊時才準備
+  let cutin = null;
+  let impact = 0; // 黑白畫面還要多久
   let game = null;
   let titleTime = 0;
   let inLevel = false;
@@ -146,6 +162,11 @@ export function createApp({ canvas, ui }) {
   input.enabled = false;
 
   function applySetting(key, value) {
+    if (key === 'character') {
+      audio.play('button');
+      choose(value);
+      return;
+    }
     if (key === 'fullscreen') {
       audio.play('button');
       fullscreen.set(value === 'on');
@@ -155,13 +176,95 @@ export function createApp({ canvas, ui }) {
     if (key === 'language') i18n.set(value);
     if (key === 'volume') audio.setVolume(value);
     else audio.play('button');
-    if (key === 'weapon') preview.show(value, COLORS.ayumu);
+    if (key === 'weapon') preview.show(value, COLORS[save.data.character]);
     if (key === 'shake') stage.shake.scale = SHAKES[value];
     if (key === 'resolution') stage.setResolution(RESOLUTIONS[value]);
     if (key === 'shadow') {
       stage.setShadow(value === 'on');
       zombies.warm(() => stage.render()); // 現在就重新編譯，回到戰鬥時才不會卡一下
     }
+  }
+
+  // ---- 玩家角色 ----
+
+  const remember = (id, mesh) => {
+    models.delete(id);
+    models.set(id, mesh);
+    // 場上與選好的那兩位不能丟掉
+    for (const old of [...models.keys()]) {
+      if (models.size <= KEEP) break;
+      if (old === character || old === save.data.character || old === id) continue;
+      models.get(old).dispose();
+      models.delete(old);
+    }
+  };
+
+  // 換上場的角色：模型、殘影與所有代表色
+  function cast(id) {
+    if (character === id) return;
+    ghosts?.dispose();
+    power?.dispose();
+    cutin?.dispose();
+    hero?.dispose();
+    power = cutin = null;
+    character = id;
+    const mesh = models.get(id).clone();
+    mesh.group.children[0].castShadow = true;
+    const color = COLORS[id];
+    hero = createHero(mesh, { color });
+    stage.scene.add(hero.group);
+    ghosts = createGhosts(stage.scene, mesh, color, stage.camera.getWorldDirection(new Vector3()));
+    // 光劍用代表色，球棒是偏白的風切
+    trails.saber.setColor(color);
+    trails.bat.setColor(`#${new Color(color).lerp(new Color('#ffffff'), 0.45).getHexString()}`);
+    effects.setColor(color);
+  }
+
+  // 出擊前先畫過一次，發動大招的那一刻才不會卡住
+  function rehearse() {
+    if (power) return;
+    const color = COLORS[character];
+    power = createPowerEffects({ scene: stage.scene, camera: stage.camera, id: character, color });
+    power.warm(() => stage.render());
+    cutin = createCutin(stage.renderer, models.get(character), { id: character, color });
+    cutin.warm();
+  }
+
+  // 選角色：沒下載過的先下載，完成後才算選定；途中可以改選別位
+  let fetching = null; // { id, stop }
+  function display() {
+    const id = save.data.character;
+    showcase.show(id, models.get(id), { color: COLORS[id], weapon: save.data.weapon });
+  }
+  function forget() {
+    fetching?.stop.abort();
+    fetching = null;
+    screens.picking(null);
+  }
+  async function choose(id) {
+    if (fetching?.id === id) return;
+    forget();
+    if (!models.has(id)) {
+      const mine = (fetching = { id, stop: new AbortController() });
+      const report = (percent) => fetching === mine && screens.picking({ id, percent });
+      report(0);
+      try {
+        const [mesh] = await loadCharacters([__MODELS__.heroes[id]], report, mine.stop.signal);
+        if (fetching !== mine) return mesh.dispose();
+        remember(id, mesh);
+      } catch (error) {
+        if (fetching !== mine) return;
+        console.warn(error);
+        fetching = null;
+        screens.picking({ id, reason: error.payload ?? { reason: 'damaged' } });
+        return;
+      }
+      fetching = null;
+    }
+    save.update({ character: id });
+    remember(id, models.get(id));
+    screens.picking(null);
+    if (flow.screen === 'characters') display();
   }
 
   // ---- 關卡 ----
@@ -184,7 +287,8 @@ export function createApp({ canvas, ui }) {
       hitStop.renew(FEEL.meleeStop[step - 1]);
       trails[weapon].begin();
     },
-    hit({ x, z, step }) {
+    hit({ x, z, step, power: special }) {
+      if (special) return hitStop.hit(0.03); // 特效由大招自己負責
       const at = { x, y: WEAPON.muzzleHeight, z };
       effects.spark(at, step === 3 ? 1.5 : 1);
       hitStop.hit(step ? FEEL.meleeStop[step - 1] : WEAPONS[weapon].feel.stop);
@@ -200,12 +304,44 @@ export function createApp({ canvas, ui }) {
       hero.hurt();
       stage.shake.kick(FEEL.shakeHurt);
     },
+    power({ id }) {
+      cutin.start();
+      cutinView.show(id, COLORS[id]);
+      for (const trail of Object.values(trails)) trail.reset();
+    },
+    release() {
+      hitStop.renew(IMPACT.stop);
+      hitStop.hit(IMPACT.stop);
+      stage.shake.kick(IMPACT.shake);
+      if (save.data.impact === 'on') flash(IMPACT.seconds);
+    },
+    slashes() {
+      hitStop.renew(IMPACT.stop);
+      hitStop.hit(IMPACT.stop);
+      stage.shake.kick(IMPACT.shake);
+    },
+    heart: () => stage.shake.kick(0.06),
+    bounce: () => stage.shake.kick(0.04),
     clear: () => save.update({ cleared: [...new Set([...save.data.cleared, LEVEL])] }), // 馬上存，不等畫面跳出
     clearShown: () => flow.send('clearShown'),
     downShown: () => flow.send('downShown'),
   };
 
+  function flash(seconds) {
+    impact = seconds;
+    document.documentElement.classList.toggle('impact', impact > 0);
+  }
+  const scene = () => ({ view: game.power, hero, player: game.player, zombies: game.zombies });
+
+  function endCutin() {
+    cutin?.stop();
+    cutinView.hide();
+  }
+
   function clearEffects() {
+    endCutin();
+    flash(0);
+    power?.reset();
     pumpIn = Infinity;
     sinceWisp = 0;
     effects.reset();
@@ -217,7 +353,8 @@ export function createApp({ canvas, ui }) {
   }
 
   function startLevel() {
-    game = createGame({ weapon });
+    game = createGame({ character, weapon });
+    rehearse();
     clearEffects();
     hero.equip(weapon);
     hero.reset();
@@ -228,6 +365,7 @@ export function createApp({ canvas, ui }) {
 
   function showTitle() {
     inLevel = false;
+    cast(save.data.character);
     hero.equip('pistol'); // 標題的姿勢是為雙槍設計的
     hero.reset();
     clearEffects();
@@ -236,14 +374,15 @@ export function createApp({ canvas, ui }) {
     stage.snap(TITLE.hero);
   }
 
-  const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof']);
+  const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof', 'charged', 'bounce', 'slashes']);
+  const NAMED = { power: 'cutin', heart: 'heartPop', pop: 'bubblePop', linked: 'zap', windup: 'claw', die: 'zombieDie' };
   const SHOT = { pistol: ['shot', 'shell'], shotgun: ['shotgunShot'], smg: ['smgShot', 'shell'], rifle: ['rifleShot', 'shell'] };
-  const soundsOf = ({ type, step }) => {
+  const soundsOf = ({ type, step, id }) => {
     if (type === 'shot') return SHOT[weapon];
     if (type === 'swing') return step === 3 ? [`${weapon}Swing`, 'finisher'] : [`${weapon}Swing`];
     if (type === 'hit') return [step ? `${weapon}Hit` : 'zombieHit'];
-    if (type === 'die') return ['zombieDie'];
-    if (type === 'windup') return ['claw'];
+    if (type === 'release') return [`power_${id}`];
+    if (NAMED[type]) return [NAMED[type]];
     return SOUND.has(type) ? [type] : [];
   };
 
@@ -286,7 +425,10 @@ export function createApp({ canvas, ui }) {
     hero.update(game.player, dt, hitStop.lag);
     for (const { type, enemy, heading } of events) if (type === 'hit') zombies.hit(enemy, heading);
     zombies.sync(game.zombies, dt, hitStop.lag);
-    for (const event of events) show[event.type]?.(event);
+    for (const event of events) {
+      show[event.type]?.(event);
+      power.on(event, scene());
+    }
     effects.sync(game.bullets, hero.muzzle, WEAPONS[weapon].feel?.tracer);
     strike(dt);
     handle(dt);
@@ -294,10 +436,34 @@ export function createApp({ canvas, ui }) {
     trails[weapon]?.update(paced);
     ghosts.update(paced);
     effects.update(paced, dt);
+    power.update(paced, scene());
+    if (impact > 0) flash(impact - dt);
     smoke.update(paced);
     marker.update(game.player, game.status);
-    hud.update(game);
+    if (game.player.cast) marker.group.visible = false;
+    showStatus();
     stage.follow(game.player, dt);
+  }
+
+  function showStatus() {
+    hud.update(game);
+    touchView.charge(game.power ? 1 : game.charge / CHARGE.full, !game.power && game.charge >= CHARGE.full && !game.cleared);
+  }
+
+  // 大招的動畫。遊戲停著，再按一次大招可以跳過
+  function perform(dt) {
+    if (flow.screen === 'playing') {
+      cutin.update(dt);
+      if (input.sample().power && cutin.skip()) audio.stop();
+    }
+    if (!cutin.active) {
+      endCutin();
+      if (character === 'shioriko') audio.play('wind'); // 接著開始旋轉
+      return;
+    }
+    touchView.charge(1, cutin.time > CUTIN.skip); // 按 ★ 也可以跳過
+    cutinView.update(cutin.time);
+    cutin.render();
   }
 
   let last = null;
@@ -309,6 +475,12 @@ export function createApp({ canvas, ui }) {
       preview.render();
       return;
     }
+    if (flow.screen === 'characters') {
+      showcase.update(dt);
+      showcase.render();
+      return;
+    }
+    if (inLevel && cutin?.active) return perform(dt);
     if (flow.screen === 'playing') step(dt, input.sample());
     else if (!inLevel) hero.update({ ...TITLE.hero, stateTime: (titleTime += dt) }, dt);
     touchView.update(input.sticks);
@@ -319,12 +491,11 @@ export function createApp({ canvas, ui }) {
 
   async function load() {
     try {
-      const [mesh, ...models] = await loadCharacters([__MODELS__.ayumu, ...__MODELS__.zombies], screens.progress);
-      mesh.group.children[0].castShadow = true;
-      hero = createHero(mesh);
-      stage.scene.add(hero.group);
-      ghosts = createGhosts(stage.scene, mesh, COLORS.ayumu, stage.camera.getWorldDirection(new Vector3()));
-      zombies = createZombieViews(stage.scene, models);
+      const id = save.data.character;
+      const [mesh, ...others] = await loadCharacters([__MODELS__.heroes[id], ...__MODELS__.zombies], screens.progress);
+      remember(id, mesh);
+      cast(id);
+      zombies = createZombieViews(stage.scene, others);
       startLevel();
       zombies.warm(() => stage.render());
       // 選關畫面的縮圖：殭屍正在靠近
@@ -345,22 +516,31 @@ export function createApp({ canvas, ui }) {
   const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
   const pause = () => flow.send('pause');
 
-  flow.onChange(({ screen, action, payload }) => {
+  flow.onChange(({ screen, from, action, payload }) => {
     if (action === 'retryLoad') load();
-    if (action === 'depart') weapon = save.data.weapon;
+    if (from === 'characters') {
+      forget();
+      showcase.clear();
+    }
+    if (screen === 'characters') display();
+    if (action === 'depart') {
+      weapon = save.data.weapon;
+      cast(save.data.character);
+    }
     if (action === 'depart' || action === 'restart') startLevel();
-    if (screen === 'weapons') preview.show(save.data.weapon, COLORS.ayumu);
-    orbit.enabled = screen === 'weapons';
+    if (screen === 'weapons') preview.show(save.data.weapon, COLORS[save.data.character]);
+    orbit.enabled = screen === 'weapons' || screen === 'characters';
     if (action === 'keepPlaying') game.resume();
-    if (action === 'loaded' || (inLevel && screen === 'levels')) showTitle();
+    if (action === 'loaded' || (screen === 'levels' && (inLevel || character !== save.data.character))) showTitle();
     if (screen === 'paused') {
       game.holdFire();
       audio.stop();
     }
     input.enabled = screen === 'playing';
     document.documentElement.dataset.screen = screen;
-    hud.setVisible(inLevel && screen !== 'weapons', screen === 'playing');
-    if (game) hud.update(game);
+    hud.setVisible(inLevel && screen !== 'weapons' && screen !== 'characters', screen === 'playing');
+    cutinView.setVisible(inLevel && screen === 'playing' && Boolean(cutin?.active));
+    if (game) showStatus();
     showMode();
     screens.show(screen, payload);
     if (screen === 'playing' && portrait.matches) pause();
@@ -370,6 +550,12 @@ export function createApp({ canvas, ui }) {
   hud.onPause(() => press('pause'));
   hud.onHurt(() => game.hurt());
   hud.onKnockOut(() => game.knockOut());
+  hud.onFill(() => {
+    if (game.power || game.charge >= CHARGE.full) return;
+    game.charge = CHARGE.full;
+    audio.play('charged');
+  });
+  touchView.onSuper(() => input.pressPower());
   // 恢復由 three.js 處理
   const setLost = (value) => {
     lost = value;
@@ -397,7 +583,19 @@ export function createApp({ canvas, ui }) {
   load();
 
   return {
-    flow, i18n, save, stage, input, effects, smoke, audio, step, preview,
+    flow, i18n, save, stage, input, effects, smoke, audio, step, preview, showcase, choose,
+    get character() {
+      return character;
+    },
+    get models() {
+      return [...models.keys()];
+    },
+    get power() {
+      return power;
+    },
+    get cutin() {
+      return cutin;
+    },
     get weapon() {
       return weapon;
     },

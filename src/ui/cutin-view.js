@@ -1,0 +1,39 @@
+// 大招動畫的黑邊與招式名，蓋在 canvas 上面。
+import { CUTIN } from '../render/cutin.js';
+
+export function createCutinView(root, { i18n }) {
+  const element = document.createElement('div');
+  element.className = 'cutin';
+  element.hidden = true;
+  element.innerHTML = '<div class="shout"><small></small><p lang="ja"></p></div><i class="skip"></i>';
+  root.append(element);
+  const [who, name, skip] = ['small', 'p', '.skip'].map((selector) => element.querySelector(selector));
+  const page = document.documentElement;
+
+  return {
+    show(id, color) {
+      who.textContent = i18n.t(`name.${id}`);
+      name.textContent = i18n.t(`power.${id}`);
+      skip.textContent = i18n.t('skip');
+      element.style.setProperty('--tint', color);
+      element.style.setProperty('--letters', Math.max(8, name.textContent.length)); // 名字越長，字越小
+      element.classList.remove('named');
+      element.hidden = false;
+      page.dataset.cutin = 'grey';
+    },
+    // 暫停或換到別的畫面時先藏起來，動畫還沒結束
+    setVisible(visible) {
+      element.hidden = !visible;
+      if (!visible) delete page.dataset.cutin;
+    },
+    // time 為動畫的秒數
+    update(time) {
+      page.dataset.cutin = time >= CUTIN.open ? 'neon' : 'grey';
+      element.classList.toggle('named', time >= CUTIN.pose);
+    },
+    hide() {
+      element.hidden = true;
+      delete page.dataset.cutin;
+    },
+  };
+}

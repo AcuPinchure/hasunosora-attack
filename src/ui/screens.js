@@ -1,5 +1,5 @@
 // 標題、選關、設定等選單。每次換畫面或換語言時重新產生內容。
-import { WEAPON_IDS } from '../config.js';
+import { CHARACTER_IDS, COLORS, WEAPON_IDS } from '../config.js';
 import { RESOLUTIONS } from '../save.js';
 import { createGuard, onPress } from './press.js';
 import { LANGUAGES } from './strings.js';
@@ -11,7 +11,7 @@ const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0
 // 射擊途中會突然跳出來的畫面，先不接受按鈕（毫秒）
 const SUDDEN = { cleared: 500, downed: 500 };
 
-const KEYS = ['language', 'shake', 'resolution', 'shadow', 'weapon']; // 按下就套用的設定
+const KEYS = ['language', 'shake', 'resolution', 'shadow', 'impact', 'character', 'weapon']; // 按下就套用的設定
 
 // onSetting(key, value)：KEYS、volume、fullscreen。thumbnail() 為測試場的縮圖網址
 export function createScreens(root, { i18n, save, send, onSetting, fullscreen, thumbnail }) {
@@ -24,6 +24,7 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
   const guard = createGuard();
   let screen = 'loading';
   let detail;
+  let pick = null; // 正在下載的角色：{ id, percent, reason }，reason 為失敗的原因
 
   const button = (action, key, style = '') => `<button type="button" class="sign ${style}" data-action="${action}">${t(key)}</button>`;
   const menu = (key, ...buttons) => `<div class="panel menu"><h2>${t(key)}</h2>${buttons.join('')}</div>`;
@@ -52,6 +53,12 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
       return `<div class="wide"><h2>${t('levels')}</h2><div class="levels">${cards.join('')}</div>${button('back', 'back')}</div>`;
     },
     // 中央留空，露出後面的展示台
+    characters() {
+      const id = pick?.id ?? save.data.character;
+      const list = CHARACTER_IDS.map((one) => `<button type="button" class="sign ${one === id ? 'chosen' : ''}" aria-pressed="${one === id}" data-character="${one}" style="--tint:${COLORS[one]}">${t(`name.${one}`)}</button>`);
+      const status = !pick ? '' : pick.reason ? `<p class="trouble">${t(`loadError.${pick.reason.reason}`, pick.reason)}</p><button type="button" class="sign" data-character="${id}">${t('reload')}</button>` : `<p class="fetching">${t('fetching', pick)}</p>`;
+      return `<h2>${t('characters')}</h2><div class="rack cast">${list.join('')}</div><div class="about" aria-live="polite" style="--tint:${COLORS[id]}"><h3>${t(`name.${id}`)}</h3><p class="power"><small>${t('superpower')}</small><span lang="ja">${t(`power.${id}`)}</span></p><p>${t(`power.${id}.note`)}</p>${status}</div><div class="leave">${button('back', 'back')}<button type="button" class="sign primary" data-action="choose" ${pick ? 'disabled' : ''}>${t('choose')}</button></div>`;
+    },
     weapons() {
       const { weapon } = save.data;
       const list = WEAPON_IDS.map((id) => `<button type="button" class="sign ${id === weapon ? 'chosen' : ''}" aria-pressed="${id === weapon}" data-weapon="${id}">${t(`weapon.${id}`)}</button>`);
@@ -63,13 +70,14 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
       <span>${t('shake')}</span>${choices('shake', ['off', 'weak', 'normal'], save.data.shake, t)}
       <span>${t('resolution')}</span>${choices('resolution', Object.keys(RESOLUTIONS), save.data.resolution, t)}
       <span>${t('shadow')}</span>${choices('shadow', ['off', 'on'], save.data.shadow, t)}
+      <span>${t('impact')}</span>${choices('impact', ['off', 'on'], save.data.impact, t)}
       ${fullscreenRow()}
       </div>${button('back', 'back')}</div>`,
     credits: () => `<div class="wide"><h2>${t('credits')}</h2><div class="panel credits"><p>${t('credit.model')}<br><a href="${MODEL_URL}" target="_blank" rel="noopener noreferrer">${t('credit.source')}</a></p><p>${t('credit.libs')}</p><p>${t('credit.fan')}</p></div>${button('back', 'back')}</div>`,
     playing: () => '',
-    paused: () => menu('paused', button('resume', 'resume', 'primary'), button('restart', 'restart'), button('changeWeapon', 'changeWeapon'), button('toLevels', 'levels'), button('openSettings', 'settings')),
-    cleared: () => menu('cleared', button('toLevels', 'levels', 'primary'), button('keepPlaying', 'keepPlaying'), button('changeWeapon', 'changeWeapon')),
-    downed: () => menu('downed', button('restart', 'retry', 'primary'), button('changeWeapon', 'changeWeapon'), button('toLevels', 'levels')),
+    paused: () => menu('paused', button('resume', 'resume', 'primary'), button('restart', 'restart'), button('changeCharacter', 'changeCharacter'), button('changeWeapon', 'changeWeapon'), button('toLevels', 'levels'), button('openSettings', 'settings')),
+    cleared: () => menu('cleared', button('toLevels', 'levels', 'primary'), button('keepPlaying', 'keepPlaying'), button('changeCharacter', 'changeCharacter'), button('changeWeapon', 'changeWeapon')),
+    downed: () => menu('downed', button('restart', 'retry', 'primary'), button('changeCharacter', 'changeCharacter'), button('changeWeapon', 'changeWeapon'), button('toLevels', 'levels')),
   };
 
   function render() {
@@ -115,6 +123,19 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
       render();
       // 讓鍵盤可以直接操作選單；進入戰鬥時按鈕已經消失，空白鍵只會射擊
       (element.querySelector('.primary') ?? element.querySelector('button'))?.focus({ preventScroll: true });
+    },
+    // 角色下載的狀況，完成後為 null
+    picking(next) {
+      const only = pick && next && pick.id === next.id && !pick.reason && !next.reason;
+      pick = next;
+      if (screen !== 'characters') return;
+      // 只有百分比變動時不重畫，按到一半的按鈕才不會被換掉
+      if (only) element.querySelector('.fetching').textContent = t('fetching', pick);
+      else {
+        const { character } = document.activeElement?.dataset ?? {};
+        render();
+        if (character) element.querySelector(`[data-character="${character}"]`).focus({ preventScroll: true });
+      }
     },
     progress(percent) {
       if (screen !== 'loading' || detail === percent) return;
