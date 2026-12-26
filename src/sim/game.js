@@ -4,13 +4,16 @@
 //   ready 可以開始操作　shot {hand}　blast {heading}　swing {step, heading}
 //   hit {enemy, x, z, heading, killed, step}　wall {x, z}　overheat　cooled
 //   appear {id, x, z}　windup {id}　die {id, heading, launched}　poof {x, z}　hurt {from}　down　clear
+//   charged 集滿　power {id, heading} 發動　release {id, x, z, heading} 大招主要命中的那一刻　powerEnd {id}
+//   heart、pop、bounce、linked、smash 等各招自己的事件見 power.js
 //   downShown、clearShown 倒下與慶祝的動作做完，介面可以跳出選單
-import { ACTS, ARENA, FACING, PLAYER, WAVE, WEAPON_IDS, ZOMBIE } from '../config.js';
+import { ACTS, ARENA, CHARACTER_IDS, CHARGE, FACING, PLAYER, POWERS, WAVE, WEAPON_IDS, ZOMBIE } from '../config.js';
 import { clamp, wrap } from '../math.js';
 import { createArena } from './arena.js';
 import { createAttacks } from './attack.js';
 import { headingOf } from './iso.js';
 import { createPlayer, movePlayer, splitFrame } from './player.js';
+import { createPower } from './power.js';
 import { createWave } from './wave.js';
 import { createWeapon } from './weapon.js';
 import { createZombies } from './zombies.js';
@@ -18,7 +21,7 @@ import { createZombies } from './zombies.js';
 const STILL = { x: 0, z: 0 };
 const MODELS = 10; // 殭屍的模型數量
 
-export function createGame({ weapon: id = WEAPON_IDS[0], random = Math.random, wave = createWave({ random }) } = {}) {
+export function createGame({ character = CHARACTER_IDS[0], weapon: id = WEAPON_IDS[0], random = Math.random, wave = createWave({ random }) } = {}) {
   const arena = createArena(ARENA);
   const player = createPlayer(ARENA.spawn);
   const weapon = createWeapon(id);
@@ -28,13 +31,33 @@ export function createGame({ weapon: id = WEAPON_IDS[0], random = Math.random, w
   let shown = false; // 倒下或慶祝的動作是否已經做完
   let hot = false;
   let done = 0; // 打倒了幾隻
+  let charge = 0;
+  let wanted = false; // 按了大招，還沒處理
+  let power = null; // 進行中的大招，見 power.js
 
   const emit = (type, details) => events.push({ type, ...details });
   const zombies = createZombies({ arena, random, models: MODELS, emit });
   const attacks = createAttacks({ id, arena, player, enemies: () => zombies.list, strike, emit });
 
+  function endPower() {
+    if (!power) return;
+    const { id: ended } = power.view;
+    power = null;
+    Object.assign(player, { cast: null, haste: 1, safe: false, ghost: false, air: 0 });
+    emit('powerEnd', { id: ended });
+  }
+
+  // 大招進行中不集氣
+  function gain(points) {
+    if (power || charge >= CHARGE.full) return;
+    charge = Math.min(CHARGE.full, charge + points);
+    if (charge >= CHARGE.full) emit('charged');
+  }
+
   function enter(state) {
     Object.assign(player, { state, stateTime: 0 });
+    endPower();
+    zombies.release();
     shown = false;
     weapon.reset();
     attacks.cancel();
@@ -53,11 +76,19 @@ export function createGame({ weapon: id = WEAPON_IDS[0], random = Math.random, w
     player.aim = wrap(player.aim + clamp(wrap(headingOf(input.move) - player.aim), FACING.turnRate * dt));
   }
 
+  // power 為大招造成的傷害；quiet 為持續的小傷害，不算一次命中；shared 為連線傳來的，不再往外傳
   function strike(zombie, blow) {
-    const { heading, step, x = zombie.x - Math.sin(heading) * zombie.r, z = zombie.z - Math.cos(heading) * zombie.r } = blow;
+    const { heading = zombie.heading, step, power: special = false, quiet = false, shared = false, x = zombie.x - Math.sin(heading) * zombie.r, z = zombie.z - Math.cos(heading) * zombie.r } = blow;
+    const { hp, frail, linked } = zombie;
     zombies.strike(zombie, blow);
     const killed = zombie.hp === 0;
-    emit('hit', { enemy: zombie.id, x, z, heading, killed, step });
+    if (!special) gain(hp - zombie.hp);
+    if (!quiet) emit('hit', { enemy: zombie.id, x, z, heading, killed, step, power: special });
+    if (linked && !shared) {
+      const others = zombies.living().filter((other) => other.linked && other !== zombie);
+      if (others.length) emit('linked', { from: { x: zombie.x, z: zombie.z }, to: others.map((other) => ({ x: other.x, z: other.z })) });
+      for (const other of others) strike(other, { damage: blow.damage * frail * POWERS.rina.share, power: true, quiet: true, shared: true });
+    }
     if (!killed || game.cleared || player.state !== 'active') return;
     done++;
     if (done < WAVE.goal) return;
@@ -69,8 +100,10 @@ export function createGame({ weapon: id = WEAPON_IDS[0], random = Math.random, w
 
   // from 為傷害從哪個方向來，測試按鈕沒有
   function hurt(amount = PLAYER.testDamage, from) {
-    if (player.state !== 'active') return;
+    if (player.state !== 'active' || player.cast || player.safe) return;
+    const before = player.hp;
     player.hp = Math.max(0, player.hp - amount);
+    gain((before - player.hp) * CHARGE.perHurt);
     emit('hurt', { from });
     if (player.hp > 0) return;
     enter('down');
@@ -92,7 +125,17 @@ export function createGame({ weapon: id = WEAPON_IDS[0], random = Math.random, w
       emit(player.state === 'down' ? 'downShown' : 'clearShown');
     }
 
-    const active = player.state === 'active';
+    if (wanted && player.state === 'active' && !power && charge >= CHARGE.full) {
+      if (input.aim !== null) player.aim = input.aim;
+      attacks.cancel();
+      weapon.reset();
+      charge = 0;
+      power = createPower(character, { player, arena, zombies, emit, random, strike: (zombie, blow) => strike(zombie, { ...blow, power: true }) });
+      emit('power', { id: character, heading: player.aim });
+    }
+    wanted = false;
+
+    const active = player.state === 'active' && !player.cast;
     if (active && !attacks.locked) face(input, dt);
     if (active && attacks.locked) player.vx = player.vz = 0;
     else movePlayer(player, active ? input.move : STILL, dt, arena, zombies.list);
@@ -105,6 +148,7 @@ export function createGame({ weapon: id = WEAPON_IDS[0], random = Math.random, w
     const { overheated } = weapon.status;
     if (overheated !== hot) emit((hot = overheated) ? 'overheat' : 'cooled');
     attacks.step(dt);
+    if (power && !power.step(dt)) endPower();
 
     if (player.state === 'spawn' || player.state === 'active') {
       const alive = zombies.list.filter(({ hp }) => hp > 0).length;
@@ -118,8 +162,19 @@ export function createGame({ weapon: id = WEAPON_IDS[0], random = Math.random, w
     zombies: zombies.list,
     weapon: id,
     bullets: attacks.bullets,
+    character,
     cleared: false,
 
+    get charge() {
+      return charge;
+    },
+    set charge(value) {
+      charge = value;
+    },
+    // 進行中的大招，畫面只讀取
+    get power() {
+      return power?.view ?? null;
+    },
     get status() {
       return weapon.status;
     },
@@ -129,6 +184,7 @@ export function createGame({ weapon: id = WEAPON_IDS[0], random = Math.random, w
 
     step(dt, input) {
       pressed += input.presses;
+      wanted ||= input.power === true;
       for (const part of splitFrame(dt)) advance(part, input);
       if (!(dt > 0)) return [];
       const happened = events;
@@ -148,6 +204,7 @@ export function createGame({ weapon: id = WEAPON_IDS[0], random = Math.random, w
     // 暫停時取消還沒打出的一發，繼續後才不會自己攻擊
     holdFire() {
       pressed = 0;
+      wanted = false;
       weapon.holdFire();
     },
 

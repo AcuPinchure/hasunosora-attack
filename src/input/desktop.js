@@ -11,6 +11,7 @@ export function createDesktop() {
   let pointer = null; // 滑鼠在畫面上的位置，-1..1
   let aim = null;
   let presses = 0;
+  let power = false; // 按了大招
 
   return {
     // 回傳是否為遊戲按鍵
@@ -21,10 +22,11 @@ export function createDesktop() {
         firing.clear();
       }
       const move = MOVES[code];
-      if (!move && code !== 'Space') return false;
+      if (!move && code !== 'Space' && code !== 'KeyE') return false;
       // 系統自動重複的按鍵不算，否則按住空白鍵會連射，暫停後也會自己跑起來
       if (down && repeat) return true;
-      if (move) {
+      if (code === 'KeyE') power ||= down;
+      else if (move) {
         if (down) held.add(move);
         else held.delete(move);
       } else if (down) {
@@ -49,8 +51,9 @@ export function createDesktop() {
     sample({ view, player }) {
       const axis = (positive, negative) => held.has(positive) - held.has(negative);
       if (pointer) aim = pointerAim(pointer, view, player, WEAPON.muzzleHeight) ?? aim;
-      const input = { move: keysToWorld(axis('right', 'left'), axis('up', 'down')), aim: aim ?? player.aim, presses, held: firing.size > 0, auto: false };
+      const input = { move: keysToWorld(axis('right', 'left'), axis('up', 'down')), aim: aim ?? player.aim, presses, held: firing.size > 0, auto: false, power };
       presses = 0;
+      power = false;
       return input;
     },
 
@@ -58,6 +61,7 @@ export function createDesktop() {
       held.clear();
       firing.clear();
       presses = 0;
+      power = false;
     },
   };
 }

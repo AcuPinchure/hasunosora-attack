@@ -6,6 +6,7 @@ import { createWeaponModel } from '../render/weapons.js';
 import { cheer, down, spawn, title } from './acts.js';
 import { PALM } from './arms.js';
 import { measureBody } from './body.js';
+import { castPose } from './cast.js';
 import { faceMorphs } from './face.js';
 import { CARRY, holdWeapon, raisedAt, recoilAt } from './hold.js';
 import { createHips, ready, scurry } from './locomotion.js';
@@ -184,10 +185,13 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       const context = { body, weapon, ...step, turning, raised, twist: clamp(step.twist, MOST_TWIST) };
       const share = running * running * (3 - 2 * running);
       since += dt;
-      if (state !== player.state) {
+      const { cast } = player;
+      const doing = cast ? 'cast' : player.state;
+      if (state !== doing) {
         from = state && this.pose;
-        [change, since] = [CHANGE, Math.min(player.stateTime, dt)];
-        state = player.state;
+        [change, since] = [CHANGE, Math.min(cast?.time ?? player.stateTime, dt)];
+        for (const { group: held } of Object.values(guns)) held.visible = !cast;
+        state = doing;
         strike = null;
       }
       if (player.swing && player.swing !== seen) {
@@ -196,8 +200,8 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
         [change, since] = [STRIKE, player.swing.time];
         strike = { swing: player.swing, time: 0, lag: 0, legs: 0, hurry: 0, pose: 0 };
       }
-      let pose = ACT[state]?.(player.stateTime, context) ?? blendPose(ready(clock, context), scurry(context), share);
-      pose.hands = holdWeapon(weapon, {
+      let pose = (cast ? castPose(cast.id, cast.time, context, player.air) : ACT[state]?.(player.stateTime, context)) ?? blendPose(ready(clock, context), scurry(context), share);
+      pose.hands = cast ? [] : holdWeapon(weapon, {
         state, stateTime: player.stateTime, raised, running: share,
         sway: share * wave(step.phase, 0.5), kick: weapon === 'pistol' ? 0 : recoilAt(fired.R, WEAPONS[weapon].feel?.recoil.seconds),
       });
@@ -211,7 +215,7 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       fire(pose, dt);
       flinch(pose, dt);
       const firing = strike !== null || Math.min(fired.L, fired.R) < FIRING;
-      pose.morphs = faceMorphs({ state, stateTime: player.stateTime, firing, hurtTime, clock });
+      pose.morphs = player.face ?? faceMorphs({ state, stateTime: player.stateTime, firing, hurtTime, clock });
       applyPose(mesh, pose);
       group.updateMatrixWorld(true);
       sway.update(dt, group);

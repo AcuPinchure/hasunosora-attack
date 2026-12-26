@@ -21,6 +21,9 @@ export const COLORS = {
   kanata: '#B44E8F', emma: '#8EC225', karin: '#565EA9', shioriko: '#39B184', mia: '#969788', lanzhu: '#E28984',
 };
 
+// 角色的代號，順序就是選角色畫面的順序
+export const CHARACTER_IDS = Object.keys(COLORS);
+
 // 武器的代號，順序就是選武器畫面的順序
 export const WEAPON_IDS = ['pistol', 'shotgun', 'smg', 'rifle', 'saber', 'bat'];
 
@@ -93,7 +96,26 @@ export const ZOMBIE = {
   stagger: 0.15, appear: 0.4, fall: 0.6, vanish: 0.3, flight: 0.5,
 };
 // 開場 first 隻、至少離步夢 firstDistance；之後從場邊、至少離 distance，每 every 秒補一隻，同時最多 most 隻。打倒 goal 隻過關
-export const WAVE = { first: 6, firstDistance: 7, distance: 6, every: 0.6, most: 12, goal: 30 };
+export const WAVE = { first: 12, firstDistance: 7, distance: 5, every: 0.25, most: 24, goal: 100 };
+
+// 集氣：full 為集滿需要的點數。造成 1 點傷害算 1 點，失去 1 HP 算 perHurt 點
+export const CHARGE = { full: 1000, perHurt: 5 };
+
+// 12 招大招。cast 為施放動作的秒數，期間站在原地、不會受傷；時間都從施放開始算起，角度為度
+export const POWERS = {
+  ayumu: { cast: 1.75, from: 0.2, to: 1.7, sweep: 0.15, width: 5, damage: 100 }, // 光束由身邊伸到牆邊需要 sweep 秒
+  setsuna: { cast: 0.7, from: 0.3, spread: 0.25, reach: 4, damage: 100, launch: 2 },
+  ai: { cast: 0.5, from: 0.2, hearts: 8, every: 0.375, speed: 8, life: 3, blast: 1, damage: 100 },
+  kasumi: { cast: 0.95, leap: [0.3, 0.75], distance: 4, reach: 3, damage: 100, launch: 2.5, dizzy: { reach: 5, seconds: 2 } },
+  shizuku: { cast: 0.7, from: 0.3, spread: 0.35, reach: 6, arcDeg: 90, damage: 100, launch: 2 },
+  rina: { cast: 0.6, from: 0.35, seconds: 8, reach: 7, share: 0.3 },
+  kanata: { cast: 0.7, from: 0.4, seconds: 5, reach: 6, frail: 1.5, damage: 50 },
+  emma: { cast: 0.8, from: 0.4, seconds: 8, reach: 3.5, heal: 6, slow: 0.4, tick: 0.5, damage: 7.5 }, // 每 tick 秒 damage
+  karin: { cast: 0.8, from: 0.4, seconds: 4, width: 3, length: 10, frail: 3, damage: 100 },
+  shioriko: { cast: 2.5, from: 0.3, to: 2.3, reach: 5, pull: 3.2, spin: 2.6, near: 1.1, blast: 3, damage: 100, launch: 2.2 },
+  mia: { cast: 0.7, from: 0.35, seconds: 4, speed: 13, radius: 0.45, hits: 10, seek: 9, damage: 100, launch: 3 },
+  lanzhu: { cast: 0.5, from: 0.3, seconds: 6, haste: 1.8, touch: 0.95, damage: 100, launch: 1.6 },
+};
 
 // 觸控沒有在瞄準時的面向：先保持原方向 hold 秒，再以 turnRate（rad/s）轉向移動的方向
 export const FACING = { hold: 0.5, turnRate: 14 };

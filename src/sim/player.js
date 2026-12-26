@@ -11,19 +11,25 @@ export const createPlayer = ({ x, z, heading }) => ({
   state: 'spawn', // spawn → active → down 或 cheer
   stateTime: 0,
   swing: null, // 近戰進行中的一擊：{ step, time, heading }
+  cast: null, // 正在施放大招：{ id, time, seconds }
+  haste: 1, // 速度的倍數
+  safe: false, // 不會受傷
+  ghost: false, // 不會被殭屍擋住
+  air: 0, // 跳躍的進度 0..1，0 為在地上
 });
 
 // move 為單位向量或零。crowd 為殭屍，活著的會擋路：正面推著走比較慢，斜的會沿著邊滑開
 export function movePlayer(player, move, dt, arena, crowd = []) {
-  const want = { x: move.x * PLAYER.speed, z: move.z * PLAYER.speed };
+  const speed = PLAYER.speed * player.haste;
+  const want = { x: move.x * speed, z: move.z * speed };
   const [dx, dz] = [want.x - player.vx, want.z - player.vz];
   const gap = Math.hypot(dx, dz);
-  const change = (PLAYER.speed / PLAYER.accelTime) * dt;
+  const change = (speed / PLAYER.accelTime) * dt;
   const share = gap > change ? change / gap : 1;
   player.vx += dx * share;
   player.vz += dz * share;
 
-  for (const { x, z, r, hp } of crowd) {
+  for (const { x, z, r, hp } of player.ghost ? [] : crowd) {
     const [ax, az] = [x - player.x, z - player.z];
     const distance = Math.hypot(ax, az);
     if (hp <= 0 || distance > PLAYER.radius + r + TOUCHING || distance < 1e-9) continue;

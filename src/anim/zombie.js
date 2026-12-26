@@ -139,6 +139,26 @@ function flying(t, body, character) {
   return { ...pose, lift: 0.5 * 4 * u * (1 - u) + 0.09 * 4 * bounce * (1 - bounce) };
 }
 
+// ---- 被大招定住 ----
+
+// 暈眩：搖搖晃晃；睡著：浮在泡泡裡，手腳放鬆；被捲起：雙手舉高、離地
+const HELD = {
+  dizzy(t, clock, body, character) {
+    const pose = standing(clock * 1.5, body, character, { energy: 2.4, droop: 0.75, lean: 0.12 });
+    return { ...pose, x: 0.03 * wave(t, 0.9) };
+  },
+  sleep(t, clock, body, character) {
+    const pose = standing(clock * 0.4, body, character, { energy: 0.5, droop: 0.95, lean: 0.2 });
+    setHead(pose.bones, [0.38, 0, character.tilt]);
+    return { ...pose, lift: 0.34 * ease(0, 0.6, t) + 0.035 * wave(t, 2.1, character.offset) * ease(0.4, 0.9, t), roll: 0.08 * wave(t, 2.7) };
+  },
+  swirl(t, clock, body, character) {
+    const pose = standing(clock * 2, body, character, { energy: 1.4, lean: -0.08 });
+    setArms(pose.bones, lerpArms(reaching(0), [-0.3, 0, 1.1, 0, 0], ease(0, 0.25, t)));
+    return { ...pose, lift: 0.2 * ease(0, 0.35, t) + 0.03 * wave(t, 0.5) };
+  },
+};
+
 export function createZombieActor(mesh) {
   const body = measureBody(mesh);
   const { group } = mesh;
@@ -157,6 +177,7 @@ export function createZombieActor(mesh) {
   function poseOf(zombie) {
     const t = zombie.stateTime;
     if (state === 'dying') return zombie.launched ? flying(t, body, character) : falling(t, body, character);
+    if (HELD[state]) return HELD[state](t, clock, body, character);
     if (state === 'attack') return clawing(t, clock, body, character);
     if (state === 'stagger') return reeling(t, clock, body, character, push);
     return blendPose(standing(clock, body, character), walking(clock, body, character, phase), moving);
@@ -184,6 +205,13 @@ export function createZombieActor(mesh) {
     },
 
     update(zombie, dt) {
+      group.position.set(zombie.x, 0, zombie.z);
+      // 凍住：姿勢完全不變
+      if (zombie.state === 'held' && zombie.hold?.kind === 'freeze' && pose) {
+        entered = zombie.stateTime;
+        last = { x: zombie.x, z: zombie.z };
+        return;
+      }
       clock += dt;
       since += dt;
       const { sin, cos } = Math;
@@ -193,7 +221,7 @@ export function createZombieActor(mesh) {
       const goal = ahead > 0.3 ? 1 : 0;
       moving += Math.max(-dt / SETTLE, Math.min(dt / SETTLE, goal - moving));
 
-      const kind = zombie.state === 'appear' ? 'idle' : zombie.state;
+      const kind = zombie.state === 'appear' ? 'idle' : zombie.state === 'held' ? (zombie.hold?.kind ?? 'idle') : zombie.state;
       if (kind !== state || (zombie.stateTime < entered && kind === 'stagger')) {
         from = pose;
         since = Math.min(zombie.stateTime, dt);
@@ -205,7 +233,6 @@ export function createZombieActor(mesh) {
       else from = null;
       pose.morphs = zombieMorphs({ state, stateTime: zombie.stateTime, clock, seed: zombie.seed });
 
-      group.position.set(zombie.x, 0, zombie.z);
       group.rotation.y = zombie.heading;
       applyPose(mesh, pose);
     },

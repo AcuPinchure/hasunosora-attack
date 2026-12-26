@@ -99,3 +99,16 @@ test('滑鼠疊在角色身上或還沒動過時，沿用原本的方向', () =>
   d.pointer(over(0.1, 0));
   assert.ok(Math.abs(d.sample(ctx).aim - Math.PI / 2) < 1e-9);
 });
+
+test('E 發動大招：按一次只算一次，reset 之後不留', () => {
+  const desktop = createDesktop();
+  const sample = () => desktop.sample({ view: { width: 13, height: 7.4, center: { x: 0, y: 0.5, z: 0 } }, player: { x: 0, z: 0, aim: 0 } }).power;
+  assert.equal(sample(), false);
+  assert.equal(desktop.key('KeyE', true, false), true);
+  desktop.key('KeyE', true, true); // 按著不放
+  assert.deepEqual([sample(), sample()], [true, false]);
+  desktop.key('KeyE', false, false);
+  desktop.key('KeyE', true, false);
+  desktop.reset();
+  assert.equal(sample(), false);
+});

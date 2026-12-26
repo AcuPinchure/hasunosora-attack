@@ -10,7 +10,7 @@ const FRAME = 1 / 60;
 const away = (at, player) => Math.hypot(at.x - player.x, at.z - player.z);
 const places = [{ x: 0, z: 0 }, { x: 14.7, z: 14.7 }, { x: -14, z: 0 }, { x: 6, z: -9 }];
 
-test('開場一次 6 隻，離步夢至少 7 單位、彼此不重疊、都在場內', () => {
+test('開場一次 12 隻，離步夢至少 7 單位、彼此不重疊、都在場內', () => {
   for (const player of places)
     for (let seed = 0; seed < 40; seed++) {
       const born = createWave({ random: seeded(seed) }).step(FRAME, { alive: 0, player, arena });
@@ -23,7 +23,7 @@ test('開場一次 6 隻，離步夢至少 7 單位、彼此不重疊、都在�
     }
 });
 
-test('之後由場邊補：離步夢至少 6 單位、間隔至少 0.6 秒、同時最多 12 隻', () => {
+test('之後由場邊補：離步夢至少 5 單位、間隔至少 0.25 秒、同時最多 24 隻', () => {
   for (const player of places) {
     const wave = createWave({ random: seeded(7) });
     let alive = wave.step(FRAME, { alive: 0, player, arena }).length;
@@ -47,10 +47,10 @@ test('之後由場邊補：離步夢至少 6 單位、間隔至少 0.6 秒、同
   }
 });
 
-test('重新開始後又是一次 6 隻', () => {
+test('重新開始後又是一次 12 隻', () => {
   const wave = createWave({ random: seeded(3) });
   const go = () => wave.step(FRAME, { alive: 0, player: places[0], arena }).length;
-  assert.deepEqual([go(), go()], [6, 0]);
+  assert.deepEqual([go(), go()], [12, 0]);
   wave.restart();
-  assert.equal(go(), 6);
+  assert.equal(go(), 12);
 });

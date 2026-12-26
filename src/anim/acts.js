@@ -12,7 +12,8 @@ const UP = [-0.25, 0, 1.15, 0, 0]; // 往斜上方舉高
 const held = ({ weapon = 'pistol', raised = 0 }) => armsOf(weapon, { raised })[0];
 const rest = (context) => held({ ...context, raised: 0 });
 
-function standing(context, { y = -0.022, lift = 0, lean = 0.03, head = 0, arms = rest(context), toes = 0, apart = 1.05, spread = 0.035, skirt = 0.02 }) {
+// 站著的姿勢，各動作由它調整
+export function standing(context, { y = -0.022, lift = 0, lean = 0.03, head = 0, arms = rest(context), toes = 0, apart = 1.05, spread = 0.035, skirt = 0.02 }) {
   const { body, twist } = context;
   const bones = {};
   bones.上半身 = [lean, twist, 0];

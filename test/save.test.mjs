@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSave } from '../src/save.js';
 
-const DEFAULTS = { version: 1, cleared: [], language: null, volume: 0.7, shake: 'normal', resolution: 'high', shadow: 'on', weapon: 'pistol' };
+const DEFAULTS = { version: 1, cleared: [], language: null, volume: 0.7, shake: 'normal', resolution: 'high', shadow: 'on', weapon: 'pistol', character: 'ayumu', impact: 'on' };
 function memory(text = null) {
   return { text, getItem: () => text, setItem(key, value) { this.key = key; text = this.text = value; } };
 }
@@ -49,4 +49,12 @@ test('不能存檔時仍可使用', () => {
     save.update({ cleared: ['test'] });
     assert.deepEqual(save.data.cleared, ['test']);
   }
+});
+
+test('記住角色與黑白畫面的設定；不認得的回到預設', () => {
+  const storage = memory();
+  createSave(storage).update({ character: 'mia', impact: 'off' });
+  const { character, impact } = createSave(storage).data;
+  assert.deepEqual([character, impact], ['mia', 'off']);
+  assert.deepEqual(createSave(memory(JSON.stringify({ character: 'yu', impact: 3 }))).data, DEFAULTS);
 });

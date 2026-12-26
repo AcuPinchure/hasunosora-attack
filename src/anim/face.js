@@ -14,6 +14,7 @@ function blinking(t, seed = 7) {
 const FACE = {
   title: () => ({ smile: 0.5 }),
   spawn: (t) => ({ surprised: 0.4 * (1 - ease(0.2, 0.5, t)), mouthO: 0.25 * (1 - ease(0.2, 0.5, t)) }),
+  cast: () => ({ pout: 0.2, mouthA: 0.35 }),
   active: (t, firing) => (firing ? { pout: 0.2 } : { smile: 0.4 }),
   down: (t) => ({ troubled: 0.8, mouthO: 0.4 * (1 - ease(0.8, 1.3, t)), blink: ease(0.4, 0.9, t) }),
   cheer: (t) => ({ happy: ease(0.05, 0.3, t), mouthA: 0.5 * ease(0.05, 0.3, t) }),
@@ -27,7 +28,7 @@ export function faceMorphs({ state, stateTime, firing, hurtTime, clock }) {
     Object.assign(morphs, { troubled: 0.8 * amount, mouthO: 0.6 * amount, smile: 0, pout: 0 });
   }
   const shut = (morphs.blink ?? 0) + (morphs.happy ?? 0);
-  const blink = blinking(clock) * clamp01(1 - shut);
+  const blink = state === 'cast' ? 0 : blinking(clock) * clamp01(1 - shut);
   morphs.blink = (morphs.blink ?? 0) + blink;
   if (morphs.smile) morphs.smile *= clamp01(1 - shut - blink); // 微笑會瞇眼，閉眼時要讓開
   return morphs;
@@ -37,6 +38,9 @@ export function faceMorphs({ state, stateTime, firing, hurtTime, clock }) {
 export function zombieMorphs({ state, stateTime: t, clock, seed }) {
   if (state === 'dying') return { blink: ease(0, 0.2, t), mouthO: 0.4 * (1 - ease(0.1, 0.4, t)) };
   if (state === 'stagger') return { surprised: 0.8, mouthO: 0.5 };
+  if (state === 'sleep') return { blink: 1, mouthO: 0.2 };
+  if (state === 'dizzy') return { hau: 1, mouthO: 0.4 };
+  if (state === 'swirl') return { surprised: 1, mouthO: 0.8 };
   const open = state === 'attack' ? ease(0.1, 0.3, t) * (1 - ease(0.6, 0.85, t)) : 0;
   return { blink: blinking(clock, Math.floor(seed * 1e6)), mouthO: 0.15 * (1 - open), mouthA: 0.9 * open };
 }

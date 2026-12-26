@@ -1,4 +1,4 @@
-// 把 ref/ 的 PMD 轉成網頁用的角色檔，輸出到 dist/assets/<代號>.<hash>.bin。步夢維持原樣，當殭屍的 10 位轉成精簡版。
+// 把 ref/ 的 PMD 轉成網頁用的角色檔，輸出到 dist/assets/<代號>.<hash>.bin。能操作的 12 位維持原樣，當殭屍的 10 位轉成精簡版。
 // 用法：npm run convert。ref/ 不在專案裡時，以環境變數 REF_DIR 指定
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,10 @@ import { parsePMD } from './pmd.mjs';
 import { simplifyCharacter } from './simplify.mjs';
 
 export const REF_DIR = process.env.REF_DIR ?? fileURLToPath(new URL('../ref/', import.meta.url));
-export const AYUMU = { id: 'ayumu', file: 'D-Nijigasaki/Uehara Ayumu.pmd' };
+export const NIJI = Object.entries({
+  ayumu: 'Uehara Ayumu', setsuna: 'Yuki Setsuna', ai: 'Miyashita Ai', kasumi: 'Nakasu Kasumi', shizuku: 'Osaka Shizuku', rina: 'Tennoji Rina',
+  kanata: 'Konoe Kanata', emma: 'Verde Emma', karin: 'Asaka Karin', shioriko: 'Mifune Shioriko', mia: 'Taylor Mia', lanzhu: 'Zhong Lanzhu',
+}).map(([id, name]) => ({ id, file: `D-Nijigasaki/${name}.pmd` }));
 // 當殭屍的 10 位與精簡後的三角形上限。花帆與小鈴的頭髮很密，5000 會露出頭皮
 const DENSE = { kaho: 6000, kosuzu: 6000 };
 export const HASU = Object.entries({
@@ -203,7 +206,7 @@ export function convert(entry, { refDir = REF_DIR, outDir }) {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
   const outDir = fileURLToPath(new URL('../dist/', import.meta.url));
-  for (const entry of [AYUMU, ...HASU]) {
+  for (const entry of [...NIJI, ...HASU]) {
     const { file, size, warnings } = convert(entry, { outDir });
     for (const warning of warnings) console.warn(`警告 ${warning}`);
     console.log(`${entry.id} → dist/${file}（${Math.round(size / 1024)} KB）`);

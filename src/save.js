@@ -1,5 +1,5 @@
 // 進度與設定，存在瀏覽器裡。內容可能是舊版或壞掉的，逐欄檢查；不能存檔時只留在記憶體中。
-import { WEAPON_IDS } from './config.js';
+import { CHARACTER_IDS, WEAPON_IDS } from './config.js';
 import { STRINGS } from './ui/strings.js';
 
 const KEY = 'hasunosora-attack';
@@ -13,6 +13,8 @@ const READ = {
   shake: (value) => (Object.hasOwn(SHAKES, value) ? value : 'normal'),
   resolution: (value) => (Object.hasOwn(RESOLUTIONS, value) ? value : 'high'),
   shadow: (value) => (value === 'off' ? 'off' : 'on'),
+  impact: (value) => (value === 'off' ? 'off' : 'on'), // 大招命中時的黑白畫面
+  character: (value) => (CHARACTER_IDS.includes(value) ? value : CHARACTER_IDS[0]),
   weapon: (value) => (WEAPON_IDS.includes(value) ? value : WEAPON_IDS[0]),
 };
 

@@ -4,7 +4,7 @@ import { TOUCH } from '../config.js';
 import { createDesktop } from './desktop.js';
 import { createSticks } from './sticks.js';
 
-const IDLE = { move: { x: 0, z: 0 }, aim: null, presses: 0, held: false, auto: false };
+const IDLE = { move: { x: 0, z: 0 }, aim: null, presses: 0, held: false, auto: false, power: false };
 
 export function createInput({ canvas, getView, getPlayer }) {
   const desktop = createDesktop();
@@ -12,10 +12,12 @@ export function createInput({ canvas, getView, getPlayer }) {
   const listeners = { pause: [], mode: [] };
   let mode = matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop';
   let enabled = true;
+  let power = false; // 按了觸控的大招鈕
 
   const reset = () => {
     desktop.reset();
     sticks.reset();
+    power = false;
   };
   const pause = () => {
     reset();
@@ -80,7 +82,14 @@ export function createInput({ canvas, getView, getPlayer }) {
   return {
     sample() {
       if (!enabled) return IDLE;
-      return mode === 'touch' ? sticks.sample() : desktop.sample({ view: getView(), player: getPlayer() });
+      if (mode !== 'touch') return desktop.sample({ view: getView(), player: getPlayer() });
+      const sample = { ...sticks.sample(), power };
+      power = false;
+      return sample;
+    },
+    // 觸控的大招鈕
+    pressPower() {
+      if (enabled) power = true;
     },
     sticks: sticks.view,
     onPause: (listener) => listeners.pause.push(listener),

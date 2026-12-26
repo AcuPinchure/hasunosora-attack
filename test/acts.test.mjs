@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { cheer, down, spawn } from '../src/anim/acts.js';
 import { faceMorphs } from '../src/anim/face.js';
 import { createHero } from '../src/anim/hero.js';
-import { ACTS, PLAYER } from '../src/config.js';
+import { ACTS, CHARACTER_IDS, PLAYER } from '../src/config.js';
 import { largestTurn, makeMesh, snapshot } from './fake-mesh.mjs';
 import { exposed, heights, load } from './real-mesh.mjs';
 
@@ -116,10 +116,13 @@ const CAMERA_DIRECTIONS = Array.from({ length: 8 }, (_, i) => {
   return new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 });
 
+for (const id of CHARACTER_IDS)
 for (const state of ['active', 'spawn', 'down', 'cheer'])
-  test(`${state}：裙子從各個方向看都蓋得住，鞋子不陷進地板`, { skip: !load && '沒有角色檔' }, async () => {
-    const mesh = await load();
+  test(`${id} ${state}：裙子從各個方向看都蓋得住，鞋子不陷進地板`, { skip: !load && '沒有角色檔' }, async () => {
+    const mesh = await load(id);
     const hero = createHero(mesh);
+    hero.update(playerAt(), FRAME);
+    const usual = exposed(mesh, CAMERA_DIRECTIONS); // 站著時；雪菜腰後的蝴蝶結在裙子外面，本來就看得到
     const running = state === 'active';
     const player = playerAt(state === 'spawn' ? { state } : { vz: running ? PLAYER.speed : 0 });
     if (state !== 'spawn') for (let i = 0; i < 20; i++) step(hero, player);
@@ -127,10 +130,10 @@ for (const state of ['active', 'spawn', 'down', 'cheer'])
     const problems = [];
     for (let i = 1; i <= LENGTH[state] / FRAME; i++) {
       step(hero, player);
-      if (i % 6) continue;
+      if (i % (id === 'ayumu' ? 6 : 12)) continue;
       const share = exposed(mesh, CAMERA_DIRECTIONS);
       const { low } = heights(mesh);
-      if (share > 0.015 || low < -0.045) problems.push(`${(i * FRAME).toFixed(1)}s 露出 ${(share * 100).toFixed(1)}% 最低 ${low.toFixed(3)}`);
+      if (share > usual + 0.015 || low < -0.045) problems.push(`${(i * FRAME).toFixed(1)}s 露出 ${(share * 100).toFixed(1)}% 最低 ${low.toFixed(3)}`);
     }
     assert.deepEqual(problems, []);
   });
