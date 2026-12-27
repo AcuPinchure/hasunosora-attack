@@ -22,6 +22,7 @@ import { RESOLUTIONS, SHAKES, createSave } from './save.js';
 import { createGame } from './sim/game.js';
 import { createCutinView } from './ui/cutin-view.js';
 import { createFullscreen } from './ui/fullscreen.js';
+import { createBulletPicker } from './ui/bullet-picker.js';
 import { createHud } from './ui/hud.js';
 import { createI18n, pickLanguage } from './ui/i18n.js';
 import { createScreens } from './ui/screens.js';
@@ -97,8 +98,8 @@ async function loadCharacters(files, report, stop) {
   }
 }
 
-// tools 為是否顯示測試按鈕
-export function createApp({ canvas, ui, tools = false }) {
+// tools 為是否顯示測試按鈕；bullets 為比較子彈樣式的面板先顯示哪一種，不比較為 null
+export function createApp({ canvas, ui, tools = false, bullets = null }) {
   const save = createSave(openStorage());
   const i18n = createI18n(save.data.language ?? pickLanguage(navigator.languages));
   const flow = createFlow();
@@ -142,6 +143,8 @@ export function createApp({ canvas, ui, tools = false }) {
   const orbit = createOrbitInput(canvas, { rotate: (...by) => onShow().rotate(...by), zoom: (by) => onShow().zoom(by) });
   const marker = createMarker();
   const effects = createEffects(stage);
+  let speed = 1; // 比較子彈時可以放慢
+  const picker = bullets === null ? null : createBulletPicker(ui, { first: bullets, onPick: effects.setStyle, onSlow: (slow) => (speed = slow ? 0.12 : 1) });
   const smoke = createSmoke(stage.scene);
   const hitStop = createHitStop();
   stage.scene.add(createField().group, marker.group, marker.beacon);
@@ -383,7 +386,7 @@ export function createApp({ canvas, ui, tools = false }) {
 
   function startLevel() {
     game = createGame({ character, weapon });
-    aided = false;
+    aided = picker !== null;
     result = null;
     rehearse();
     clearEffects();
@@ -513,7 +516,10 @@ export function createApp({ canvas, ui, tools = false }) {
       return;
     }
     if (inLevel && cutin?.active) return perform(dt);
-    if (flow.screen === 'playing') step(dt, input.sample());
+    if (flow.screen === 'playing') {
+      if (picker) game.player.hp = 100; // 比較樣式時不會倒下
+      step(dt * speed, input.sample());
+    }
     else if (!inLevel) hero.update({ ...TITLE.hero, stateTime: (titleTime += dt) }, dt);
     touchView.update(input.sticks);
     stage.render(flow.screen === 'playing' ? dt : 0);
@@ -574,6 +580,7 @@ export function createApp({ canvas, ui, tools = false }) {
     document.documentElement.dataset.screen = screen;
     if (screen !== 'playing') flash(0);
     hud.setVisible(inLevel && screen !== 'weapons' && screen !== 'characters', screen === 'playing');
+    picker?.setVisible(screen === 'playing');
     cutinView.setVisible(inLevel && screen === 'playing' && Boolean(cutin?.active));
     if (game) showStatus();
     showMode();

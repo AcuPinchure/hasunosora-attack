@@ -118,6 +118,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .goal.done { background: #e4f5e2; }
 .tools { right: var(--edge-x); display: grid; justify-items: end; gap: 0.45em; }
 .tools .sign { pointer-events: auto; }
+.picker { position: absolute; left: 50%; bottom: 0.8em; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35em; width: max-content; max-width: 44%; font-size: 0.8em; }
+.picker[hidden] { display: none; }
+.picker .sign { pointer-events: auto; }
 .square { padding: 0; width: 2.9em; height: 2.9em; min-height: 44px; min-width: 44px; display: grid; place-items: center; }
 .square svg { width: 62%; fill: currentColor; }
 .small { font-size: 0.78em; opacity: 0.9; white-space: nowrap; }

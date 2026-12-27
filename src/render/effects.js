@@ -1,6 +1,7 @@
 // 曳光彈、彈殼與命中的火花。全部事先建立並重複使用，射擊時不產生新物件。
 import * as THREE from 'three';
 import { ARENA, COLORS, WEAPONS } from '../config.js';
+import { bulletGeometry, bulletMaterial, STYLES } from './bullets.js';
 import { merged, toon } from './toon.js';
 
 const POOL = { tracers: 16, pellets: 22, shells: 24, stars: 12, bits: 72, cuts: 16, rings: 4 };
@@ -116,6 +117,17 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
     mesh.count = 0;
     scene.add(mesh);
   }
+  const plain = tracers.material;
+  let fancy = null; // 樣品用的材質
+  let style = 'now';
+  // 換成另一種子彈樣式，或同一種樣式換代表色
+  function dress() {
+    const old = tracers.geometry;
+    const geometry = style === 'now' ? streak : bulletGeometry(style, color);
+    if (style !== 'now') fancy ??= bulletMaterial();
+    for (const mesh of [tracers, pellets]) Object.assign(mesh, { geometry, material: style === 'now' ? plain : fancy, renderOrder: style === 'now' ? 0 : 4 });
+    if (old !== streak) old.dispose();
+  }
   let flying = []; // 霰彈槍的彈丸：{ from, heading, flown, reach }
 
   const shells = createSwarm(scene, new THREE.CylinderGeometry(0.012, 0.012, 0.042, 6), toon({ color: '#f2c14b' }), POOL.shells);
@@ -144,7 +156,8 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
   const known = new Map(); // 子彈 id → 離開槍口時的位置
   let shown = [];
 
-  const draw = (mesh, list, thick = 1) => {
+  const draw = (mesh, list, more = 1) => {
+    const thick = style === 'now' ? more : STYLES[style].thick; // 樣品本來就粗，彈丸不再加粗
     mesh.count = list.length;
     list.forEach(({ head, heading, length }, i) => mesh.setMatrixAt(i, matrix.compose(head, turn.setFromAxisAngle(UP, heading), size.set(thick, thick, length))));
     mesh.instanceMatrix.needsUpdate = true;
@@ -160,7 +173,8 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
 
   return {
     // 讓曳光彈和規則中的子彈一致。muzzle(hand) 為槍口目前的世界座標，longest 為曳光彈的長度
-    sync(bullets, muzzle, longest = WEAPONS.pistol.feel.tracer) {
+    sync(bullets, muzzle, tracer = WEAPONS.pistol.feel.tracer) {
+      const longest = tracer * (STYLES[style].long ?? 1);
       for (const id of known.keys()) if (!bullets.some((bullet) => bullet.id === id)) known.delete(id);
       shown = bullets.slice(-POOL.tracers).map((bullet) => {
         const { x, z, heading, hand, travelled, ahead } = bullet;
@@ -186,8 +200,14 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
     tracers: () => shown,
 
     // 換角色時，曳光彈與劍光跟著換成代表色
+    setStyle(next) {
+      style = next;
+      dress();
+    },
+
     setColor(next) {
       color = next;
+      if (style !== 'now') dress();
       for (const [geometry, part, tint] of [[streak, rod, tail()], [cut, outer, new THREE.Color(color)]]) {
         const { color: colors } = geometry.attributes;
         const count = part.index?.count ?? part.attributes.position.count; // 合併時代表色的部分排在最前面
