@@ -118,7 +118,7 @@ test('按 E 發動：動畫播放時遊戲停住、可以暫停，再按 E 跳�
   await pause(150);
   assert.equal((await read()).cut, stopped.cut);
   await click(page, 'resume');
-  await page.waitForFunction(() => __app.cutin.time > 0.7);
+  await page.waitForFunction(() => __app.cutin.time > __app.cutin.timing.open + 0.05);
   assert.equal((await read()).mark, 'neon');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => !__app.cutin.active && __app.game.power?.time > 0.3);

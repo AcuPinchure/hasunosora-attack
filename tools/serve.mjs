@@ -1,10 +1,10 @@
 // 開發與測試用的靜態檔案伺服器。
 // 用法：node tools/serve.mjs [--lan]。--lan 讓同一個區域網路的手機也能連線
 import { realpathSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import http from 'node:http';
 import { networkInterfaces } from 'node:os';
-import { extname, resolve, sep } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
@@ -31,9 +31,10 @@ export async function serve({ root, port = 0, host = '127.0.0.1' }) {
       return reject(400);
     }
     if (name.includes('\0')) return reject(400);
-    const file = resolve(base, '.' + (name.endsWith('/') ? `${name}index.html` : name));
+    let file = resolve(base, '.' + (name.endsWith('/') ? `${name}index.html` : name));
     if (!file.startsWith(base)) return reject(404);
     try {
+      if ((await stat(file)).isDirectory()) file = join(file, 'index.html'); // 資料夾不加斜線也能開
       let body = await readFile(file);
       const small = extname(file) !== '.woff2' && /\bgzip\b/.test(req.headers['accept-encoding']);
       if (small) body = await compress(body);

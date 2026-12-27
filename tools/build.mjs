@@ -1,5 +1,5 @@
 // 打包前端到 dist/。角色檔由 convert.mjs 產生，要先執行。
-import { copyFileSync, existsSync, mkdirSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
@@ -17,6 +17,34 @@ function findModels(assets) {
   });
 }
 
+// 開發用的頁面，放在 /debug/ 底下，不會從遊戲連過去
+const DEBUG = { '': '開發工具', cutin: '大招動畫', weapons: '武器檢視' };
+function writeDebug(outDir) {
+  const write = (name, html) => {
+    mkdirSync(join(outDir, 'debug', name), { recursive: true });
+    writeFileSync(join(outDir, 'debug', name, 'index.html'), html);
+  };
+  const base = (name) => `<base href="${name ? '../../' : '../'}">`; // 素材與主程式都在最上層
+  for (const [name, title] of Object.entries(DEBUG))
+    write(name, `<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+${base(name)}
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>${title}</title>
+<link rel="stylesheet" href="debug/debug.css">
+</head>
+<body>
+${name ? '' : readFileSync(join(SRC, 'debug/index.html'), 'utf8')}</body>${name ? `\n<script type="module" src="debug/${name}.js"></script>` : ''}
+</html>
+`);
+  // 與正式遊戲相同，多了測試按鈕
+  const game = readFileSync(join(SRC, 'index.html'), 'utf8');
+  write('play', game.replace('<html ', '<html data-debug ').replace('<meta charset="utf-8">', `$&\n${base('play')}`));
+}
+
 export async function build({ outDir = DIST } = {}) {
   const assets = join(outDir, 'assets');
   mkdirSync(assets, { recursive: true });
@@ -26,7 +54,8 @@ export async function build({ outDir = DIST } = {}) {
   const heroes = Object.fromEntries(models.slice(0, NIJI.length).map((model) => [model.id, model]));
   const zombies = models.slice(NIJI.length);
   await esbuild.build({
-    entryPoints: [join(SRC, 'main.js'), join(SRC, 'style.css')],
+    entryPoints: ['main.js', 'style.css', 'debug/cutin.js', 'debug/weapons.js', 'debug/debug.css'].map((name) => join(SRC, name)),
+    outbase: SRC,
     outdir: outDir,
     bundle: true,
     format: 'esm',
@@ -37,6 +66,7 @@ export async function build({ outDir = DIST } = {}) {
     define: { __MODELS__: JSON.stringify({ heroes, zombies }) },
   });
   copyFileSync(join(SRC, 'index.html'), join(outDir, 'index.html'));
+  writeDebug(outDir);
   const license = join(SRC, 'assets/OFL.txt');
   if (existsSync(license)) copyFileSync(license, join(assets, 'OFL.txt'));
 }

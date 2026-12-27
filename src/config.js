@@ -10,6 +10,9 @@ export const MORPHS = {
   hau: 'はぅ',
   troubled: '困る',
   pout: 'ぷう',
+  angry: '怒り', // 眉毛
+  serious: '真面目', // 眉毛
+  grin: 'にやり', // 嘴角上揚
   mouthA: 'あ',
   mouthO: 'お',
   blush: '頬（広）',

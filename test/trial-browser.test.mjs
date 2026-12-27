@@ -1,7 +1,7 @@
 // 試煉的畫面。需要 Chrome 與已轉好的角色檔。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { click, open, pause, play, skip, until } from './open-game.mjs';
+import { click, pause, play, skip, until } from './open-game.mjs';
 
 const goalOf = (page) => page.$eval('.goal', (goal) => goal.textContent);
 
@@ -61,16 +61,6 @@ test('中途離開也留下紀錄；用過測試按鈕的不算', { skip }, asyn
   await click(page, 'pause');
   await click(page, 'toLevels');
   assert.equal(await page.evaluate(() => __app.save.data.best), best);
-});
-
-test('測試按鈕平常看不到，網址加 ?debug 才有', { skip }, async (t) => {
-  for (const [path, shown] of [['', false], ['?debug', true]]) {
-    const { page } = await open(t, { path });
-    await page.waitForSelector('[data-action=start]', { timeout: 15000 });
-    assert.equal((await page.$('[data-action=hurt]')) !== null, shown, path);
-    assert.equal((await page.$('.hud [data-action=pause]')) !== null, true);
-    assert.equal(await page.evaluate(() => typeof window.__app), 'undefined');
-  }
 });
 
 test('被包圍時頭頂出現箭頭，散開後消失', { skip }, async (t) => {

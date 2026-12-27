@@ -1,4 +1,6 @@
 // 音效：全部由程式合成，啟動時先算好，播放時只建立來源節點。
+import { TIMING } from './render/cutin-ayumu.js';
+
 const TAU = Math.PI * 2;
 const MOST = 24; // 同時存在的聲音上限，超過時停掉最舊的
 const LOUD = 0.9;
@@ -88,6 +90,21 @@ export const SOUNDS = {
       const hit = t < 0.62 ? 0 : 0.8 * slide(t - 0.62, 260, 46, 0.05) * fall(t - 0.62, 0.22) + 0.5 * noise * fall(t - 0.62, 0.04);
       const pose = t < 0.98 ? 0 : 0.3 * notes(t - 0.98, [[0, 659], [0, 988], [0.06, 1319], [0.12, 1976]], 0.22);
       return rise + hit + pose;
+    };
+  })()),
+  // 步夢：吸氣 → 大喊伸手 → 髮髻一顆顆滑出、一顆顆就位（音越來越高）
+  cutinAyumu: sound(2.9, 0.75, (() => {
+    const air = soft();
+    const { open, copy, row } = TIMING;
+    const steps = [523, 587, 698, 784, 1047];
+    const out = steps.map((pitch, i) => [copy + i * 0.075, pitch / 2]);
+    const land = steps.map((pitch, i) => [row + 0.3 + i * 0.045, pitch]);
+    return (t, noise) => {
+      const breath = air(t, noise, 0.2);
+      const rise = t < open ? (t / open) ** 3 * (0.3 * slide(t, 120, 820, 0.9) + 1.2 * breath) : 0;
+      const hit = t < open ? 0 : 0.8 * slide(t - open, 280, 44, 0.055) * fall(t - open, 0.26) + 0.5 * noise * fall(t - open, 0.045) + 0.9 * breath * fall(t - open, 0.2);
+      const fly = t < row ? 0 : 0.9 * breath * Math.sin(Math.PI * Math.min(1, (t - row) / 0.45));
+      return rise + hit + fly + 0.3 * notes(t, out, 0.07) + 0.2 * notes(t, land, 0.24);
     };
   })()),
   power_ayumu: sound(0.7, 0.55, (t, noise) => Math.min(1, t / 0.03) * Math.min(1, (0.65 - t) / 0.15) * (0.35 * Math.sign(tone(t, 110)) * 0.5 + 0.4 * tone(t, 440 + 12 * tone(t, 9)) + 0.3 * tone(t, 662) + 0.18 * noise) + 0.8 * slide(t, 700, 60, 0.06) * fall(t, 0.14)),

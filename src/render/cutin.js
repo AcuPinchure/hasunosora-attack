@@ -5,17 +5,21 @@ import * as THREE from 'three';
 import { createHero } from '../anim/hero.js';
 import { ease } from '../anim/motion.js';
 import { clamp01, lerp } from '../math.js';
+import * as ayumu from './cutin-ayumu.js';
 import { createWeaponModel } from './weapons.js';
 import { createKit } from './powers/kit.js';
-import { board, bun, fan, goat, hammer, mask, wings } from './powers/props.js';
+import { board, fan, goat, hammer, mask, wings } from './powers/props.js';
 import { MOTIFS, SHAPES } from './powers/shapes.js';
 
 export const CUTIN = { open: 0.62, pose: 0.98, seconds: 2.25, skip: 0.5 }; // 睜眼、換到全身、結束、多久之後可以跳過
+// 有自己分鏡的角色
+const SCRIPTS = { ayumu: { timing: ayumu.TIMING, create: ayumu.createAyumu } };
+export const timingOf = (id) => ({ ...CUTIN, sound: 'cutin', ...SCRIPTS[id]?.timing });
 const UP = new THREE.Vector3(0, 1, 0);
 
 // 每位的姿勢停在施放動作的第幾秒，身體轉的角度（弧度），以及道具
 const SHOTS = {
-  ayumu: { at: 0.27, yaw: 0.35 }, setsuna: { at: 0.4, yaw: -0.25 }, ai: { at: 0.32, yaw: 0.4 }, kasumi: { at: 0.6, yaw: 0.5 },
+  setsuna: { at: 0.4, yaw: -0.25 }, ai: { at: 0.32, yaw: 0.4 }, kasumi: { at: 0.6, yaw: 0.5 },
   shizuku: { at: 0.5, yaw: -0.35 }, rina: { at: 0.27, yaw: 0.15 }, kanata: { at: 0.3, yaw: -0.2 }, emma: { at: 0.6, yaw: 0.2 },
   karin: { at: 0.55, yaw: 0.4 }, shioriko: { at: 2.37, yaw: -0.3 }, mia: { at: 0.44, yaw: -0.45 }, lanzhu: { at: 0.4, yaw: 0.2 },
 };
@@ -40,7 +44,8 @@ export function createCutin(renderer, mesh, { id, color }) {
   const hero = createHero(actorMesh, { color });
   scene.add(hero.group);
   const kit = createKit(scene, camera, color);
-  const { at: peak, yaw } = SHOTS[id];
+  const { at: peak, yaw } = SHOTS[id] ?? { at: 0, yaw: 0 };
+  const timing = timingOf(id);
 
   // 正面偏暖的主光，陰影的部分由藍紫色的環境光填滿
   const sun = new THREE.DirectionalLight('#ffffff', 2);
@@ -94,16 +99,6 @@ export function createCutin(renderer, mesh, { id, color }) {
   const twist = new THREE.Quaternion();
   // 各自的演出：t 為動畫的秒數，pose 為姿勢進行了多少（0..1）
   const EXTRA = {
-    ayumu() {
-      const buns = Array.from({ length: 5 }, () => kit.add(bun(), 0));
-      return (t, pose) => buns.forEach((one, i) => {
-        const a = t * 2.2 + (i / 5) * Math.PI * 2;
-        one.visible = pose > 0;
-        one.position.set(Math.sin(a) * 0.85, 0.85 + 0.25 * Math.sin(a + 1), Math.cos(a) * 0.55);
-        one.rotation.set(t * 3, i, t * 2);
-        one.scale.setScalar(Math.max(0.001, 0.75 * pose));
-      });
-    },
     rina() {
       const sign = kit.add(board(), 5);
       return (t) => {
@@ -155,6 +150,7 @@ export function createCutin(renderer, mesh, { id, color }) {
     },
   };
   const extra = EXTRA[id]?.();
+  const script = SCRIPTS[id]?.create({ scene, camera, hero, mesh: actorMesh, kit, front, shapesOut, color });
 
   let time = Infinity;
   let burst = 0;
@@ -177,6 +173,16 @@ export function createCutin(renderer, mesh, { id, color }) {
   }
 
   function place(aspect) {
+    camera.fov = aspect < 1.4 ? 30 : 24;
+    const pose = script ? 0 : frame();
+    script?.look(time, aspect);
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    return pose;
+  }
+
+  function frame() {
     const opened = time >= CUTIN.open;
     const pose = clamp01((time - CUTIN.pose) / 0.22);
     const focus = head().add(new THREE.Vector3(0, 0.17, 0));
@@ -190,18 +196,15 @@ export function createCutin(renderer, mesh, { id, color }) {
     camera.position.set(look.x + Math.sin(side) * distance, look.y + (wide ? 0.22 : 0.06), look.z + Math.cos(side) * distance);
     camera.lookAt(look);
     camera.rotateZ(wide ? -0.05 : 0.035);
-    camera.fov = aspect < 1.4 ? 30 : 24;
-    camera.aspect = aspect;
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
     return pose;
   }
 
   const api = {
     scene,
     camera,
+    timing,
     get active() {
-      return time < CUTIN.seconds;
+      return time < timing.seconds;
     },
     get time() {
       return time;
@@ -215,6 +218,7 @@ export function createCutin(renderer, mesh, { id, color }) {
       burst = 0;
       hero.reset();
       kit.reset();
+      script?.reset();
       this.update(1e-6);
     },
     stop() {
@@ -222,7 +226,7 @@ export function createCutin(renderer, mesh, { id, color }) {
     },
     // 看得懂發生什麼事之後才能跳過
     skip() {
-      if (time < CUTIN.skip) return false;
+      if (time < timing.skip) return false;
       time = Infinity;
       return true;
     },
@@ -230,15 +234,17 @@ export function createCutin(renderer, mesh, { id, color }) {
     update(dt) {
       if (!this.active) return;
       time += dt;
-      const opened = time >= CUTIN.open;
-      const wide = time >= CUTIN.pose;
+      const opened = time >= timing.open;
+      const wide = !script && time >= CUTIN.pose; // 照分鏡演的一直是特寫
       neon.value = opened ? 1 : 0;
       // 特寫時身體不動；切到全身後快速擺出姿勢，再以很慢的速度繼續
       player.cast.time = wide ? lerp(Math.max(peak * 0.35, peak - 0.3), peak, ease(CUTIN.pose, CUTIN.pose + 0.24, time)) + 0.03 * clamp01(time - CUTIN.pose - 0.24) : 0;
       const eyes = ease(CUTIN.open - 0.03, CUTIN.open + 0.05, time);
       player.face = { blink: 1 - eyes, ...(wide ? { smile: 0.25, mouthA: id === 'emma' ? 0.7 : 0.25 } : { smile: 0.3 * eyes }) };
       if (id === 'kanata' && wide) player.face = { calm: 0.8, smile: 0.2 };
+      script?.act(player, time);
       hero.update(player, dt);
+      script?.move(time, dt);
       if (opened) {
         if (burst === 0) shapesOut(66, 1.5);
         if (wide && burst < 2) {
@@ -275,7 +281,7 @@ export function createCutin(renderer, mesh, { id, color }) {
     // 先編譯著色器並上傳貼圖
     warm() {
       this.start();
-      time = CUTIN.pose + 0.3;
+      time = timing.pose + 0.3;
       this.update(1e-3);
       this.render();
       this.stop();
@@ -283,6 +289,7 @@ export function createCutin(renderer, mesh, { id, color }) {
 
     dispose() {
       held?.dispose?.();
+      script?.dispose();
       kit.group.traverse(({ userData }) => userData.dispose?.());
       kit.dispose();
       backdrop.geometry.dispose();

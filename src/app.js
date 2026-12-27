@@ -7,7 +7,7 @@ import { ARENA, CHARGE, COLORS, FEEL, MAX_FRAME, POWERS, PUMP, WEAPON, WEAPONS }
 import { createFlow, escapeAction } from './flow.js';
 import { createInput } from './input/input.js';
 import { createCharacterMesh } from './render/character.js';
-import { CUTIN, createCutin } from './render/cutin.js';
+import { createCutin } from './render/cutin.js';
 import { createEffects, createHitStop } from './render/effects.js';
 import { createField } from './render/field.js';
 import { createMarker } from './render/marker.js';
@@ -406,12 +406,13 @@ export function createApp({ canvas, ui, tools = false }) {
   }
 
   const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof', 'charged', 'stage', 'slashes']);
-  const NAMED = { power: 'cutin', heart: 'heartPop', pop: 'bubblePop', linked: 'zap', windup: 'claw', die: 'zombieDie' };
+  const NAMED = { heart: 'heartPop', pop: 'bubblePop', linked: 'zap', windup: 'claw', die: 'zombieDie' };
   const SHOT = { pistol: ['shot', 'shell'], shotgun: ['shotgunShot'], smg: ['smgShot', 'shell'], rifle: ['rifleShot', 'shell'] };
   const soundsOf = ({ type, step, id }) => {
     if (type === 'shot') return SHOT[weapon];
     if (type === 'swing') return step === 3 ? [`${game.held}Swing`, 'finisher'] : [`${game.held}Swing`];
     if (type === 'hit') return [step ? `${game.held}Hit` : 'zombieHit'];
+    if (type === 'power') return [cutin.timing.sound];
     if (type === 'release') return [`power_${id}`];
     if (NAMED[type]) return [NAMED[type]];
     return SOUND.has(type) ? [type] : [];
@@ -493,7 +494,7 @@ export function createApp({ canvas, ui, tools = false }) {
       if (character === 'shioriko') audio.play('wind'); // 接著開始旋轉
       return;
     }
-    touchView.charge(1, cutin.time > CUTIN.skip); // 按 ★ 也可以跳過
+    touchView.charge(1, cutin.time > cutin.timing.skip); // 按 ★ 也可以跳過
     cutinView.update(cutin.time);
     cutin.render();
   }

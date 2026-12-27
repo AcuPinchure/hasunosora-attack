@@ -8,7 +8,6 @@
   "scripts": {
     "convert": "node tools/convert.mjs",
     "build": "node tools/build.mjs",
-    "weapons": "node tools/weapons.mjs",
     "dev": "npm run build && node tools/serve.mjs",
     "pretest": "node tools/build.mjs --if-converted",
     "test": "node --test \"test/**/*.test.mjs\""

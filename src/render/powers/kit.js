@@ -135,6 +135,10 @@ export function createKit(scene, camera, color) {
           if (changed) mesh.instanceMatrix.needsUpdate = true;
           mesh.visible = changed;
         },
+        clear() {
+          swarm.update(1000);
+          next = 0; // 疊放的順序也從頭開始
+        },
         alive: () => items.filter(({ life }) => life > 0).length,
         items,
         mesh,
@@ -177,7 +181,7 @@ export function createKit(scene, camera, color) {
     },
     alive: () => swarms.some((swarm) => swarm.alive()) || levels.some(({ value }) => value > 0),
     reset() {
-      for (const swarm of swarms) swarm.update(1000);
+      for (const swarm of swarms) swarm.clear();
       for (const level of levels) level.value = 0;
     },
     dispose() {

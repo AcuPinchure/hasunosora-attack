@@ -7,6 +7,7 @@ npm run build >/dev/null
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/site/assets"
+cp -R dist/debug "$work/site/"
 cp dist/index.html dist/main.js dist/style.css "$work/site/"
 # dist 會留著舊版的檔案，只帶這一版用到的
 for file in dist/assets/*; do

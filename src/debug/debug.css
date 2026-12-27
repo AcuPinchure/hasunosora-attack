@@ -1,0 +1,51 @@
+@import '../style.css';
+/* /debug/ 底下的開發頁面 */
+body { font: 600 15px/1.4 'Hiragino Maru Gothic ProN', 'PingFang TC', 'Microsoft JhengHei', sans-serif; color: #2d4379; background: #c3d6ee; }
+body button, body select { font: inherit; color: inherit; padding: 7px 10px; background: #fff; border: 2px solid #2d4379; border-radius: 9px; cursor: pointer; }
+body button.on { background: #2d4379; color: #fff; }
+body :focus-visible { outline: 3px solid #f58a4b; outline-offset: 2px; }
+body small { font-size: 12px; opacity: 0.8; }
+h1 { font-size: 22px; }
+h1 a { margin-right: 10px; color: inherit; text-decoration: none; }
+
+.index { max-width: 560px; margin: 0 auto; padding: 32px 20px; height: 100%; box-sizing: border-box; overflow: auto; }
+.index ul { margin: 18px 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.index li a { display: grid; gap: 2px; padding: 14px 18px; color: inherit; text-decoration: none; background: #fff; border: 2px solid #2d4379; border-radius: 12px; }
+.index b { font-size: 18px; }
+.index span { font-size: 13px; opacity: 0.85; }
+.index p a { color: inherit; }
+
+/* 武器檢視 */
+.weapons canvas#stage { cursor: grab; }
+.weapons h1 { position: fixed; left: 16px; top: 10px; }
+.weapons h1 small { margin-left: 8px; }
+.weapons nav { position: fixed; display: grid; gap: 7px; }
+#weapons { left: 16px; top: 56px; width: 130px; }
+#colors { left: 16px; right: 16px; bottom: 14px; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); }
+#colors button { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; }
+#colors small { font-size: 10px; }
+#colors i { width: 60%; height: 16px; border-radius: 5px; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #2d437966; }
+#all { position: fixed; inset: 56px 16px 100px 162px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; overflow: auto; }
+#all figure { margin: 0; position: relative; }
+#all img { width: 100%; border-radius: 10px; display: block; }
+#all figcaption { position: absolute; left: 10px; top: 6px; }
+
+/* 大招動畫 */
+.player { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; box-sizing: border-box; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); gap: 8px; background: #20263c; color: #fff; }
+.player header, .player .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.player button, .player select { padding: 5px 9px; font-size: 13px; color: #2d4379; }
+.player button.on { background: #f58a4b; border-color: #fff; color: #fff; }
+.player .room { display: grid; place-items: center; container-type: size; }
+.player .frame { position: relative; overflow: hidden; background: #000; container-type: size; width: min(100cqw, calc(100cqh * var(--aspect))); aspect-ratio: var(--aspect); }
+.player .frame.fill { width: 100%; height: 100%; aspect-ratio: auto; }
+.player #ui { position: absolute; font-size: clamp(11px, 3.3cqmin, 28px); }
+.player .shout p { font-size: min(13cqh, calc(88cqw / var(--letters))); }
+.player .shout[class] { padding-left: 4cqw; }
+.player .note { position: absolute; inset: 0; display: grid; place-items: center; }
+.player footer { display: grid; gap: 6px; }
+.track { position: relative; padding-bottom: 20px; }
+.track input { display: block; width: 100%; margin: 0; height: 26px; accent-color: #f58a4b; cursor: pointer; }
+/* 滑桿的圓鈕寬 16px，標記要對準圓鈕的中心 */
+.track button { position: absolute; top: 24px; left: calc(8px + (100% - 16px) * var(--at)); translate: -50% 0; padding: 0 3px; font-size: 11px; line-height: 18px; background: none; border: 0; color: #ffd9b8; white-space: nowrap; }
+.player output { min-width: 7.5em; font-variant-numeric: tabular-nums; }
+.player .gap { flex: 1; }

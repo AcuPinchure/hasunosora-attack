@@ -1,5 +1,5 @@
 // 大招動畫的黑邊與招式名，蓋在 canvas 上面。
-import { CUTIN } from '../render/cutin.js';
+import { timingOf } from '../render/cutin.js';
 
 export function createCutinView(root, { i18n }) {
   const element = document.createElement('div');
@@ -9,9 +9,12 @@ export function createCutinView(root, { i18n }) {
   root.append(element);
   const [who, name, skip] = ['small', 'p', '.skip'].map((selector) => element.querySelector(selector));
   const page = document.documentElement;
+  let timing = null;
 
   return {
     show(id, color) {
+      timing = timingOf(id);
+      element.dataset.who = id;
       who.textContent = i18n.t(`name.${id}`);
       name.textContent = i18n.t(`power.${id}`);
       skip.textContent = i18n.t('skip');
@@ -28,8 +31,8 @@ export function createCutinView(root, { i18n }) {
     },
     // time 為動畫的秒數
     update(time) {
-      page.dataset.cutin = time >= CUTIN.open ? 'neon' : 'grey';
-      element.classList.toggle('named', time >= CUTIN.pose);
+      page.dataset.cutin = time >= timing.open ? 'neon' : 'grey';
+      element.classList.toggle('named', time >= timing.pose);
     },
     hide() {
       element.hidden = true;

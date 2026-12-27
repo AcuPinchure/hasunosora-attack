@@ -1,15 +1,16 @@
-// 開發用的武器檢視頁：六種武器 × 十二個代表色。由 tools/weapons.mjs 開啟，不會部署。
+// 開發用的武器檢視頁：六種武器 × 十二個代表色。網址為 /debug/weapons
 import * as THREE from 'three';
-import { COLORS, WEAPON_IDS } from '../src/config.js';
-import { createOrbitInput, createPreview } from '../src/render/preview.js';
-import { STRINGS } from '../src/ui/strings.js';
+import { COLORS, WEAPON_IDS } from '../config.js';
+import { createOrbitInput, createPreview } from '../render/preview.js';
+import { STRINGS } from '../ui/strings.js';
 
 const text = STRINGS['zh-Hant'];
 const NAMES = { ayumu: '步夢', setsuna: '雪菜', ai: '愛', kasumi: '霞', shizuku: '雫', rina: '璃奈', kanata: '彼方', emma: '艾瑪', karin: '果林', shioriko: '栞子', mia: '米雅', lanzhu: '嵐珠' };
 
+document.body.className = 'weapons';
 document.body.innerHTML = `
   <canvas id="stage"></canvas><div id="all" hidden></div>
-  <h1>武器檢視<small>拖曳旋轉，滾輪或雙指縮放</small></h1>
+  <h1><a href="debug/">‹</a>武器檢視<small>拖曳旋轉，滾輪或雙指縮放</small></h1>
   <nav id="weapons">${WEAPON_IDS.map((id) => `<button data-weapon="${id}">${text[`weapon.${id}`]}</button>`).join('')}<button data-all>六種並排</button></nav>
   <nav id="colors">${Object.entries(COLORS).map(([who, color]) => `<button data-color="${who}"><i style="background:${color}"></i>${NAMES[who]}<small>${color}</small></button>`).join('')}</nav>`;
 const [canvas, all] = [document.querySelector('#stage'), document.querySelector('#all')];
