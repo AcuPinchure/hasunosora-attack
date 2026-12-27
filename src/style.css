@@ -181,6 +181,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .shout .comma::after { content: '、'; display: inline-block; translate: -0.28em 0.26em; } /* 字型的頓號在正中間，移到日文的左下 */
 .cutin[data-who='ayumu'] .shout p { font-size: min(11.5vh, 7vw); line-height: 1.05; }
 .cutin[data-who='ayumu'] .shout { left: auto; right: max(4vw, env(safe-area-inset-right)); padding: 0; } /* 左下是她的手 */
+/* 火浪與名字在下面，不碰到嘴巴 */
+.cutin[data-who='setsuna'] .shout { bottom: 13%; }
+.cutin[data-who='setsuna'] .shout p { font-size: min(9.5vh, calc(88vw / var(--letters))); }
 .cutin .skip { position: absolute; z-index: 1; right: max(3vw, env(safe-area-inset-right)); bottom: 3.5%; font-style: normal; font-size: 0.85em; color: rgb(255 255 255 / 0.7); }
 [data-cutin='grey'] canvas { filter: grayscale(1); }
 [data-cutin] :is(.status, .goal, .stick, .hud .small) { visibility: hidden; }

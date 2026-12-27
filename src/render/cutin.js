@@ -6,6 +6,7 @@ import { createHero } from '../anim/hero.js';
 import { ease } from '../anim/motion.js';
 import { clamp01, lerp } from '../math.js';
 import * as ayumu from './cutin-ayumu.js';
+import * as setsuna from './cutin-setsuna.js';
 import { createWeaponModel } from './weapons.js';
 import { createKit } from './powers/kit.js';
 import { board, fan, goat, hammer, mask, wings } from './powers/props.js';
@@ -13,13 +14,13 @@ import { MOTIFS, SHAPES } from './powers/shapes.js';
 
 export const CUTIN = { open: 0.62, pose: 0.98, seconds: 2.25, skip: 0.5 }; // 睜眼、換到全身、結束、多久之後可以跳過
 // 有自己分鏡的角色
-const SCRIPTS = { ayumu: { timing: ayumu.TIMING, create: ayumu.createAyumu } };
+const SCRIPTS = { ayumu: { timing: ayumu.TIMING, create: ayumu.createAyumu }, setsuna: { timing: setsuna.TIMING, create: setsuna.createSetsuna } };
 export const timingOf = (id) => ({ ...CUTIN, sound: 'cutin', ...SCRIPTS[id]?.timing });
 const UP = new THREE.Vector3(0, 1, 0);
 
 // 每位的姿勢停在施放動作的第幾秒，身體轉的角度（弧度），以及道具
 const SHOTS = {
-  setsuna: { at: 0.4, yaw: -0.25 }, ai: { at: 0.32, yaw: 0.4 }, kasumi: { at: 0.6, yaw: 0.5 },
+  ai: { at: 0.32, yaw: 0.4 }, kasumi: { at: 0.6, yaw: 0.5 },
   shizuku: { at: 0.5, yaw: -0.35 }, rina: { at: 0.27, yaw: 0.15 }, kanata: { at: 0.3, yaw: -0.2 }, emma: { at: 0.6, yaw: 0.2 },
   karin: { at: 0.55, yaw: 0.4 }, shioriko: { at: 2.37, yaw: -0.3 }, mia: { at: 0.44, yaw: -0.45 }, lanzhu: { at: 0.4, yaw: 0.2 },
 };
@@ -58,9 +59,9 @@ export function createCutin(renderer, mesh, { id, color }) {
   // 背景：灰色 → 霓虹。放在鏡頭前方固定的距離，永遠填滿畫面
   const neon = { value: 0 };
   const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, neon, aspect: { value: 1 }, tint: { value: new THREE.Color(color) } },
+    uniforms: { time: { value: 0 }, neon, aspect: { value: 1 }, rings: { value: SCRIPTS[id] ? 0 : 1 }, tint: { value: new THREE.Color(color) } },
     vertexShader: 'varying vec2 at; void main() { at = position.xy; gl_Position = vec4(position.xy, 0.9999, 1.0); }',
-    fragmentShader: `uniform float time; uniform float neon; uniform float aspect; uniform vec3 tint; varying vec2 at;
+    fragmentShader: `uniform float time; uniform float neon; uniform float aspect; uniform float rings; uniform vec3 tint; varying vec2 at;
       float hash(float n) { return fract(sin(n * 91.7) * 43758.5); }
       void main() {
         vec2 p = vec2(at.x * aspect, at.y) - vec2(0.0, 0.05); float r = length(p); float a = atan(p.y, p.x);
@@ -72,7 +73,7 @@ export function createCutin(renderer, mesh, { id, color }) {
         float ring = smoothstep(0.03, 0.0, abs(r - fract(time * 0.9) * 2.6)) + smoothstep(0.02, 0.0, abs(r - fract(time * 0.9 + 0.45) * 2.6));
         vec2 dots = fract(vec2(p.x + p.y, p.x - p.y) * 9.0) - 0.5;
         float halftone = step(length(dots), 0.42 * smoothstep(0.35, 1.5, r));
-        vec3 color = deep + vec3(0.95, 0.1, 0.55) * exp(-r * 2.4) * 0.9 + tint * ring * 0.55;
+        vec3 color = deep + vec3(0.95, 0.1, 0.55) * exp(-r * 2.4) * 0.9 + tint * ring * 0.55 * rings;
         color = mix(color, vec3(0.16, 0.05, 0.62), halftone * 0.55) + ray * mix(vec3(1.0, 0.35, 0.8), vec3(0.4, 0.5, 1.0), hash(slot)) * 0.6;
         gl_FragColor = vec4(mix(grey, color, neon), 1.0);
         #include <colorspace_fragment>
@@ -166,7 +167,7 @@ export function createCutin(renderer, mesh, { id, color }) {
       const a = Math.random() * Math.PI * 2;
       const speed = (1.6 + Math.random() * 3) * power;
       const more = { at: center, speed: right.clone().multiplyScalar(Math.cos(a) * speed).addScaledVector(up, Math.sin(a) * speed), drag: 1.2, life: 0.8 + Math.random() * 0.7, spin: (Math.random() - 0.5) * 6 };
-      const kind = i % 4;
+      const kind = script ? 3 : i % 4; // 有分鏡的只用角色自己的圖案，圓圈與三角形會分心
       if (kind > 2) motifs.add({ ...more, size: 0.1 + Math.random() * 0.14, color: motifColor, turn: (Math.random() - 0.5) * 0.8, spin: more.spin * 0.3 });
       else (kind % 2 ? circles : triangles).add({ ...more, size: 0.07 + Math.random() * 0.2, color: NEON[Math.floor(Math.random() * 4)] });
     }
@@ -252,7 +253,7 @@ export function createCutin(renderer, mesh, { id, color }) {
           front.burst(new THREE.Vector3(0, 0.35, 1.0), 6, { out: 2.2, ring: true, up: 1.2, size: 0.1, life: 1.2, color: motifColor, turn: 0, spin: 1 });
         }
         burst = wide ? 2 : 1;
-        if (time >= (timing.hand ?? timing.open) && Math.random() < dt * 34) shapesOut(3, 1);
+        if (time >= (timing.burst ?? timing.open) && Math.random() < dt * (script ? 14 : 34)) shapesOut(script ? 1 : 3, 1);
       }
       sun.color.set(opened ? '#fff0f6' : '#ffffff');
       sun.intensity = opened ? 1.9 : 1.6;

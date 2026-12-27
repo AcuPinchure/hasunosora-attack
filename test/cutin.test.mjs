@@ -5,12 +5,16 @@ import { CUTIN, createCutin, timingOf } from '../src/render/cutin.js';
 import { faceAt, pluckBun, slotOf } from '../src/render/cutin-ayumu.js';
 import { load } from './real-mesh.mjs';
 
-test('步夢的動畫 2.5–3 秒，各段依分鏡的順序；其他人維持原本的長度', () => {
+test('步夢與雪菜的動畫 2.5–3 秒，各段依分鏡的順序；其他人維持原本的長度', () => {
   const { shut, open, hand, row, pose, seconds } = timingOf('ayumu');
   assert.ok(seconds >= 2.5 && seconds <= 3, `${seconds}`);
   const order = [0, shut, open, hand, row, pose, seconds];
   assert.deepEqual(order, order.toSorted((a, b) => a - b));
-  for (const { id } of NIJI) if (id !== 'ayumu') assert.equal(timingOf(id).seconds, CUTIN.seconds, id);
+  const fire = timingOf('setsuna');
+  const beats = [0, fire.open, fire.push, fire.sweep, fire.surge, fire.pose, fire.seconds];
+  assert.deepEqual(beats, beats.toSorted((a, b) => a - b));
+  assert.ok(fire.seconds >= 2.5 && fire.seconds <= 3);
+  for (const { id } of NIJI) if (!['ayumu', 'setsuna'].includes(id)) assert.equal(timingOf(id).seconds, CUTIN.seconds, id);
 });
 
 test('步夢的表情：平靜 → 閉眼吸氣 → 自信的微笑，嘴巴閉著，維持到最後', () => {
@@ -71,5 +75,57 @@ test('手掌推到鏡頭前之後，一直佔畫面高度的四成以上（較�
       assert.ok(Math.abs(at.x) < 0.9 && at.y < 0.7, `${at.x.toFixed(2)} ${at.y.toFixed(2)}`);
     }
     cutin.dispose();
+  }
+});
+
+// 逐格播放，each(cutin, on) 的 on(骨頭名稱) 為它在畫面上的位置（-1..1）
+async function playThrough(id, [width, height], each) {
+  const cutin = createCutin({ domElement: { clientWidth: width, clientHeight: height } }, await load(id), { id, color: '#e94c53' });
+  cutin.start();
+  while (cutin.time < cutin.timing.seconds - 0.03) {
+    cutin.update(1 / 60);
+    each(cutin, (name) => {
+      let bone;
+      cutin.scene.traverse((node) => node.isBone && node.name === name && (bone = node));
+      return bone.getWorldPosition(cutin.camera.position.clone()).project(cutin.camera);
+    });
+  }
+  cutin.dispose();
+}
+
+test('有分鏡的動畫裡沒有圓圈與三角形，只有角色自己的圖案', { skip: !load && '沒有角色檔' }, async () => {
+  for (const id of ['ayumu', 'setsuna']) {
+    let seen = 0;
+    await playThrough(id, [1280, 720], (cutin) => cutin.scene.traverse((node) => {
+      if (!node.visible || !node.isMesh) return;
+      assert.notEqual(node.geometry.type, 'RingGeometry');
+      if (node.isInstancedMesh) {
+        assert.notEqual(node.geometry.attributes.position.count, 6, '三角形');
+        seen++;
+      }
+    }));
+    assert.ok(seen > 0);
+  }
+});
+
+test('雪菜：舉手在臉的左上方，揮到右邊，再揮回左邊；火浪最後橫過畫面下方', { skip: !load && '沒有角色檔' }, async () => {
+  for (const size of [[1280, 720], [844, 390], [1024, 768]]) {
+    const { open, push, sweep, surge, seconds } = timingOf('setsuna');
+    const seen = {};
+    await playThrough('setsuna', size, (cutin, on) => {
+      for (const [name, at] of Object.entries({ up: push - 0.05, right: sweep - 0.05, left: surge, end: seconds - 0.05 }))
+        if (!seen[name] && cutin.time >= at) {
+          const waves = [];
+          cutin.scene.traverse((node) => node.material?.uniforms?.drawn && node.visible && waves.push(node));
+          seen[name] = { hand: on('右中指１'), head: on('頭'), waves: waves.map((node) => node.position.distanceTo(cutin.camera.position)) };
+        }
+    });
+    assert.ok(open < push);
+    const { up, right, left, end } = seen;
+    assert.ok(up.hand.x < up.head.x - 0.2 && up.hand.y > up.head.y + 0.4 && up.hand.y < 0.77);
+    assert.ok(right.hand.x > right.head.x + 0.2 && right.hand.x < 0.9);
+    assert.ok(left.hand.x < left.head.x - 0.3 && left.hand.x > -0.95);
+    assert.deepEqual([up.waves.length, right.waves.length, end.waves.length], [0, 0, 3]);
+    assert.ok(Math.max(...end.waves) < Math.min(...left.waves) * 0.65); // 越來越靠近鏡頭
   }
 });

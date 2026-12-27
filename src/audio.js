@@ -1,5 +1,6 @@
 // 音效：全部由程式合成，啟動時先算好，播放時只建立來源節點。
 import { TIMING } from './render/cutin-ayumu.js';
+import { TIMING as FIRE } from './render/cutin-setsuna.js';
 
 const TAU = Math.PI * 2;
 const MOST = 24; // 同時存在的聲音上限，超過時停掉最舊的
@@ -90,6 +91,20 @@ export const SOUNDS = {
       const hit = t < 0.62 ? 0 : 0.8 * slide(t - 0.62, 260, 46, 0.05) * fall(t - 0.62, 0.22) + 0.5 * noise * fall(t - 0.62, 0.04);
       const pose = t < 0.98 ? 0 : 0.3 * notes(t - 0.98, [[0, 659], [0, 988], [0.06, 1319], [0.12, 1976]], 0.22);
       return rise + hit + pose;
+    };
+  })()),
+  // 雪菜：點火 → 往右一揮 → 揮回來拖出火焰 → 火浪轟然湧上
+  cutinSetsuna: sound(3, 0.8, (() => {
+    const [air, low] = [soft(), soft()];
+    const { open, push, sweep, surge } = FIRE;
+    const whoosh = (t, from, length) => (t < from || t > from + length ? 0 : Math.sin((Math.PI * (t - from)) / length) ** 1.5);
+    return (t, noise) => {
+      const [wind, rumble] = [air(t, noise, 0.25), low(t, noise, 0.05)];
+      const light = t < open ? 0 : 0.6 * slide(t - open, 130, 330, 0.09) * fall(t - open, 0.13) + 1.2 * wind * fall(t - open, 0.12);
+      const crackle = t > open && Math.abs(noise) > 0.985 ? 0.35 * noise : 0;
+      const swings = 1.2 * wind * whoosh(t, push - 0.04, 0.32) + 1.6 * wind * whoosh(t, sweep - 0.04, 0.42);
+      const wave = t < surge ? 0 : Math.min(1, (t - surge) / 0.35) * (2.6 * rumble + 0.7 * wind) + 0.7 * slide(t - surge, 170, 40, 0.1) * fall(t - surge, 0.35);
+      return light + crackle + swings + wave;
     };
   })()),
   // 步夢：吸氣 → 眼角「叮」的一閃 → 伸手的一擊 → 髮髻散開，和弦依序響起

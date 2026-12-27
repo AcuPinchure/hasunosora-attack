@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { ease } from '../anim/motion.js';
 import { clamp01, lerp } from '../math.js';
+import { createArm, throwBack as back } from './cutin-arm.js';
 import { star } from './powers/shapes.js';
 
 // 閉眼、睜眼、伸手、髮髻散開、招式名出現、結束
-export const TIMING = { shut: 0.4, open: 0.95, hand: 1.42, row: 1.84, pose: 2.24, seconds: 3, sound: 'cutinAyumu' };
+export const TIMING = { shut: 0.4, open: 0.95, hand: 1.42, row: 1.84, pose: 2.24, seconds: 3, burst: 1.42, sound: 'cutinAyumu' };
 const COUNT = 5;
 const REACH = 0.13; // 手掌推到鏡頭前要多久
 const GROW = [2.1, 2.5]; // 推出去時、鏡頭拉遠之後，手臂各放大幾倍，手才一直很大
@@ -13,7 +14,6 @@ const YAW = 0.5; // 臉朝畫面右邊轉多少
 const { shut, open, hand, row } = TIMING;
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const back = (x) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2; // 衝過頭一點再回來
 const span = (from, seconds, t) => clamp01((t - from) / seconds);
 
 export function faceAt(t) {
@@ -77,61 +77,6 @@ export function pluckBun(mesh) {
   return { geometry: bun, center, material: materials[materialIndex] };
 }
 
-// ---- 手臂 ----
-const matrix = new THREE.Matrix4();
-const facing = (along, side, target = new THREE.Quaternion()) => {
-  const y = along.clone().normalize();
-  const x = side.clone().addScaledVector(y, -side.dot(y)).normalize();
-  return target.setFromRotationMatrix(matrix.makeBasis(x, y, x.clone().cross(y)));
-};
-const FRONT = V(0, 0, 1); // 原始姿勢的拇指朝前
-
-function createArm(mesh) {
-  const bone = (name) => mesh.bones.get(`右${name}`);
-  const [upper, fore, hand] = ['腕', 'ひじ', '手首'].map(bone);
-  const scale = mesh.group.scale.x;
-  const along = [fore.position, hand.position, bone('中指１').position].map((at) => at.clone().normalize());
-  const rests = along.map((way) => facing(way, FRONT).invert());
-  const lengths = [fore.position.length(), hand.position.length()].map((length) => length * scale);
-  const palm = along[2].clone().cross(FRONT).negate(); // 掌心的方向
-  const curl = along[2].clone().cross(palm).normalize();
-  const fingers = ['人指', '中指', '薬指', '小指'].map((name, i) => ['１', '２', '３'].map((n) => ({ joint: bone(name + n), first: n === '１', fan: [-0.3, -0.05, 0.19, 0.44][i] })));
-  const thumb = ['０', '１', '２'].map((n) => bone(`親指${n}`));
-  const world = new THREE.Quaternion();
-  const turn = (part, i, way, side) => {
-    part.parent.getWorldQuaternion(world).invert();
-    part.quaternion.copy(world.multiply(facing(way, side)).multiply(rests[i]));
-    part.updateWorldMatrix(false, true);
-  };
-  const axis = new THREE.Quaternion();
-  return {
-    // wrist 為手腕的世界座標，up 為手指的方向，side 為拇指的方向，spread 為五指張開的程度
-    reach(wrist, { up, side, grow, spread }) {
-      upper.scale.setScalar(grow);
-      upper.updateWorldMatrix(true, true);
-      const from = upper.getWorldPosition(V());
-      const [a, b] = lengths.map((length) => length * grow);
-      const way = wrist.clone().sub(from);
-      const far = Math.min(way.length(), (a + b) * 0.995);
-      way.normalize();
-      const near = (a * a - b * b + far * far) / (2 * far);
-      const pole = V(-0.5, -1, 0);
-      pole.addScaledVector(way, -pole.dot(way)).normalize(); // 手肘朝下、朝外
-      const elbow = way.clone().multiplyScalar(near).addScaledVector(pole, Math.sqrt(Math.max(0, a * a - near * near)));
-      turn(upper, 0, elbow, side);
-      turn(fore, 1, way.multiplyScalar(far).sub(elbow), side);
-      turn(hand, 2, up, side);
-      for (const { joint, first, fan } of fingers.flat()) {
-        joint.quaternion.setFromAxisAngle(curl, lerp(1.35, first ? -0.1 : -0.04, spread));
-        if (first) joint.quaternion.premultiply(axis.setFromAxisAngle(palm, fan * spread));
-      }
-      thumb.forEach((joint, i) => joint.quaternion.setFromAxisAngle(palm, i ? 0 : -0.35 * spread).multiply(axis.setFromAxisAngle(curl, 0.5 * (1 - spread))));
-      upper.updateWorldMatrix(false, true);
-    },
-    palm: () => hand.getWorldPosition(V()).lerp(bone('中指１').getWorldPosition(V()), 1),
-  };
-}
-
 export function createAyumu({ scene, camera, hero, mesh, kit, front, shapesOut, color }) {
   const arm = createArm(mesh);
   const bone = (name) => mesh.bones.get(name);
@@ -150,8 +95,6 @@ export function createAyumu({ scene, camera, hero, mesh, kit, front, shapesOut, 
     scene.add(one);
     return one;
   });
-  // 手掌推出去的那一圈衝擊波
-  const wave = kit.add(new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64), kit.glow({ color: '#ffffff' })), 5);
   // 眼角的閃光：細長的四角星，加上中心的光點
   const shine = kit.add(new THREE.Group(), 7);
   for (const [geometry, color] of [[star(4, 0.16), '#fff3b0'], [star(4, 0.12).scale(0.66, 0.66, 1), '#ffffff'], [new THREE.CircleGeometry(0.17, 24), '#ffffff']]) {
@@ -209,17 +152,9 @@ export function createAyumu({ scene, camera, hero, mesh, kit, front, shapesOut, 
         shine.scale.setScalar(0.08 * Math.sin(Math.PI * glint ** 0.6));
       }
 
-      const ring = span(hand + REACH * 0.7, 0.4, t);
-      wave.visible = ring > 0 && ring < 1;
-      if (wave.visible) {
-        wave.position.copy(arm.palm()).setZ(0.5);
-        wave.quaternion.copy(camera.quaternion);
-        wave.scale.setScalar(0.06 + 0.75 * (1 - (1 - ring) ** 3));
-        wave.material.opacity = 0.9 * (1 - ring);
-      }
       if (!thrown && t > hand + REACH * 0.7) {
         thrown = true;
-        shapesOut(80, 1.5);
+        shapesOut(20, 1.5);
       }
 
       // 髮髻：躲在頭後面，往五個方向散開，到位後就不動
