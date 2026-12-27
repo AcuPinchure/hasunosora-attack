@@ -13,17 +13,15 @@ test('步夢的動畫 2.5–3 秒，各段依分鏡的順序；其他人維持�
   for (const { id } of NIJI) if (id !== 'ayumu') assert.equal(timingOf(id).seconds, CUTIN.seconds, id);
 });
 
-test('步夢的表情：平靜 → 閉眼吸氣 → 自信的微笑 → 伸手時微微張嘴，之後定住，不是大笑', () => {
-  const { shut, open, hand, seconds } = timingOf('ayumu');
+test('步夢的表情：平靜 → 閉眼吸氣 → 自信的微笑，嘴巴閉著，維持到最後', () => {
+  const { shut, open, seconds } = timingOf('ayumu');
   const calm = faceAt(0.1);
-  assert.ok(['blink', 'grin', 'angry', 'mouthA', 'mouthO'].every((key) => calm[key] === 0));
+  assert.ok(['blink', 'grin', 'angry', 'mouthO'].every((key) => calm[key] === 0));
   const breath = faceAt((shut + open) / 2 + 0.05);
   assert.ok(breath.blink === 1 && breath.mouthO > 0.2 && breath.grin === 0);
   const smile = faceAt(open + 0.2);
-  assert.ok(smile.blink === 0 && smile.angry > 0.5 && smile.grin > 0.5 && smile.mouthA === 0 && smile.mouthO === 0);
-  const still = faceAt(hand + 0.2);
-  assert.ok(still.grin > 0.5 && still.mouthA > 0.1 && still.mouthA <= 0.5);
-  assert.deepEqual(faceAt(seconds), still);
+  assert.ok(smile.blink === 0 && smile.angry > 0.5 && smile.grin > 0.5 && !smile.mouthA && smile.mouthO === 0);
+  for (let t = open + 0.2; t <= seconds; t += 0.05) assert.deepEqual(faceAt(t), smile, `${t}`);
 });
 
 test('五顆髮髻排成等高、左右對稱的一排，彼此分開，在頭的後上方', () => {

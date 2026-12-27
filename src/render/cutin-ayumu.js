@@ -1,4 +1,4 @@
-// 步夢的發動動畫，依照分鏡：平靜 → 閉眼吸氣 → 睜眼，自信地微笑，眼角一閃 → 手掌推到鏡頭前，定住 → 五顆髮髻從頭後面散開，排成一排。
+// 步夢的發動動畫，依照分鏡：平靜 → 閉眼吸氣 → 睜眼，自信地微笑，眼角一閃 → 手掌推到鏡頭前，表情不變 → 五顆髮髻從頭後面散開，排成一排。
 import * as THREE from 'three';
 import { ease } from '../anim/motion.js';
 import { clamp01, lerp } from '../math.js';
@@ -24,8 +24,7 @@ export function faceAt(t) {
     mouthO: 0.4 * breath,
     serious: ease(shut, shut + 0.15, t) * (1 - awake),
     angry: 0.8 * awake,
-    grin: awake,
-    mouthA: 0.34 * ease(hand, hand + 0.08, t), // 只微微張開，不是大笑
+    grin: awake, // 閉著嘴的微笑，維持到最後
   };
 }
 
