@@ -1,7 +1,7 @@
 // 曳光彈、彈殼與命中的火花。全部事先建立並重複使用，射擊時不產生新物件。
 import * as THREE from 'three';
 import { ARENA, COLORS, WEAPONS } from '../config.js';
-import { bulletGeometry, bulletMaterial, STYLES } from './bullets.js';
+import { bulletGeometry } from './bullets.js';
 import { merged, toon } from './toon.js';
 
 const POOL = { tracers: 16, pellets: 22, shells: 24, stars: 12, bits: 72, cuts: 16, rings: 4 };
@@ -103,30 +103,13 @@ const ringGeometry = new THREE.RingGeometry(0.78, 1, 48).rotateX(-Math.PI / 2);
 export function createEffects({ scene, camera, color = COLORS.ayumu }) {
   const glow = (options) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, ...options });
 
-  // 曳光彈：頭在原點，往 -Z 拖出長度 1
-  const tail = () => new THREE.Color('#ff9d2e').lerp(new THREE.Color(color), 0.45); // 帶一點代表色
-  const rod = new THREE.CylinderGeometry(0.026, 0.005, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5);
-  const streak = merged([
-    [rod, tail()],
-    [new THREE.SphereGeometry(0.034, 8, 6).scale(1, 1, 0.1), '#fff6c8'],
-  ]);
-  const tracers = new THREE.InstancedMesh(streak, glow({ vertexColors: true }), POOL.tracers);
-  const pellets = new THREE.InstancedMesh(streak, tracers.material, POOL.pellets);
+  const bullet = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const tracers = new THREE.InstancedMesh(bulletGeometry(color), bullet, POOL.tracers);
+  const pellets = new THREE.InstancedMesh(tracers.geometry, bullet, POOL.pellets);
   for (const mesh of [tracers, pellets]) {
     mesh.frustumCulled = false;
     mesh.count = 0;
     scene.add(mesh);
-  }
-  const plain = tracers.material;
-  let fancy = null; // 樣品用的材質
-  let style = 'now';
-  // 換成另一種子彈樣式，或同一種樣式換代表色
-  function dress() {
-    const old = tracers.geometry;
-    const geometry = style === 'now' ? streak : bulletGeometry(style, color);
-    if (style !== 'now') fancy ??= bulletMaterial();
-    for (const mesh of [tracers, pellets]) Object.assign(mesh, { geometry, material: style === 'now' ? plain : fancy, renderOrder: style === 'now' ? 0 : 4 });
-    if (old !== streak) old.dispose();
   }
   let flying = []; // 霰彈槍的彈丸：{ from, heading, flown, reach }
 
@@ -156,10 +139,9 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
   const known = new Map(); // 子彈 id → 離開槍口時的位置
   let shown = [];
 
-  const draw = (mesh, list, more = 1) => {
-    const thick = style === 'now' ? more : STYLES[style].thick; // 樣品本來就粗，彈丸不再加粗
+  const draw = (mesh, list) => {
     mesh.count = list.length;
-    list.forEach(({ head, heading, length }, i) => mesh.setMatrixAt(i, matrix.compose(head, turn.setFromAxisAngle(UP, heading), size.set(thick, thick, length))));
+    list.forEach(({ head, heading, length }, i) => mesh.setMatrixAt(i, matrix.compose(head, turn.setFromAxisAngle(UP, heading), size.set(1, 1, length))));
     mesh.instanceMatrix.needsUpdate = true;
   };
   const start = WEAPONS.shotgun.muzzleAhead;
@@ -173,8 +155,7 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
 
   return {
     // 讓曳光彈和規則中的子彈一致。muzzle(hand) 為槍口目前的世界座標，longest 為曳光彈的長度
-    sync(bullets, muzzle, tracer = WEAPONS.pistol.feel.tracer) {
-      const longest = tracer * (STYLES[style].long ?? 1);
+    sync(bullets, muzzle, longest = WEAPONS.pistol.feel.tracer) {
       for (const id of known.keys()) if (!bullets.some((bullet) => bullet.id === id)) known.delete(id);
       shown = bullets.slice(-POOL.tracers).map((bullet) => {
         const { x, z, heading, hand, travelled, ahead } = bullet;
@@ -200,20 +181,15 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
     tracers: () => shown,
 
     // 換角色時，曳光彈與劍光跟著換成代表色
-    setStyle(next) {
-      style = next;
-      dress();
-    },
-
     setColor(next) {
       color = next;
-      if (style !== 'now') dress();
-      for (const [geometry, part, tint] of [[streak, rod, tail()], [cut, outer, new THREE.Color(color)]]) {
-        const { color: colors } = geometry.attributes;
-        const count = part.index?.count ?? part.attributes.position.count; // 合併時代表色的部分排在最前面
-        for (let i = 0; i < count; i++) colors.setXYZ(i, tint.r, tint.g, tint.b);
-        colors.needsUpdate = true;
-      }
+      tracers.geometry.dispose();
+      tracers.geometry = pellets.geometry = bulletGeometry(color);
+      const { color: colors } = cut.attributes;
+      const tint = new THREE.Color(color);
+      const count = outer.index?.count ?? outer.attributes.position.count; // 合併時代表色的部分排在最前面
+      for (let i = 0; i < count; i++) colors.setXYZ(i, tint.r, tint.g, tint.b);
+      colors.needsUpdate = true;
     },
 
     // 霰彈槍的彈丸：從步夢的位置往前鋪滿扇形，飛到射程或牆為止
@@ -228,7 +204,7 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
         flying.push({ from: { ...from }, heading: toward, flown: start + (i % 3) * 0.16, reach });
       }
       flying = flying.slice(-POOL.pellets);
-      draw(pellets, pelletsNow(), 1.5);
+      draw(pellets, pelletsNow());
       const at = new THREE.Vector3(from.x + Math.sin(heading) * (start + 0.15), from.y, from.z + Math.cos(heading) * (start + 0.15));
       stars.add({ at, speed: new THREE.Vector3(), life: 0.12, size: 0.42, spin: Math.random() * Math.PI });
     },
@@ -276,7 +252,7 @@ export function createEffects({ scene, camera, color = COLORS.ayumu }) {
     // dt 為畫面的時間，real 為實際的時間：命中停頓時彈丸照樣飛，才不會卡在槍口
     update(dt, real = dt) {
       flying = flying.map((pellet) => ({ ...pellet, flown: pellet.flown + PELLET_SPEED * real })).filter(({ flown, reach }) => flown < reach);
-      draw(pellets, pelletsNow(), 1.5);
+      draw(pellets, pelletsNow());
       for (const ring of rings) {
         if (!ring.mesh.visible) continue;
         ring.age += dt;

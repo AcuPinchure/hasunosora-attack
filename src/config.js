@@ -53,10 +53,10 @@ const STEP_IN = { from: 0.02, to: 0.16, distance: 0.6 }; // 近戰前兩擊的�
 // feel 為手感：shake 鏡頭震動的距離、flash 槍口閃光的大小、stop 命中時停頓的秒數、tracer 曳光彈的長度、shell 彈殼的大小、
 //   recoil 後座力（往後的距離、槍口抬起的角度、恢復的秒數）
 export const WEAPONS = {
-  pistol: { kind: 'gun', rate: 4, damage: 34, holds: true, hands: ['L', 'R'], muzzleAhead: 0.5, feel: { shake: 0.025, flash: 1, stop: 0.04, tracer: 0.9, shell: 1, recoil: { back: 0, rise: 0.35, seconds: 0.1 } } },
+  pistol: { kind: 'gun', rate: 4, damage: 34, holds: true, hands: ['L', 'R'], muzzleAhead: 0.5, feel: { shake: 0.025, flash: 1, stop: 0.04, tracer: 1.53, shell: 1, recoil: { back: 0, rise: 0.35, seconds: 0.1 } } },
   shotgun: { kind: 'cone', rate: 1, arcDeg: 45, bands: [[2.5, 100], [4.5, 50]], muzzleAhead: 0.63, raised: 1.25, feel: { shake: 0.12, flash: 1.9, stop: 0.07, tracer: 0.7, shell: 1.8, recoil: { back: 0.085, rise: 0.45, seconds: 0.28 } } }, // bands 為 [多近以內, 傷害]
-  smg: { kind: 'gun', rate: 10, damage: 34, holds: true, heat: { limit: 2.5, cooling: 1 }, muzzleAhead: 0.5, feel: { shake: 0.02, flash: 0.85, stop: 0.02, tracer: 0.7, shell: 0.85, recoil: { back: 0.022, rise: 0.05, seconds: 0.08 } } }, // 連射幾秒過熱；不射時每秒冷卻幾秒份的熱度
-  rifle: { kind: 'gun', rate: 8, damage: 50, burst: 3, rest: 0.5, muzzleAhead: 0.66, feel: { shake: 0.045, flash: 1.25, stop: 0.045, tracer: 1.4, shell: 1.25, recoil: { back: 0.04, rise: 0.1, seconds: 0.1 } } }, // 三連發，打完停 rest 秒
+  smg: { kind: 'gun', rate: 10, damage: 34, holds: true, heat: { limit: 2.5, cooling: 1 }, muzzleAhead: 0.5, feel: { shake: 0.02, flash: 0.85, stop: 0.02, tracer: 1.19, shell: 0.85, recoil: { back: 0.022, rise: 0.05, seconds: 0.08 } } }, // 連射幾秒過熱；不射時每秒冷卻幾秒份的熱度
+  rifle: { kind: 'gun', rate: 8, damage: 50, burst: 3, rest: 0.5, muzzleAhead: 0.66, feel: { shake: 0.045, flash: 1.25, stop: 0.045, tracer: 2.38, shell: 1.25, recoil: { back: 0.04, rise: 0.1, seconds: 0.1 } } }, // 三連發，打完停 rest 秒
   // 近戰三擊。hitAt 為按下後幾秒命中（到 until 為止都算），reach 為距離；knock 為擊退、launch 為打飛的距離
   saber: {
     kind: 'melee',

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { ARENA, WEAPONS } from '../src/config.js';
+import { ARENA, CHARACTER_IDS, COLORS, WEAPONS } from '../src/config.js';
 import { createEffects, createHitStop } from '../src/render/effects.js';
 import { createMarker } from '../src/render/marker.js';
 import { createShake } from '../src/render/shake.js';
@@ -24,6 +24,8 @@ test('子彈由槍口出現，前進 1 單位內收到中線', () => {
   effects.sync([bulletAt(AHEAD + 1)], muzzle);
   [tracer] = effects.tracers();
   assert.ok(Math.abs(tracer.head.x) < 1e-6);
+  effects.sync([bulletAt(AHEAD + 2)], muzzle);
+  [tracer] = effects.tracers();
   assert.ok(Math.abs(tracer.length - WEAPONS.pistol.feel.tracer) < 1e-6);
   effects.sync([], muzzle);
   assert.deepEqual(effects.tracers(), []);
@@ -186,4 +188,18 @@ test('衝鋒槍每秒 10 發持續 5 秒：特效物件不增加，停火 1 秒�
   assert.equal(scene.children.length, count);
   for (let i = 0; i < 60; i++) effects.update(FRAME);
   assert.equal(effects.alive(), 0);
+});
+
+test('子彈：白色的芯外面包著加深的代表色，換角色時跟著換，霰彈也一樣', () => {
+  const { scene, effects } = make();
+  const drawn = () => scene.children.filter(({ isInstancedMesh, material }) => isInstancedMesh && material.toneMapped === false && material.depthTest).map(({ geometry }) => geometry);
+  for (const id of CHARACTER_IDS) {
+    effects.setColor(COLORS[id]);
+    const [tracer, pellet] = drawn();
+    assert.equal(tracer, pellet);
+    const { array } = tracer.attributes.color;
+    const shell = new THREE.Color().fromArray(array, 0);
+    assert.ok(shell.getHSL({}).l <= 0.451 && shell.getHSL({}).l <= new THREE.Color(COLORS[id]).getHSL({}).l + 1e-3, id);
+    assert.deepEqual([...array.slice(-3)], [1, 1, 1]);
+  }
 });
