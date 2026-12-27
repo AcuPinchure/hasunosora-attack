@@ -301,12 +301,12 @@ describe('12 招', () => {
       assert.equal(run(game, 0.2, click(0)).filter(({ type }) => type === (weapon === 'pistol' ? 'shot' : 'swing')).length, 1);
     });
 
-  test('米雅：連點也是每 2 秒揮一次，沒有連段；最後一擊會揮完', () => {
+  test('米雅：連點時每秒揮 2 次，沒有連段；最後一擊會揮完', () => {
     const game = playing('mia');
     cast(game, 0.65);
     const events = run(game, 5.3, (t) => ({ aim: 0, presses: Math.round(t / FRAME) % 6 === 0 ? 1 : 0 }));
     const swings = events.filter(({ type }) => type === 'swing');
-    assert.equal(swings.length, 3);
+    assert.equal(swings.length, 11); // 5.3 秒，每 0.5 秒一次
     assert.equal(new Set(swings.map(({ step }) => step)).size, 1);
     const late = playing('mia', [[0, 2.4]]);
     cast(late, 6.5);

@@ -121,7 +121,7 @@ export const POWERS = {
   karin: { cast: 0.8, from: 0.4, seconds: 4, width: 3, length: 10, frail: 3, damage: 100 },
   shioriko: { cast: 2.5, moves: true, from: 0.3, to: 2.3, reach: 5, pull: 4.5, spin: 2.6, near: 1.1, blast: 3, damage: 100, launch: 2.2 },
   // 期間改用巨大球棒，big 為放大幾倍。rate 為每秒揮幾下
-  mia: { cast: 0.6, from: 0.6, seconds: 6, big: 2.2, bat: { kind: 'melee', rate: 0.5, single: { damage: 100, hitAt: 0.14, until: 0.3, reach: 3.2, arcDeg: 180, launch: 5, dash: { from: 0.04, to: 0.24, distance: 1.5 } } } },
+  mia: { cast: 0.6, from: 0.6, seconds: 6, big: 2.2, bat: { kind: 'melee', rate: 2, single: { damage: 100, hitAt: 0.14, until: 0.3, reach: 3.2, arcDeg: 180, launch: 5, dash: { from: 0.04, to: 0.24, distance: 1.5 } } } },
   lanzhu: { cast: 0.5, from: 0.3, seconds: 6, haste: 1.8, touch: 0.95, damage: 100, launch: 1.6 },
 };
 

@@ -121,3 +121,27 @@ test('米雅：巨大球棒揮擊時不會陷進地板，時間到換回原本�
   assert.ok(largestTurn(before, snapshot(mesh)) < 0.85);
   assert.ok(hero.guns.L && hero.guns.R);
 });
+
+test('米雅：每 0.5 秒連揮巨大球棒，每一次都從收棒接回去，不會瞬間跳過去', { skip }, async () => {
+  const mesh = await load('mia');
+  const hero = createHero(mesh);
+  const player = playerAt();
+  hero.equip('bat', POWERS.mia.big);
+  for (let i = 0; i < 30; i++) hero.update(player, FRAME);
+  const every = 1 / POWERS.mia.bat.rate;
+  const first = { usual: 0, joint: 0 };
+  let last = snapshot(mesh);
+  for (let n = 0; n < 4; n++) {
+    player.swing = { step: 3, time: 0, heading: 0 };
+    for (let t = 0; t < every; t += FRAME) {
+      player.swing.time = t;
+      hero.update(player, FRAME);
+      const now = snapshot(mesh);
+      const turn = largestTurn(last, now);
+      if (n > 0 && t < 2 * FRAME) first.joint = Math.max(first.joint, turn);
+      else first.usual = Math.max(first.usual, turn);
+      last = now;
+    }
+  }
+  assert.ok(first.joint <= first.usual * 1.1, `${first.joint.toFixed(2)} / ${first.usual.toFixed(2)}`);
+});
