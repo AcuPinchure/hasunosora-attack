@@ -246,13 +246,13 @@ export function createCutin(renderer, mesh, { id, color }) {
       hero.update(player, dt);
       script?.move(time, dt);
       if (opened) {
-        if (burst === 0) shapesOut(66, 1.5);
+        if (burst === 0 && !script) shapesOut(66, 1.5);
         if (wide && burst < 2) {
           shapesOut(60, 1.3);
           front.burst(new THREE.Vector3(0, 0.35, 1.0), 6, { out: 2.2, ring: true, up: 1.2, size: 0.1, life: 1.2, color: motifColor, turn: 0, spin: 1 });
         }
         burst = wide ? 2 : 1;
-        if (Math.random() < dt * 34) shapesOut(3, 1);
+        if (time >= (timing.hand ?? timing.open) && Math.random() < dt * 34) shapesOut(3, 1);
       }
       sun.color.set(opened ? '#fff0f6' : '#ffffff');
       sun.intensity = opened ? 1.9 : 1.6;
