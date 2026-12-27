@@ -9,7 +9,7 @@ function run(weapon, seconds, input, fps = 60) {
   const found = [];
   for (let i = 0; i < Math.round(seconds * fps); i++) {
     const t = i / fps;
-    const actions = weapon.step(1 / fps, { presses: 0, held: false, auto: false, ...(typeof input === 'function' ? input(t, i) : input) });
+    const actions = weapon.step(1 / fps, { presses: 0, auto: false, ...(typeof input === 'function' ? input(t, i) : input) });
     found.push(...actions.map((action) => ({ t, ...action })));
   }
   return found;
@@ -23,17 +23,21 @@ const times = (found, wanted, fps) => {
 };
 
 for (const fps of RATES) {
-  test(`${fps} fps：連點雙槍每秒 4 發，霰彈槍每秒 1 發；雙槍按住也一樣快，其餘按住只有一次`, () => {
+  test(`${fps} fps：連點雙槍每秒 4 發，霰彈槍每秒 1 發；按住也一樣快`, () => {
     assert.ok(Math.abs(run(createWeapon('pistol'), 10, mash, fps).length - 40) <= 1);
     assert.ok(Math.abs(run(createWeapon('shotgun'), 10, mash, fps).length - 10) <= 1);
-    assert.ok(Math.abs(run(createWeapon('pistol'), 10, { held: true }, fps).length - 40) <= 1);
-    for (const id of ['shotgun', 'rifle', 'saber', 'bat'])
-      assert.equal(run(createWeapon(id), 3, (t, i) => ({ presses: i === 0 ? 1 : 0, held: true }), fps).length, id === 'rifle' ? 3 : 1, id);
+    assert.ok(Math.abs(run(createWeapon('pistol'), 10, { auto: true }, fps).length - 40) <= 1);
+    // 每一把按住滑鼠的結果都和觸控拖曳相同；按一下就放開只有一次
+    for (const id of WEAPON_IDS) {
+      const held = run(createWeapon(id), 3, (t, i) => ({ presses: i === 0 ? 1 : 0, auto: true }), fps).length;
+      assert.ok(Math.abs(held - run(createWeapon(id), 3, { auto: true }, fps).length) <= 1, id);
+      assert.equal(run(createWeapon(id), 3, (t, i) => ({ presses: i === 0 ? 1 : 0, auto: t < 0.05 }), fps).length, id === 'rifle' ? 3 : 1, id);
+    }
   });
 
   test(`${fps} fps：衝鋒槍按住每秒 10 發，3.125 秒過熱，再 2.5 秒後仍按著就繼續`, () => {
     const weapon = createWeapon('smg');
-    const shots = run(weapon, 10, (t, i) => ({ presses: i === 0 ? 1 : 0, held: true }), fps);
+    const shots = run(weapon, 10, (t, i) => ({ presses: i === 0 ? 1 : 0, auto: true }), fps);
     const first = shots.filter(({ t }) => t < 3.17);
     assert.ok(Math.abs(first.length - 31) <= 1, `${first.length}`);
     assert.equal(shots.filter(({ t }) => t > 3.2 && t < 5.5).length, 0);
@@ -63,7 +67,7 @@ for (const fps of RATES) {
 
 test('衝鋒槍射 1 秒停 1.2 秒，熱度歸零；輕點一下只打一發', () => {
   const weapon = createWeapon('smg');
-  run(weapon, 1, { held: true });
+  run(weapon, 1, { auto: true });
   assert.ok(Math.abs(weapon.status.heat - 0.32) < 0.02, `${weapon.status.heat}`);
   run(weapon, 1.25, {}); // 最後一發之後的 0.1 秒仍算在射擊
   assert.equal(weapon.status.heat, 0);
@@ -72,7 +76,7 @@ test('衝鋒槍射 1 秒停 1.2 秒，熱度歸零；輕點一下只打一發', 
 
 test('過熱時 overheated 為 true，熱度降到 0 才解除', () => {
   const weapon = createWeapon('smg');
-  run(weapon, 3.2, { held: true });
+  run(weapon, 3.2, { auto: true });
   assert.equal(weapon.status.overheated, true);
   run(weapon, 2.2, {});
   assert.equal(weapon.status.overheated, true);
@@ -89,7 +93,7 @@ test('可以攻擊前 0.5 秒內按下會記住一次；更早按的不算', () 
   assert.equal(run(createWeapon('saber'), 6, press(0, 30, 60, 90)).length, 3); // 冷卻中太早按
   assert.equal(run(createWeapon('saber'), 6, press(0, 30, 60, 160)).length, 4);
   const smg = createWeapon('smg');
-  run(smg, 3.2, { held: true });
+  run(smg, 3.2, { auto: true });
   assert.equal(run(smg, 4, press(30)).length, 0);
 });
 
@@ -97,7 +101,7 @@ test('同一格點兩下，雙槍打兩發', () => {
   assert.equal(run(createWeapon('pistol'), 1, (t, i) => ({ presses: i === 0 ? 2 : 0 })).length, 2);
 });
 
-test('觸控拖曳時六種武器都照自己的節奏連續攻擊', () => {
+test('按住時六種武器都照自己的節奏連續攻擊', () => {
   const count = (id) => run(createWeapon(id), 6, { auto: true }).length;
   const wanted = { pistol: 24, shotgun: 6, smg: 35, rifle: 27, saber: 6, bat: 6 };
   for (const id of WEAPON_IDS) assert.ok(Math.abs(count(id) - wanted[id]) <= 1, `${id} ${count(id)}`);

@@ -52,13 +52,13 @@ export const GAIT = {
 const STEP_IN = { from: 0.02, to: 0.16, distance: 0.6 }; // 近戰前兩擊的小前衝，第三擊的比較遠
 
 // 六種武器。muzzleAhead 為槍口離身體中心多遠，raised 為停火多久後才收回槍（預設見 FEEL.raisedSeconds）。
-// rate 為每秒幾下，holds 表示按住滑鼠就連續攻擊（觸控拖曳時每一種都會）
+// rate 為每秒幾下。按住滑鼠、空白鍵或觸控拖曳時，每一種都連續攻擊
 // feel 為手感：shake 鏡頭震動的距離、flash 槍口閃光的大小、stop 命中時停頓的秒數、tracer 曳光彈的長度、shell 彈殼的大小、
 //   recoil 後座力（往後的距離、槍口抬起的角度、恢復的秒數）
 export const WEAPONS = {
-  pistol: { kind: 'gun', rate: 4, damage: 34, holds: true, hands: ['L', 'R'], muzzleAhead: 0.5, feel: { shake: 0.025, flash: 1, stop: 0.04, tracer: 1.53, shell: 1, recoil: { back: 0, rise: 0.35, seconds: 0.1 } } },
+  pistol: { kind: 'gun', rate: 4, damage: 34, hands: ['L', 'R'], muzzleAhead: 0.5, feel: { shake: 0.025, flash: 1, stop: 0.04, tracer: 1.53, shell: 1, recoil: { back: 0, rise: 0.35, seconds: 0.1 } } },
   shotgun: { kind: 'cone', rate: 1, arcDeg: 45, bands: [[2.5, 100], [4.5, 50]], muzzleAhead: 0.63, raised: 1.25, feel: { shake: 0.12, flash: 1.9, stop: 0.07, tracer: 0.7, shell: 1.8, recoil: { back: 0.085, rise: 0.45, seconds: 0.28 } } }, // bands 為 [多近以內, 傷害]
-  smg: { kind: 'gun', rate: 10, damage: 34, holds: true, heat: { limit: 3.125, cooling: 1.25 }, muzzleAhead: 0.5, feel: { shake: 0.02, flash: 0.85, stop: 0.02, tracer: 1.19, shell: 0.85, recoil: { back: 0.022, rise: 0.05, seconds: 0.08 } } }, // 連射幾秒過熱；不射時每秒冷卻幾秒份的熱度
+  smg: { kind: 'gun', rate: 10, damage: 34, heat: { limit: 3.125, cooling: 1.25 }, muzzleAhead: 0.5, feel: { shake: 0.02, flash: 0.85, stop: 0.02, tracer: 1.19, shell: 0.85, recoil: { back: 0.022, rise: 0.05, seconds: 0.08 } } }, // 連射幾秒過熱；不射時每秒冷卻幾秒份的熱度
   rifle: { kind: 'gun', rate: 9.6, damage: 50, burst: 3, rest: 0.5, muzzleAhead: 0.66, feel: { shake: 0.045, flash: 1.25, stop: 0.045, tracer: 2.38, shell: 1.25, recoil: { back: 0.04, rise: 0.1, seconds: 0.1 } } }, // 三連發，打完停 rest 秒
   // 近戰三擊。hitAt 為按下後幾秒命中（到 until 為止都算），reach 為距離；knock 為擊退、launch 為打飛的距離
   saber: {
@@ -121,7 +121,7 @@ export const POWERS = {
   karin: { cast: 0.8, from: 0.4, seconds: 4, width: 3, length: 10, frail: 3, damage: 100 },
   shioriko: { cast: 2.5, moves: true, from: 0.3, to: 2.3, reach: 5, pull: 4.5, spin: 2.6, near: 1.1, blast: 3, damage: 100, launch: 2.2 },
   // 期間改用巨大球棒，big 為放大幾倍。rate 為每秒揮幾下
-  mia: { cast: 0.6, from: 0.6, seconds: 6, big: 2.2, bat: { kind: 'melee', rate: 2, single: { damage: 100, hitAt: 0.14, until: 0.3, reach: 3.2, arcDeg: 180, launch: 5, dash: { from: 0.04, to: 0.24, distance: 1.5 } } } },
+  mia: { cast: 0.6, from: 0.6, seconds: 5, big: 2.2, bat: { kind: 'melee', rate: 1, single: { damage: 100, hitAt: 0.14, until: 0.3, reach: 3.2, arcDeg: 180, launch: 5, dash: { from: 0.04, to: 0.24, distance: 1.5 } } } },
   lanzhu: { cast: 0.5, from: 0.3, seconds: 6, haste: 1.8, touch: 0.95, damage: 100, launch: 1.6 },
 };
 

@@ -122,7 +122,7 @@ test('米雅：巨大球棒揮擊時不會陷進地板，時間到換回原本�
   assert.ok(hero.guns.L && hero.guns.R);
 });
 
-test('米雅：每 0.5 秒連揮巨大球棒，每一次都從收棒接回去，不會瞬間跳過去', { skip }, async () => {
+test('米雅：連續揮巨大球棒，每一次都從收棒接回去，不會瞬間跳過去', { skip }, async () => {
   const mesh = await load('mia');
   const hero = createHero(mesh);
   const player = playerAt();

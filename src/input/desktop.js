@@ -51,7 +51,7 @@ export function createDesktop() {
     sample({ view, player }) {
       const axis = (positive, negative) => held.has(positive) - held.has(negative);
       if (pointer) aim = pointerAim(pointer, view, player, WEAPON.muzzleHeight) ?? aim;
-      const input = { move: keysToWorld(axis('right', 'left'), axis('up', 'down')), aim: aim ?? player.aim, presses, held: firing.size > 0, auto: false, power };
+      const input = { move: keysToWorld(axis('right', 'left'), axis('up', 'down')), aim: aim ?? player.aim, presses, auto: firing.size > 0, power };
       presses = 0;
       power = false;
       return input;

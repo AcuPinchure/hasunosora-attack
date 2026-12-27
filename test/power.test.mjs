@@ -7,7 +7,7 @@ import { seeded } from './seeded.mjs';
 
 const FRAME = 1 / 60;
 const STILL = { x: 0, z: 0 };
-const input = (over = {}) => ({ move: STILL, aim: null, presses: 0, held: false, auto: false, power: false, ...over });
+const input = (over = {}) => ({ move: STILL, aim: null, presses: 0, auto: false, power: false, ...over });
 const placed = (spots) => ({ step: () => spots.splice(0).map(([x, z]) => ({ x, z })), restart() {} });
 
 function playing(character, spots = [], options = {}) {
@@ -272,7 +272,7 @@ describe('12 招', () => {
 
   test('栞子：起舞時可以走動，吸進來的跟著走；不會受傷，也不能攻擊', () => {
     const game = playing('shioriko', [[0, 4], [9, 0]]);
-    const events = cast(game, 2.4, 0, { move: { x: 1, z: 0 }, held: true });
+    const events = cast(game, 2.4, 0, { move: { x: 1, z: 0 }, auto: true });
     assert.ok(game.player.x > 5, `${game.player.x}`);
     assert.equal(died(events), 2, '一開始吸不到的，走過去就吸得到');
     const { x } = events.find(({ type }) => type === 'release');
@@ -284,11 +284,11 @@ describe('12 招', () => {
 
   const click = (at) => (t) => ({ aim: 0, presses: Math.abs(t - at) < FRAME / 2 ? 1 : 0 });
   for (const weapon of ['pistol', 'saber', 'bat'])
-    test(`米雅：不管原本拿 ${weapon}，6 秒內改用巨大球棒；按一下揮一次，範圍內全部打飛`, () => {
+    test(`米雅：不管原本拿 ${weapon}，5 秒內改用巨大球棒；按一下揮一次，範圍內全部打飛`, () => {
       const game = playing('mia', [[0, 2.6], [2.4, 0.8], [0, -2.6], [0, 7]], { weapon });
       cast(game, 0.7);
       assert.equal(game.held, 'bat');
-      assert.equal(died(run(game, 0.3, { aim: 0, held: true })), 0, '不會自己揮');
+      assert.equal(died(run(game, 0.3, { aim: 0 })), 0, '不會自己揮');
       const events = run(game, 0.5, click(0));
       assert.equal(events.filter(({ type }) => type === 'swing').length, 1);
       assert.ok(!types(events).has('shot'));
@@ -301,18 +301,29 @@ describe('12 招', () => {
       assert.equal(run(game, 0.2, click(0)).filter(({ type }) => type === (weapon === 'pistol' ? 'shot' : 'swing')).length, 1);
     });
 
-  test('米雅：連點時每秒揮 2 次，沒有連段；最後一擊會揮完', () => {
+  test('米雅：連點時每秒揮 1 次，沒有連段；最後一擊會揮完', () => {
     const game = playing('mia');
     cast(game, 0.65);
     const events = run(game, 5.3, (t) => ({ aim: 0, presses: Math.round(t / FRAME) % 6 === 0 ? 1 : 0 }));
     const swings = events.filter(({ type }) => type === 'swing');
-    assert.equal(swings.length, 11); // 5.3 秒，每 0.5 秒一次
+    assert.equal(swings.length, 5); // 5 秒，每秒一次
     assert.equal(new Set(swings.map(({ step }) => step)).size, 1);
     const late = playing('mia', [[0, 2.4]]);
-    cast(late, 6.5);
+    cast(late, 5.5);
     Object.assign(late.zombies[0], { x: late.player.x, z: late.player.z + 2.4 });
     assert.equal(died(run(late, 0.5, click(0))), 1);
   });
+
+  for (const [name, input] of [['連點', { aim: 0, presses: 1 }], ['按住', { aim: 0, auto: true }]])
+    test(`米雅：一直${name}也會準時結束，時間到之後不再揮`, () => {
+      const game = playing('mia');
+      const { from, seconds } = POWERS.mia;
+      cast(game, from + 0.05);
+      run(game, seconds - 0.1, input);
+      assert.ok(game.power);
+      run(game, 0.9, input); // 最後一擊最多再揮 0.8 秒
+      assert.equal(game.power, null);
+    });
 
   test('米雅：揮到一半倒下，球棒跟著收起來', () => {
     const game = playing('mia');

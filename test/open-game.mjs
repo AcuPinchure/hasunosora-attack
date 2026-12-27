@@ -69,7 +69,7 @@ export const winLevel = (page) =>
       const { x, z } = game.player;
       const far = (zombie) => Math.hypot(zombie.x - x, zombie.z - z);
       const [near] = game.zombies.filter(({ hp }) => hp > 0).sort((a, b) => far(a) - far(b));
-      step(1 / 60, { move: { x: 0, z: 0 }, aim: near ? Math.atan2(near.x - x, near.z - z) : null, presses: 0, held: true, auto: Boolean(near) });
+      step(1 / 60, { move: { x: 0, z: 0 }, aim: near ? Math.atan2(near.x - x, near.z - z) : null, presses: 0, auto: Boolean(near) });
     }
     return { ...game.progress };
   });

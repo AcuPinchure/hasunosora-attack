@@ -4,7 +4,7 @@ import { TOUCH } from '../config.js';
 import { createDesktop } from './desktop.js';
 import { createSticks } from './sticks.js';
 
-const IDLE = { move: { x: 0, z: 0 }, aim: null, presses: 0, held: false, auto: false, power: false };
+const IDLE = { move: { x: 0, z: 0 }, aim: null, presses: 0, auto: false, power: false };
 
 export function createInput({ canvas, getView, getPlayer }) {
   const desktop = createDesktop();

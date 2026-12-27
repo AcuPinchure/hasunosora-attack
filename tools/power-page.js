@@ -9,7 +9,7 @@ import { createStage } from '../src/render/stage.js';
 import { createZombieViews } from '../src/render/zombie-view.js';
 import { createGame } from '../src/sim/game.js';
 
-const STILL = { move: { x: 0, z: 0 }, aim: null, presses: 0, held: false, auto: false };
+const STILL = { move: { x: 0, z: 0 }, aim: null, presses: 0, auto: false };
 
 window.drawPowers = async (heroes, zombies, { times, width = 480, height = 300, aimDeg = 95, crowd = 16, view, move } = {}) => {
   const load = async (url) => createCharacterMesh(decodeChar(await (await fetch(url)).arrayBuffer()));

@@ -156,14 +156,16 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
     if (active && !attacks.locked) face(input, dt);
     if (active && attacks.locked) player.vx = player.vz = 0;
     else movePlayer(player, active || player.cast?.moves ? input.move : STILL, dt, arena, zombies.list);
-    const { presses, held, auto } = active ? { ...input, presses: pressed } : { presses: 0, held: false, auto: false };
+    const ending = armed() && power.view.ending === true;
+    if (ending) giant.weapon.holdFire();
+    const { presses, auto } = active && !ending ? { ...input, presses: pressed } : { presses: 0, auto: false };
     pressed = 0;
     const using = armed() ? giant : { weapon, attacks };
-    for (const action of using.weapon.step(dt, { presses, held, auto })) {
+    for (const action of using.weapon.step(dt, { presses, auto })) {
       hold = FACING.hold;
       using.attacks.act(action);
     }
-    if (using === giant) weapon.step(dt, { presses: 0, held: false, auto: false }); // 收著的槍繼續冷卻
+    if (using === giant) weapon.step(dt, { presses: 0, auto: false }); // 收著的槍繼續冷卻
     const { overheated } = weapon.status;
     if (overheated !== hot) emit((hot = overheated) ? 'overheat' : 'cooled');
     attacks.step(dt);

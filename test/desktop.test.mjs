@@ -17,18 +17,17 @@ test('用按鍵位置判斷，開著輸入法也能移動', () => {
   assert.equal(d.key('KeyQ', true, false), false); // 不是遊戲按鍵
 });
 
-test('按住空白鍵只算一次', () => {
+test('按住空白鍵只算按下一次，之後靠 auto 連續攻擊', () => {
   const d = createDesktop();
   d.key('Space', true, false);
   d.key('Space', true, true);
   assert.equal(d.sample(ctx).presses, 1);
   assert.equal(d.sample(ctx).presses, 0);
-  assert.equal(d.sample(ctx).auto, false);
 });
 
-test('held：滑鼠或空白鍵按著時為 true，全部放開或 reset 才為 false', () => {
+test('auto：滑鼠或空白鍵按著時為 true，全部放開或 reset 才為 false', () => {
   const d = createDesktop();
-  const held = () => d.sample(ctx).held;
+  const held = () => d.sample(ctx).auto;
   assert.equal(held(), false);
   d.press();
   d.key('Space', true, false);

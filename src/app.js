@@ -532,7 +532,7 @@ export function createApp({ canvas, ui, tools = false }) {
       startLevel();
       zombies.warm(() => stage.render());
       // 選關畫面的縮圖：殭屍正在靠近
-      for (let i = 0; i < 100; i++) step(1 / 30, { move: { x: 0, z: 0 }, aim: Math.PI / 4, presses: 0, held: false, auto: false });
+      for (let i = 0; i < 100; i++) step(1 / 30, { move: { x: 0, z: 0 }, aim: Math.PI / 4, presses: 0, auto: false });
       picture = stage.snapshot(480, 270);
       flow.send('loaded');
       stage.renderer.setAnimationLoop(frame);

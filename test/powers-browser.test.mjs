@@ -11,7 +11,7 @@ const unleash = (page) =>
     const app = window.__app;
     const { game, step, stage } = app;
     stage.renderer.setAnimationLoop(null);
-    const still = { move: { x: 0, z: 0 }, aim: 0.6, presses: 0, held: false, auto: false };
+    const still = { move: { x: 0, z: 0 }, aim: 0.6, presses: 0, auto: false };
     const calls = () => {
       stage.render();
       return stage.renderer.info.render.calls;

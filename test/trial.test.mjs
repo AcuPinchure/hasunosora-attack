@@ -8,7 +8,7 @@ import { seeded } from './seeded.mjs';
 const FRAME = 1 / 60;
 const headingTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
-const still = { move: { x: 0, z: 0 }, aim: 0, presses: 0, held: false, auto: false };
+const still = { move: { x: 0, z: 0 }, aim: 0, presses: 0, auto: false };
 
 test('第一階和原本的測試場一樣；每 100 隻升一階，一次比一次難', () => {
   assert.deepEqual(stageOf(0), { stage: 1, speed: ZOMBIE.speed, every: WAVE.every, most: WAVE.most });
@@ -35,7 +35,7 @@ test('打倒第 100 隻時升階一次，沒有過關', () => {
   for (let t = 0; t < 200 && game.progress.done < 101; t += FRAME) {
     game.player.hp = PLAYER.hp;
     const [target] = game.zombies.filter(({ hp }) => hp > 0).sort((a, b) => Math.hypot(a.x - game.player.x, a.z - game.player.z) - Math.hypot(b.x - game.player.x, b.z - game.player.z));
-    events.push(...game.step(FRAME, { ...still, aim: target ? headingTo(game.player, target) : 0, held: true, auto: true }));
+    events.push(...game.step(FRAME, { ...still, aim: target ? headingTo(game.player, target) : 0, auto: true }));
   }
   assert.deepEqual(events.filter(({ type }) => type === 'stage'), [{ type: 'stage', stage: 2 }]);
   assert.equal(events.some(({ type }) => type === 'clear'), false);

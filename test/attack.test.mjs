@@ -36,7 +36,7 @@ function range(id, enemies, { x = 0, z = 0, aim = 0 } = {}) {
     player, log, attacks,
     run(seconds, over = {}, dt = FRAME) {
       for (let t = 0; t < seconds - 1e-9; t += dt) {
-        let input = { presses: 0, held: false, auto: false, ...(typeof over === 'function' ? over(t) : over) };
+        let input = { presses: 0, auto: false, ...(typeof over === 'function' ? over(t) : over) };
         for (const part of splitFrame(dt)) {
           time += part;
           for (const action of weapon.step(part, input)) attacks.act(action);
@@ -50,7 +50,7 @@ function range(id, enemies, { x = 0, z = 0, aim = 0 } = {}) {
   };
 }
 const first = (t) => ({ presses: t === 0 ? 1 : 0 });
-const mash = { presses: 1, held: true };
+const mash = { presses: 1, auto: true };
 
 test('TTK：從第一下命中到血量歸零', () => {
   for (const [id, distance, wanted] of [['pistol', 3, 0.5], ['shotgun', 2, 0], ['shotgun', 4, 1], ['smg', 3, 0.2], ['rifle', 3, 1 / 9.6], ['saber', 1, 0], ['bat', 0.9, 0.5]]) {

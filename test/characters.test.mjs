@@ -218,7 +218,7 @@ test('黑白的那一格：很慢的裝置也看得到，暫停時不會留在�
   const seen = await page.evaluate(() => {
     const { game, step, stage, cutin, flow } = window.__app;
     stage.renderer.setAnimationLoop(null);
-    const still = { move: { x: 0, z: 0 }, aim: 0, presses: 0, held: false, auto: false };
+    const still = { move: { x: 0, z: 0 }, aim: 0, presses: 0, auto: false };
     const on = () => document.documentElement.classList.contains('impact');
     game.charge = 1000;
     step(0.1, { ...still, power: true });
@@ -237,7 +237,7 @@ test('發動的同一刻過關：大招已取消，不播動畫', { skip }, asyn
   const seen = await page.evaluate(() => {
     const { game, step, stage, cutin } = window.__app;
     stage.renderer.setAnimationLoop(null);
-    const still = { move: { x: 0, z: 0 }, aim: 0, presses: 0, held: false, auto: false };
+    const still = { move: { x: 0, z: 0 }, aim: 0, presses: 0, auto: false };
     game.charge = 1000;
     const real = game.step;
     game.step = (...args) => {

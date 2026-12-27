@@ -6,7 +6,7 @@ const SHOWN = 0.5; // 比這更長的等待才顯示給玩家看
 
 // spec.single：沒有連段，每次都是最後一擊的動作
 export function createWeapon(id, spec = WEAPONS[id]) {
-  const { kind, rate, holds = false, burst = 1, rest = 0, heat: heating, hands = ['R'], single } = spec;
+  const { kind, rate, burst = 1, rest = 0, heat: heating, hands = ['R'], single } = spec;
   const opening = single ? MELEE.steps : 1;
   let left; // 還要多久才能再出手
   let whole; // 這次總共要等多久
@@ -70,7 +70,7 @@ export function createWeapon(id, spec = WEAPONS[id]) {
 
   return {
     // 這一步的動作：{ type: 'shot', hand } 或 { type: 'swing', step }
-    step(dt, { presses, held, auto }) {
+    step(dt, { presses, auto }) {
       const actions = [];
       if (heating) warm(dt);
       sinceShot += dt;
@@ -88,7 +88,7 @@ export function createWeapon(id, spec = WEAPONS[id]) {
         return actions;
       }
       const triggered = waiting > 0;
-      if (triggered || auto || (holds && held)) {
+      if (triggered || auto) {
         actions.push(attack(-left <= dt ? Math.max(0, -left) : 0));
         queued = triggered && waiting > 1 && left <= BUFFER;
       }

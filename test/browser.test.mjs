@@ -137,6 +137,24 @@ test('衝鋒槍按住連射；暫停或在視窗外放開後不會自己再射',
   assert.equal(await shots(), after);
 });
 
+test('按住滑鼠或空白鍵，步槍也會一直連發，和觸控一樣；放開就停', { skip }, async (t) => {
+  const { page } = await play(t, { weapon: 'rifle' });
+  await countShots(page);
+  const shots = () => page.evaluate(() => window.__shots);
+  await page.mouse.move(900, 300);
+  for (const [down, up] of [[() => page.mouse.down(), () => page.mouse.up()], [() => page.keyboard.down('Space'), () => page.keyboard.up('Space')]]) {
+    const before = await shots();
+    await down();
+    await pause(1600);
+    await up();
+    await pause(400); // 已經開始的三連發會打完
+    const after = await shots();
+    assert.ok(after - before >= 6, `${after - before}`);
+    await pause(500);
+    assert.equal(await shots(), after);
+  }
+});
+
 test('光劍三擊：畫面上有刀光與殘影；途中重新開始並換成雙槍，不留下任何東西', { skip }, async (t) => {
   const { page, errors } = await play(t, { weapon: 'saber' });
   await page.mouse.move(900, 300);
@@ -179,7 +197,7 @@ test('殭屍倒地途中重新開始：沒有殘留的煙與殭屍', { skip }, a
   const { page, errors } = await play(t, { weapon: 'saber' });
   const left = await page.evaluate(() => {
     const { flow, step } = window.__app;
-    const still = { move: { x: 0, z: 0 }, aim: null, presses: 0, held: false, auto: false };
+    const still = { move: { x: 0, z: 0 }, aim: null, presses: 0, auto: false };
     const near = window.__app.game.zombies.slice(0, 3);
     near.forEach((zombie, i) => Object.assign(zombie, { x: (i - 1) * 0.7, z: 1.1, state: 'walk' }));
     step(1 / 60, { ...still, aim: 0, presses: 1 });
@@ -201,7 +219,7 @@ test('衝鋒槍過熱時槍口冒白煙，冷卻完停止；霰彈槍開火後�
   const seen = await page.evaluate(() => {
     const { flow, save, step, stage } = window.__app;
     stage.renderer.setAnimationLoop(null);
-    const input = { move: { x: 0, z: 0 }, aim: 0, presses: 0, held: false, auto: false };
+    const input = { move: { x: 0, z: 0 }, aim: 0, presses: 0, auto: false };
     // 只數槍口冒的煙；殭屍出現時的煙不算
     let wisps = 0;
     const { smoke } = window.__app;
@@ -218,8 +236,8 @@ test('衝鋒槍過熱時槍口冒白煙，冷卻完停止；霰彈槍開火後�
       }
       return wisps;
     };
-    const firing = run(2.2, { held: true });
-    run(1.2, { held: true });
+    const firing = run(2.2, { auto: true });
+    run(1.2, { auto: true });
     const hot = [window.__app.game.status.overheated, run(1)];
     run(3);
     const cool = [window.__app.game.status.overheated, run(1)];
@@ -248,7 +266,7 @@ test('試煉最後一階（120 隻）：全部不超過 170 次繪製', { skip }
   const { none, most, count } = await page.evaluate(() => {
     const { stage, step, zombies } = window.__app;
     stage.renderer.setAnimationLoop(null);
-    const still = { move: { x: 0, z: 0 }, aim: null, presses: 0, held: false, auto: false };
+    const still = { move: { x: 0, z: 0 }, aim: null, presses: 0, auto: false };
     const calls = () => {
       stage.render();
       return stage.renderer.info.render.calls;
@@ -276,7 +294,7 @@ test('殭屍出現時冒一點白煙', { skip }, async (t) => {
     const { stage, step, smoke, game } = window.__app;
     stage.renderer.setAnimationLoop(null);
     smoke.reset();
-    const still = { move: { x: 0, z: 0 }, aim: null, presses: 0, held: false, auto: false };
+    const still = { move: { x: 0, z: 0 }, aim: null, presses: 0, auto: false };
     for (const before = game.zombies.length; game.zombies.length === before; ) step(1 / 60, still);
     return smoke.alive();
   });

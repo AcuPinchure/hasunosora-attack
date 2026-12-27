@@ -263,7 +263,11 @@ const RULES = {
 
   mia({ player, ...world }) {
     const rule = lasting(world, { begin: () => (world.view.armed = true) });
-    return (dt, before) => rule(dt, before) || player.swing !== null; // 時間到時正在揮的一擊會揮完
+    return (dt, before) => {
+      if (rule(dt, before)) return true;
+      world.view.ending = true; // 不再接受新的揮擊，否則一直連點就不會結束
+      return player.swing !== null; // 正在揮的一擊會揮完
+    };
   },
 
   lanzhu({ spec, player, zombies, strike, ...world }) {

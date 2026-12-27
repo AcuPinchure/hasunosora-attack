@@ -68,7 +68,7 @@ test('被包圍時頭頂出現箭頭，散開後消失', { skip }, async (t) => 
   const seen = await page.evaluate(() => {
     const { game, step, stage } = __app;
     stage.renderer.setAnimationLoop(null);
-    const still = { move: { x: 0, z: 0 }, aim: 0, presses: 0, held: false, auto: false };
+    const still = { move: { x: 0, z: 0 }, aim: 0, presses: 0, auto: false };
     const arrow = () => stage.scene.getObjectByName('beacon').visible;
     for (let i = 0; i < 40; i++) step(1 / 60, still);
     const before = arrow();

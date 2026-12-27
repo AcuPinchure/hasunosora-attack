@@ -8,7 +8,7 @@ import { seeded } from './seeded.mjs';
 
 const FRAME = 1 / 60;
 const STILL = { x: 0, z: 0 };
-const input = (over = {}) => ({ move: STILL, aim: null, presses: 0, held: false, auto: false, ...over });
+const input = (over = {}) => ({ move: STILL, aim: null, presses: 0, auto: false, ...over });
 const headingTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 
 // 在指定的位置放殭屍；沒有指定就一隻也沒有
@@ -96,7 +96,7 @@ function clearAll(game, goal, seconds = 200) {
   for (let t = 0; t < seconds && game.progress.done < goal; t += FRAME) {
     game.player.hp = PLAYER.hp;
     const near = game.zombies.filter(({ hp }) => hp > 0).sort((a, b) => Math.hypot(a.x - game.player.x, a.z - game.player.z) - Math.hypot(b.x - game.player.x, b.z - game.player.z))[0];
-    events.push(...game.step(FRAME, input({ aim: near ? headingTo(game.player, near) : 0, held: true, auto: true })));
+    events.push(...game.step(FRAME, input({ aim: near ? headingTo(game.player, near) : 0, auto: true })));
   }
   return events;
 }
@@ -238,7 +238,7 @@ test('揮擊途中受傷不中斷，倒下就取消', () => {
 
 test('衝鋒槍按住連射；過熱與冷卻完各通知一次', () => {
   const game = playing({ weapon: 'smg' });
-  const events = run(game, 6.5, { held: true, aim: 0.3 });
+  const events = run(game, 6.5, { auto: true, aim: 0.3 });
   assert.ok(count(events, 'shot') > 25);
   assert.deepEqual([count(events, 'overheat'), count(events, 'cooled')], [1, 1]);
   assert.ok(game.status.heat > 0);
