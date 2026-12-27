@@ -31,19 +31,19 @@ for (const fps of RATES) {
       assert.equal(run(createWeapon(id), 3, (t, i) => ({ presses: i === 0 ? 1 : 0, held: true }), fps).length, id === 'rifle' ? 3 : 1, id);
   });
 
-  test(`${fps} fps：衝鋒槍按住每秒 10 發，2.5 秒過熱，再 2.5 秒後仍按著就繼續`, () => {
+  test(`${fps} fps：衝鋒槍按住每秒 10 發，3.125 秒過熱，再 2.5 秒後仍按著就繼續`, () => {
     const weapon = createWeapon('smg');
-    const shots = run(weapon, 9, (t, i) => ({ presses: i === 0 ? 1 : 0, held: true }), fps);
-    const first = shots.filter(({ t }) => t < 2.55);
-    assert.ok(Math.abs(first.length - 25) <= 1, `${first.length}`);
-    assert.equal(shots.filter(({ t }) => t > 2.58 && t < 4.9).length, 0);
-    near(shots[first.length].t, 5, fps / 3);
-    assert.ok(shots.at(-1).t > 7.2 && shots.at(-1).t < 7.6);
+    const shots = run(weapon, 10, (t, i) => ({ presses: i === 0 ? 1 : 0, held: true }), fps);
+    const first = shots.filter(({ t }) => t < 3.17);
+    assert.ok(Math.abs(first.length - 31) <= 1, `${first.length}`);
+    assert.equal(shots.filter(({ t }) => t > 3.2 && t < 5.5).length, 0);
+    near(shots[first.length].t, 5.625, fps / 3);
+    assert.ok(shots.at(-1).t > 8.4 && shots.at(-1).t < 8.9);
   });
 
-  test(`${fps} fps：步槍按一下三連發，放開也會打完，下一輪在 0.75 秒`, () => {
-    times(run(createWeapon('rifle'), 3, once, fps), [0, 0.125, 0.25], fps);
-    times(run(createWeapon('rifle'), 1.2, mash, fps), [0, 0.125, 0.25, 0.75, 0.875, 1], fps);
+  test(`${fps} fps：步槍按一下三連發，放開也會打完，最後一發之後停 0.5 秒`, () => {
+    times(run(createWeapon('rifle'), 3, once, fps), [0, 1 / 9.6, 2 / 9.6], fps);
+    times(run(createWeapon('rifle'), 1.2, mash, fps), [0, 1, 2].map((n) => n / 9.6).flatMap((t, i, all) => [t, all[2] + 0.5 + t]).sort((a, b) => a - b), fps);
   });
 
   for (const id of ['saber', 'bat'])
@@ -64,7 +64,7 @@ for (const fps of RATES) {
 test('衝鋒槍射 1 秒停 1.2 秒，熱度歸零；輕點一下只打一發', () => {
   const weapon = createWeapon('smg');
   run(weapon, 1, { held: true });
-  assert.ok(Math.abs(weapon.status.heat - 0.4) < 0.02, `${weapon.status.heat}`);
+  assert.ok(Math.abs(weapon.status.heat - 0.32) < 0.02, `${weapon.status.heat}`);
   run(weapon, 1.25, {}); // 最後一發之後的 0.1 秒仍算在射擊
   assert.equal(weapon.status.heat, 0);
   assert.equal(run(weapon, 1, once).length, 1);
@@ -72,7 +72,7 @@ test('衝鋒槍射 1 秒停 1.2 秒，熱度歸零；輕點一下只打一發', 
 
 test('過熱時 overheated 為 true，熱度降到 0 才解除', () => {
   const weapon = createWeapon('smg');
-  run(weapon, 2.6, { held: true });
+  run(weapon, 3.2, { held: true });
   assert.equal(weapon.status.overheated, true);
   run(weapon, 2.2, {});
   assert.equal(weapon.status.overheated, true);
@@ -89,7 +89,7 @@ test('可以攻擊前 0.5 秒內按下會記住一次；更早按的不算', () 
   assert.equal(run(createWeapon('saber'), 6, press(0, 30, 60, 90)).length, 3); // 冷卻中太早按
   assert.equal(run(createWeapon('saber'), 6, press(0, 30, 60, 160)).length, 4);
   const smg = createWeapon('smg');
-  run(smg, 2.6, { held: true });
+  run(smg, 3.2, { held: true });
   assert.equal(run(smg, 4, press(30)).length, 0);
 });
 
@@ -99,7 +99,7 @@ test('同一格點兩下，雙槍打兩發', () => {
 
 test('觸控拖曳時六種武器都照自己的節奏連續攻擊', () => {
   const count = (id) => run(createWeapon(id), 6, { auto: true }).length;
-  const wanted = { pistol: 24, shotgun: 6, smg: 35, rifle: 24, saber: 6, bat: 6 };
+  const wanted = { pistol: 24, shotgun: 6, smg: 35, rifle: 27, saber: 6, bat: 6 };
   for (const id of WEAPON_IDS) assert.ok(Math.abs(count(id) - wanted[id]) <= 1, `${id} ${count(id)}`);
 });
 

@@ -238,7 +238,7 @@ test('揮擊途中受傷不中斷，倒下就取消', () => {
 
 test('衝鋒槍按住連射；過熱與冷卻完各通知一次', () => {
   const game = playing({ weapon: 'smg' });
-  const events = run(game, 5.5, { held: true, aim: 0.3 });
+  const events = run(game, 6.5, { held: true, aim: 0.3 });
   assert.ok(count(events, 'shot') > 25);
   assert.deepEqual([count(events, 'overheat'), count(events, 'cooled')], [1, 1]);
   assert.ok(game.status.heat > 0);

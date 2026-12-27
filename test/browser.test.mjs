@@ -219,7 +219,7 @@ test('衝鋒槍過熱時槍口冒白煙，冷卻完停止；霰彈槍開火後�
       return wisps;
     };
     const firing = run(2.2, { held: true });
-    run(0.5, { held: true });
+    run(1.2, { held: true });
     const hot = [window.__app.game.status.overheated, run(1)];
     run(3);
     const cool = [window.__app.game.status.overheated, run(1)];
