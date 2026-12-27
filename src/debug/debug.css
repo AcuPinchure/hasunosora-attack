@@ -40,6 +40,7 @@ h1 a { margin-right: 10px; color: inherit; text-decoration: none; }
 .player .frame.fill { width: 100%; height: 100%; aspect-ratio: auto; }
 .player #ui { position: absolute; font-size: clamp(11px, 3.3cqmin, 28px); }
 .player .shout p { font-size: min(13cqh, calc(88cqw / var(--letters))); }
+.player .cutin[data-who='ayumu'] .shout p { font-size: min(11.5cqh, 7cqw); }
 .player .shout[class] { padding-left: 4cqw; }
 .player .note { position: absolute; inset: 0; display: grid; place-items: center; }
 .player footer { display: grid; gap: 6px; }

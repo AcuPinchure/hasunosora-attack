@@ -177,6 +177,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .shout small { display: inline-block; padding: 0.05em 0.8em; font-size: 1.15em; color: #fff; background: #1a0b4a; }
 .named .shout { visibility: visible; animation: shout 0.2s cubic-bezier(0.2, 1.6, 0.5, 1) both; }
 @keyframes shout { from { opacity: 0; transform: rotate(-3deg) translateX(12%) scale(1.5); } }
+.shout p span { display: block; }
+.shout .comma::after { content: '、'; display: inline-block; translate: -0.28em 0.26em; } /* 字型的頓號在正中間，移到日文的左下 */
+.cutin[data-who='ayumu'] .shout p { font-size: min(11.5vh, 7vw); line-height: 1.05; }
 .cutin[data-who='ayumu'] .shout { left: auto; right: max(4vw, env(safe-area-inset-right)); padding: 0; } /* 左下是她的手 */
 .cutin .skip { position: absolute; z-index: 1; right: max(3vw, env(safe-area-inset-right)); bottom: 3.5%; font-style: normal; font-size: 0.85em; color: rgb(255 255 255 / 0.7); }
 [data-cutin='grey'] canvas { filter: grayscale(1); }

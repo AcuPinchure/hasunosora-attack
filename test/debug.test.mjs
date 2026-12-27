@@ -57,3 +57,17 @@ test('動畫示範頁：12 位都能播、拖曳時間軸、逐格，同一秒�
   }
   assert.deepEqual(errors, []);
 });
+
+test('步夢的招式名分成兩行，不蓋到臉', { skip }, async (t) => {
+  for (const [width, height] of [[1280, 860], [844, 520], [900, 860]]) {
+    const { page } = await open(t, { path: 'debug/cutin#ayumu@2.80', width, height });
+    await page.waitForFunction(() => document.querySelector('.named .comma') && document.querySelector('.note').textContent === '', { timeout: 15000 });
+    await new Promise((done) => setTimeout(done, 400));
+    const { names, left, right } = await page.evaluate(() => {
+      const [text, frame] = ['.shout p span', '.frame'].map((selector) => document.querySelector(selector).getBoundingClientRect());
+      return { names: [...document.querySelectorAll('.shout p span')].map(({ textContent }) => textContent), left: (text.left - frame.left - frame.width / 2) / Math.min(frame.height, frame.width / 1.7), right: frame.right - text.right };
+    });
+    assert.deepEqual(names, ['ポム玉', '襲来']);
+    assert.ok(left > 0.22 && right > 0, `${width}×${height} ${left.toFixed(2)}`); // 臉的右緣約在畫面中線右邊 0.22 個畫面高
+  }
+});

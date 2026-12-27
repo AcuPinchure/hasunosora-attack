@@ -16,10 +16,11 @@ export function createCutinView(root, { i18n }) {
       timing = timingOf(id);
       element.dataset.who = id;
       who.textContent = i18n.t(`name.${id}`);
-      name.textContent = i18n.t(`power.${id}`);
+      const lines = i18n.t(`power.${id}`).split(/(?<=、)/); // 有頓號的分成兩行
+      name.replaceChildren(...lines.map((line) => Object.assign(document.createElement('span'), { textContent: line.replace('、', ''), className: line.endsWith('、') ? 'comma' : '' })));
       skip.textContent = i18n.t('skip');
       element.style.setProperty('--tint', color);
-      element.style.setProperty('--letters', Math.max(8, name.textContent.length)); // 名字越長，字越小
+      element.style.setProperty('--letters', Math.max(8, ...lines.map(({ length }) => length))); // 名字越長，字越小
       element.classList.remove('named');
       element.hidden = false;
       page.dataset.cutin = 'grey';
