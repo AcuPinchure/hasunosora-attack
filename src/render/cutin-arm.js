@@ -32,8 +32,8 @@ export function createArm(mesh) {
   };
   const axis = new THREE.Quaternion();
   return {
-    // wrist 為手腕的世界座標，up 為手指的方向，side 為拇指的方向，spread 為五指張開的程度
-    reach(wrist, { up, side, grow, spread }) {
+    // wrist 為手腕的世界座標，up 為手指的方向，side 為拇指的方向，spread 為五指張開的程度，out 為身體轉了多少（手肘朝外的方向跟著轉）
+    reach(wrist, { up, side, grow, spread, out = 0 }) {
       upper.scale.setScalar(grow);
       upper.updateWorldMatrix(true, true);
       const from = upper.getWorldPosition(V());
@@ -42,7 +42,7 @@ export function createArm(mesh) {
       const far = Math.min(way.length(), (a + b) * 0.995);
       way.normalize();
       const near = (a * a - b * b + far * far) / (2 * far);
-      const pole = V(-0.5, -1, 0);
+      const pole = V(-0.5 * Math.cos(out), -1, 0.5 * Math.sin(out));
       pole.addScaledVector(way, -pole.dot(way)).normalize(); // 手肘朝下、朝外
       const elbow = way.clone().multiplyScalar(near).addScaledVector(pole, Math.sqrt(Math.max(0, a * a - near * near)));
       turn(upper, 0, elbow, side);

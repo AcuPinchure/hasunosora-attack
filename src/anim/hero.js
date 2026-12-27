@@ -235,7 +235,7 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       pose = { ...pose, bones: { ...pose.bones } }; // 以下會修改
 
       group.position.set(player.x, 0, player.z);
-      group.rotation.y = step.hips + (pose.turn ?? 0);
+      group.rotation.y = step.hips + (pose.turn ?? 0) + (player.spin ?? 0); // spin：發動動畫裡全身的轉圈
       fire(pose, dt);
       flinch(pose, dt);
       const firing = strike !== null || Math.min(fired.L, fired.R) < FIRING;

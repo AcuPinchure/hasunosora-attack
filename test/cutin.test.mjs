@@ -114,7 +114,7 @@ test('雪菜：舉手在臉的左上方，揮到右邊，再揮回左邊；火�
     const { open, push, sweep, seconds } = timingOf('setsuna');
     const seen = {};
     await playThrough('setsuna', size, (cutin, on) => {
-      for (const [name, at] of Object.entries({ up: push - 0.05, right: sweep - 0.05, left: sweep + 0.35, end: seconds - 0.05 }))
+      for (const [name, at] of Object.entries({ up: push - 0.05, right: sweep - 0.05, left: sweep + 0.62, end: seconds - 0.05 }))
         if (!seen[name] && cutin.time >= at) {
           const waves = [];
           cutin.scene.traverse((node) => node.material?.uniforms?.drawn && node.visible && waves.push(node));
@@ -138,6 +138,8 @@ test('雪菜：眼睛全程轉向鏡頭，瞳孔不跑出眼眶', { skip: !load 
     cutin.scene.traverse((node) => node.isBone && node.name === '左目' && (eye = node));
     const to = eye.parent.worldToLocal(cutin.camera.position.clone()).sub(eye.position);
     const wanted = Math.atan2(to.x, to.z); // 鏡頭在臉的哪一邊
+    const { sweep } = cutin.timing;
+    if (cutin.time > sweep && cutin.time < sweep + 0.6 && Math.abs(wanted) > 0.85) return; // 轉圈時背對鏡頭的那一段
     side = Math.max(side, Math.abs(wanted));
     assert.ok(Math.abs(eye.rotation.y) <= GAZE.most);
     assert.ok(Math.abs(eye.rotation.y - wanted * GAZE.share) < 0.05, `${cutin.time.toFixed(2)}：${eye.rotation.y.toFixed(2)} / ${wanted.toFixed(2)}`);
@@ -153,11 +155,37 @@ test('雪菜：揮回來時火浪同時開始逼近，揮完之後還在繼續�
     let wave;
     cutin.scene.traverse((node) => (wave ??= node.material?.uniforms?.drawn && node.visible ? node : undefined));
     if (wave) near.push([cutin.time, wave.position.distanceTo(cutin.camera.position)]);
-    if (cutin.time > sweep + 0.45) heads.push(on('頭'));
+    if (cutin.time > sweep + 0.68) heads.push(on('頭'));
   });
   assert.ok(near[0][0] - sweep < 0.04);
   for (let i = 1; i < near.length; i++) assert.ok(near[i][1] <= near[i - 1][1] + 1e-6);
   const at = (time) => near.find(([t]) => t >= time)[1];
   assert.ok(at(sweep + 0.3) < near[0][1] - 0.02 && at(seconds - 0.4) < at(sweep + 0.5) - 0.1);
   for (let i = 1; i < heads.length; i++) assert.ok(Math.hypot(heads[i].x - heads[i - 1].x, heads[i].y - heads[i - 1].y) < 0.003, `第 ${i} 格`);
+});
+
+test('雪菜：揮回時全身與手臂往同一個方向轉一整圈，轉完面向鏡頭', { skip: !load && '沒有角色檔' }, async () => {
+  const { sweep } = timingOf('setsuna');
+  const turned = { 下半身: 0, 上半身: 0, hand: 0 };
+  const last = {};
+  let facing;
+  await playThrough('setsuna', [1280, 720], (cutin) => {
+    if (cutin.time < sweep - 0.02 || cutin.time > sweep + 0.65) return;
+    const find = (name) => cutin.scene.getObjectByName(name);
+    const now = {};
+    for (const name of ['下半身', '上半身']) {
+      const ahead = cutin.camera.position.clone().set(0, 0, 1).transformDirection(find(name).matrixWorld);
+      now[name] = Math.atan2(ahead.x, ahead.z);
+    }
+    const hand = find('右手首').getWorldPosition(cutin.camera.position.clone());
+    now.hand = Math.atan2(hand.x, hand.z);
+    for (const [name, at] of Object.entries(now)) {
+      const step = at - (last[name] ?? at);
+      turned[name] += Math.atan2(Math.sin(step), Math.cos(step));
+      last[name] = at;
+    }
+    facing = now.上半身;
+  });
+  for (const [name, angle] of Object.entries(turned)) assert.ok(angle < -6 && angle > -8.6, `${name} ${angle.toFixed(2)}`);
+  assert.ok(Math.abs(facing) < 0.35, `${facing}`);
 });
