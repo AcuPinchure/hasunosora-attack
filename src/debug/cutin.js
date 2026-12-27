@@ -10,7 +10,7 @@ import { createI18n } from '../ui/i18n.js';
 
 const FRAME = 1 / 60;
 const NAMES = { ayumu: '步夢', setsuna: '雪菜', ai: '愛', kasumi: '霞', shizuku: '雫', rina: '璃奈', kanata: '彼方', emma: '艾瑪', karin: '果林', shioriko: '栞子', mia: '米雅', lanzhu: '嵐珠' };
-const BEATS = { shut: '閉眼', open: '睜眼', hand: '伸手', row: '髮髻散開', push: '右揮', sweep: '揮回', surge: '火浪', pose: '招式名' };
+const BEATS = { shut: '閉眼', open: '睜眼', hand: '伸手', row: '髮髻散開', push: '右揮', sweep: '揮回＋火浪', pose: '招式名' };
 const SHAPES = { fill: '填滿視窗', '16/9': '電腦 16:9', '19.5/9': '手機 19.5:9', '4/3': 'iPad 4:3' };
 const SPEEDS = [0.1, 0.25, 0.5, 1];
 

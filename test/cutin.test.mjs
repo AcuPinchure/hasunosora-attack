@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { NIJI } from '../tools/convert.mjs';
 import { CUTIN, createCutin, timingOf } from '../src/render/cutin.js';
 import { faceAt, pluckBun, slotOf } from '../src/render/cutin-ayumu.js';
+import { GAZE } from '../src/render/cutin-setsuna.js';
 import { load } from './real-mesh.mjs';
 
 test('步夢與雪菜的動畫 2.5–3 秒，各段依分鏡的順序；其他人維持原本的長度', () => {
@@ -11,7 +12,7 @@ test('步夢與雪菜的動畫 2.5–3 秒，各段依分鏡的順序；其他�
   const order = [0, shut, open, hand, row, pose, seconds];
   assert.deepEqual(order, order.toSorted((a, b) => a - b));
   const fire = timingOf('setsuna');
-  const beats = [0, fire.open, fire.push, fire.sweep, fire.surge, fire.pose, fire.seconds];
+  const beats = [0, fire.open, fire.push, fire.sweep, fire.pose, fire.seconds];
   assert.deepEqual(beats, beats.toSorted((a, b) => a - b));
   assert.ok(fire.seconds >= 2.5 && fire.seconds <= 3);
   for (const { id } of NIJI) if (!['ayumu', 'setsuna'].includes(id)) assert.equal(timingOf(id).seconds, CUTIN.seconds, id);
@@ -110,10 +111,10 @@ test('有分鏡的動畫裡沒有圓圈與三角形，只有角色自己的圖�
 
 test('雪菜：舉手在臉的左上方，揮到右邊，再揮回左邊；火浪最後橫過畫面下方', { skip: !load && '沒有角色檔' }, async () => {
   for (const size of [[1280, 720], [844, 390], [1024, 768]]) {
-    const { open, push, sweep, surge, seconds } = timingOf('setsuna');
+    const { open, push, sweep, seconds } = timingOf('setsuna');
     const seen = {};
     await playThrough('setsuna', size, (cutin, on) => {
-      for (const [name, at] of Object.entries({ up: push - 0.05, right: sweep - 0.05, left: surge, end: seconds - 0.05 }))
+      for (const [name, at] of Object.entries({ up: push - 0.05, right: sweep - 0.05, left: sweep + 0.35, end: seconds - 0.05 }))
         if (!seen[name] && cutin.time >= at) {
           const waves = [];
           cutin.scene.traverse((node) => node.material?.uniforms?.drawn && node.visible && waves.push(node));
@@ -128,4 +129,35 @@ test('雪菜：舉手在臉的左上方，揮到右邊，再揮回左邊；火�
     assert.deepEqual([up.waves.length, right.waves.length, end.waves.length], [0, 0, 3]);
     assert.ok(Math.max(...end.waves) < Math.min(...left.waves) * 0.65); // 越來越靠近鏡頭
   }
+});
+
+test('雪菜：眼睛全程轉向鏡頭，瞳孔不跑出眼眶', { skip: !load && '沒有角色檔' }, async () => {
+  let side = 0;
+  await playThrough('setsuna', [1280, 720], (cutin) => {
+    let eye;
+    cutin.scene.traverse((node) => node.isBone && node.name === '左目' && (eye = node));
+    const to = eye.parent.worldToLocal(cutin.camera.position.clone()).sub(eye.position);
+    const wanted = Math.atan2(to.x, to.z); // 鏡頭在臉的哪一邊
+    side = Math.max(side, Math.abs(wanted));
+    assert.ok(Math.abs(eye.rotation.y) <= GAZE.most);
+    assert.ok(Math.abs(eye.rotation.y - wanted * GAZE.share) < 0.05, `${cutin.time.toFixed(2)}：${eye.rotation.y.toFixed(2)} / ${wanted.toFixed(2)}`);
+  });
+  assert.ok(side < 0.85, `${side.toFixed(2)}`); // 臉不能轉到看不見鏡頭
+});
+
+test('雪菜：揮回來時火浪同時開始逼近，揮完之後還在繼續；結尾頭不晃', { skip: !load && '沒有角色檔' }, async () => {
+  const { sweep, seconds } = timingOf('setsuna');
+  const near = [];
+  const heads = [];
+  await playThrough('setsuna', [1280, 720], (cutin, on) => {
+    let wave;
+    cutin.scene.traverse((node) => (wave ??= node.material?.uniforms?.drawn && node.visible ? node : undefined));
+    if (wave) near.push([cutin.time, wave.position.distanceTo(cutin.camera.position)]);
+    if (cutin.time > sweep + 0.45) heads.push(on('頭'));
+  });
+  assert.ok(near[0][0] - sweep < 0.04);
+  for (let i = 1; i < near.length; i++) assert.ok(near[i][1] <= near[i - 1][1] + 1e-6);
+  const at = (time) => near.find(([t]) => t >= time)[1];
+  assert.ok(at(sweep + 0.3) < near[0][1] - 0.02 && at(seconds - 0.4) < at(sweep + 0.5) - 0.1);
+  for (let i = 1; i < heads.length; i++) assert.ok(Math.hypot(heads[i].x - heads[i - 1].x, heads[i].y - heads[i - 1].y) < 0.003, `第 ${i} 格`);
 });
