@@ -24,12 +24,12 @@ const swing = (from, t) => throwBack(span(from, SWING, t));
 const roundAt = (t) => { const x = span(sweep, SPIN, t) ** 0.8; return x * x * (3 - 2 * x); };
 const middle = (x) => 4 * x * (1 - x); // 中途最大，頭尾是 0
 
-// 一直是充滿熱情的笑臉，揮出火焰波時喊得更大聲
+// 先是閉著嘴的自信笑容，轉圈時才張嘴喊出來
 export const faceAt = (t) => ({
   blink: 0,
   grin: 0.7,
   serious: 0.5 * ease(push, push + 0.1, t),
-  mouthA: lerp(0.45, 0.6, ease(open, open + 0.08, t)) + 0.3 * ease(sweep, sweep + 0.12, t),
+  mouthA: 0.9 * ease(sweep, sweep + 0.12, t),
 });
 
 // 手腕的位置，由三個定點之間的弧線揮過去。揮動時經過身體前方

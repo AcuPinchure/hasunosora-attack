@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { NIJI } from '../tools/convert.mjs';
 import { CUTIN, createCutin, timingOf } from '../src/render/cutin.js';
 import { faceAt, pluckBun, slotOf } from '../src/render/cutin-ayumu.js';
-import { GAZE } from '../src/render/cutin-setsuna.js';
+import { GAZE, faceAt as setsunaFace } from '../src/render/cutin-setsuna.js';
 import { load } from './real-mesh.mjs';
 
 test('步夢與雪菜的動畫 2.5–3 秒，各段依分鏡的順序；其他人維持原本的長度', () => {
@@ -188,4 +188,10 @@ test('雪菜：揮回時全身與手臂往同一個方向轉一整圈，轉完�
   });
   for (const [name, angle] of Object.entries(turned)) assert.ok(angle < -6 && angle > -8.6, `${name} ${angle.toFixed(2)}`);
   assert.ok(Math.abs(facing) < 0.35, `${facing}`);
+});
+
+test('雪菜：轉圈之前閉著嘴微笑，轉圈時才張嘴，一直到最後', () => {
+  const { sweep, seconds } = timingOf('setsuna');
+  for (let t = 0; t <= sweep; t += 0.05) assert.equal(setsunaFace(t).mouthA, 0, `${t}`);
+  for (let t = sweep + 0.15; t <= seconds; t += 0.05) assert.ok(setsunaFace(t).mouthA > 0.8, `${t}`);
 });
