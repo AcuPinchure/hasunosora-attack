@@ -171,6 +171,7 @@ test('按著右鍵時，左鍵每一下都打出一發', { skip }, async (t) => 
     await page.mouse.up();
     await pause(140);
   }
+  await pause(400); // 手槍每秒最多 4 發，最後一發會晚一點才射出
   assert.equal(await page.evaluate(() => window.__shots), 4);
 });
 
