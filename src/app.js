@@ -116,10 +116,32 @@ export function createApp({ canvas, ui, tools = false }) {
     if (!lost || !STARTS.has(action)) flow.send(action);
   };
   // 先換畫面再播放：進入暫停會停掉所有聲音，按鈕的音效要留著
+  let picked = null; // 選定角色或武器之後，等動畫演完才送出的操作
   const press = (action) => {
+    if (picked) return;
+    if (action === 'choose' || action === 'depart') return pick(action);
     send(action);
     audio.play('select');
   };
+  function pick(action) {
+    if (fetching || (lost && STARTS.has(action))) return;
+    picked = action;
+    onShow().confirm();
+    orbit.enabled = false;
+    screens.lock(true);
+    audio.play('select');
+  }
+  function finishPick(done) {
+    if (!done || !picked) return;
+    const action = picked;
+    unlock();
+    send(action);
+  }
+  function unlock() {
+    picked = null;
+    screens.lock(false);
+    orbit.enabled = flow.screen === 'weapons' || flow.screen === 'characters';
+  }
   const fullscreen = createFullscreen();
   let picture = '';
   const screens = createScreens(ui, { i18n, save, send: press, onSetting: applySetting, fullscreen, thumbnail: () => picture });
@@ -509,12 +531,12 @@ export function createApp({ canvas, ui, tools = false }) {
     const dt = last === null ? 0 : Math.min(MAX_FRAME, (now - last) / 1000);
     last = now;
     if (flow.screen === 'weapons') {
-      preview.update(dt);
+      finishPick(preview.update(dt));
       preview.render();
       return;
     }
     if (flow.screen === 'characters') {
-      showcase.update(dt);
+      finishPick(showcase.update(dt));
       showcase.render();
       return;
     }
@@ -569,7 +591,7 @@ export function createApp({ canvas, ui, tools = false }) {
     }
     if (action === 'depart' || action === 'restart') startLevel();
     if (screen === 'weapons') preview.show(save.data.weapon, COLORS[save.data.character]);
-    orbit.enabled = screen === 'weapons' || screen === 'characters';
+    unlock();
     if (action === 'keepPlaying') game.resume();
     if (action === 'loaded' || (screen === 'levels' && (inLevel || character !== save.data.character))) showTitle();
     if (screen === 'paused') {
@@ -614,7 +636,7 @@ export function createApp({ canvas, ui, tools = false }) {
   canvas.addEventListener('webglcontextrestored', () => setLost(false));
   portrait.addEventListener('change', () => portrait.matches && pause());
   addEventListener('keydown', (event) => {
-    if (event.code !== 'Escape' || event.repeat) return;
+    if (event.code !== 'Escape' || event.repeat || picked) return;
     const action = escapeAction(flow.screen);
     if (action) send(action);
   });

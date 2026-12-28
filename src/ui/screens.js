@@ -131,6 +131,10 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
       // 讓鍵盤可以直接操作選單；進入戰鬥時按鈕已經消失，空白鍵只會射擊
       (element.querySelector('.primary') ?? element.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
     },
+    // 選定的動畫演完之前，整頁都不能按
+    lock(on) {
+      element.inert = on;
+    },
     // 角色下載的狀況，完成後為 null
     picking(next) {
       const only = pick && next && pick.id === next.id && !pick.reason && !next.reason;

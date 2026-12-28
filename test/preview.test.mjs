@@ -169,3 +169,21 @@ test('雙槍展示兩把，其他武器一把；兩把都換色，轉到任何�
   preview.show('pistol', COLORS.ayumu);
   assert.equal(guns().size, 2);
 });
+
+test('選定武器：轉一圈回到原本的角度，之後停著不自轉', () => {
+  const preview = createPreview({});
+  preview.show('rifle', COLORS.ayumu);
+  preview.rotate(40, 25);
+  const before = preview.pivot.quaternion.clone();
+  preview.confirm();
+  let turned = 0;
+  let done = 0;
+  for (let i = 0; i < 59; i++) {
+    done += preview.update(1 / 60);
+    turned = Math.max(turned, preview.pivot.quaternion.angleTo(before));
+  }
+  assert.equal(done, 0);
+  assert.ok(turned > 3, `${turned}`);
+  assert.ok(preview.pivot.quaternion.angleTo(before) < 1e-3);
+  assert.equal(preview.update(1 / 30), true);
+});

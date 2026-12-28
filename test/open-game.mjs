@@ -42,7 +42,12 @@ export async function play(t, { weapon = 'pistol', character = 'ayumu', ...optio
 
 export const screenOf = (page) => page.evaluate(() => window.__app.flow.screen);
 export const until = (page, screen) => page.waitForFunction((wanted) => window.__app?.flow.screen === wanted, { timeout: 15000 }, screen);
-export const click = (page, action) => page.click(`[data-action="${action}"]:not([hidden])`);
+// 選角色與選武器的下一步要等動畫演完才換頁
+export async function click(page, action) {
+  const before = await screenOf(page);
+  await page.click(`[data-action="${action}"]:not([hidden])`);
+  if (action === 'choose' || action === 'depart') await page.waitForFunction((from) => window.__app.flow.screen !== from, {}, before);
+}
 
 // 記錄射出幾發，之後以 window.__shots 取得
 export const countShots = (page) =>

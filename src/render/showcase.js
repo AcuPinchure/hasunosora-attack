@@ -1,9 +1,10 @@
-// 選角色的展示台：站在圓台上，換人時擺一次大招的姿勢，拖曳可以左右轉。
+// 選角色的展示台：拿著武器站在圓台上，拖曳可以左右轉；選定時轉一圈，笑開來。
 // 和遊戲共用同一個 renderer，但有自己的場景與鏡頭。
 import * as THREE from 'three';
+import { showMorphs } from '../anim/face.js';
 import { createHero } from '../anim/hero.js';
 import { ease } from '../anim/motion.js';
-import { POWERS } from '../config.js';
+import { createConfirm } from './confirm.js';
 import { createBackdrop } from './preview.js';
 import { toon } from './toon.js';
 
@@ -13,7 +14,6 @@ const WIDE = { x: 0.42, y: 0.04, zoom: 1 };
 const TALL = { x: 0, y: -0.24, zoom: 0.58 };
 const TURN = 0.01; // 拖曳 1px 轉多少弧度
 const START = -0.25; // 一開始略微側身
-const WAIT = 0.25; // 出現後多久開始擺姿勢
 
 export function createShowcase(renderer) {
   const scene = new THREE.Scene();
@@ -40,6 +40,7 @@ export function createShowcase(renderer) {
   let shown = null;
   let time = 0;
   let yaw = START;
+  const confirm = createConfirm();
   const player = { x: 0, z: 0, vx: 0, vz: 0, aim: 0, state: 'active', stateTime: 1, swing: null, air: 0, cast: null };
 
   return {
@@ -62,6 +63,7 @@ export function createShowcase(renderer) {
         shown = id;
         time = 0;
         yaw = START;
+        confirm.reset();
         halo.material.color.set(color).lerp(new THREE.Color('#ffffff'), 0.62);
         for (const { material } of [ring, trim]) material.color.set(color);
       }
@@ -71,24 +73,30 @@ export function createShowcase(renderer) {
     clear() {
       hero?.dispose();
       hero = shown = null;
+      confirm.reset();
     },
     rotate(dx) {
       yaw += dx * TURN;
     },
     zoom() {},
 
+    // 選定：轉一圈。update 在演完的那一次回傳 true
+    confirm: () => confirm.start(),
+    get confirming() {
+      return confirm.active;
+    },
+
     update(dt) {
-      if (!hero) return;
+      const picked = confirm.active; // 演完的那一格還是笑著
+      const done = confirm.update(dt);
+      if (!hero) return done;
       time += dt;
-      const { cast: seconds } = POWERS[shown];
-      const t = time - WAIT;
-      player.cast = t >= 0 && t < seconds ? { id: shown, time: t, seconds } : null;
-      // 霞的跳躍在台上只跳高，不往前
-      const leap = POWERS[shown].leap;
-      player.air = leap && player.cast ? Math.max(0, Math.min(1, (t - leap[0]) / (leap[1] - leap[0]))) % 1 : 0;
       player.aim = yaw;
+      player.spin = confirm.angle;
+      player.face = showMorphs(time, picked);
       hero.update(player, dt);
       hero.group.scale.setScalar(0.1 * ease(-0.12, 0.16, time)); // 跳出來
+      return done;
     },
 
     render() {

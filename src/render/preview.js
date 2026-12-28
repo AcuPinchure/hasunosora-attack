@@ -2,6 +2,7 @@
 // 和遊戲共用同一個 renderer，但有自己的場景與鏡頭。
 import * as THREE from 'three';
 import { clamp } from '../math.js';
+import { createConfirm } from './confirm.js';
 import { toon } from './toon.js';
 import { createWeaponModel } from './weapons.js';
 
@@ -77,11 +78,14 @@ export function createPreview(renderer) {
   let weapon = null;
   let scale = NORMAL;
   let rest = 0; // 還要停多久才自轉
+  const confirm = createConfirm();
+  const start = new THREE.Quaternion(); // 選定時的角度
 
   function reset() {
     pivot.quaternion.copy(FACING);
     scale = NORMAL;
     rest = 0;
+    confirm.reset();
   }
 
   return {
@@ -137,10 +141,25 @@ export function createPreview(renderer) {
     },
     reset,
 
+    // 選定：轉一圈。update 在演完的那一次回傳 true
+    confirm() {
+      start.copy(pivot.quaternion);
+      confirm.start();
+    },
+    get confirming() {
+      return confirm.active;
+    },
+
     update(dt) {
+      if (confirm.active) {
+        const done = confirm.update(dt);
+        pivot.quaternion.copy(start).premultiply(turn.setFromAxisAngle(UP, confirm.angle));
+        return done;
+      }
       const spinning = Math.max(0, dt - rest);
       rest = Math.max(0, rest - dt);
       if (spinning > 0) pivot.quaternion.premultiply(turn.setFromAxisAngle(UP, clamp(spinning, 0.1) * SPIN)).normalize();
+      return false;
     },
 
     render() {

@@ -34,6 +34,13 @@ export function faceMorphs({ state, stateTime, firing, hurtTime, clock }) {
   return morphs;
 }
 
+// 選角色的展示台：微笑；done 為選定之後，笑瞇了眼
+export function showMorphs(clock, done) {
+  if (done) return { happy: 1, mouthA: 0.75, grin: 0.5, blink: 0 };
+  const blink = blinking(clock);
+  return { smile: 0.25 * (1 - blink), grin: 1, blink };
+}
+
 // 殭屍只有姿勢像殭屍，表情和平常一樣：放空、眨眼，攻擊張嘴，中彈驚訝，死亡閉眼
 export function zombieMorphs({ state, stateTime: t, clock, seed }) {
   if (state === 'dying') return { blink: ease(0, 0.2, t), mouthO: 0.4 * (1 - ease(0.1, 0.4, t)) };
