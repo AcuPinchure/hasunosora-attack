@@ -5,7 +5,7 @@ import { createGuard, onPress } from './press.js';
 import { LANGUAGES } from './strings.js';
 
 const MODEL_URL = 'https://www.deviantart.com/mmdblackcat/art/.%3AMMD-x-Love-Live%3A.-Rummy-Nijigasaki-DOWNLOAD-1003783615';
-const LEVELS = ['trial', '3f', '2f', '1f']; // 只有試煉已經做好
+const LEVELS = ['3f', '2f', '1f', 'trial']; // 只有試煉已經做好，排在下面一整排
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>';
 
 // 射擊途中會突然跳出來的畫面，先不接受按鈕（毫秒）
@@ -48,7 +48,7 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
         const open = id === 'trial';
         const done = save.data.cleared.includes(id);
         const picture = open ? `<span class="picture" style="background-image:url(${thumbnail()})"></span>` : `<span class="picture">${LOCK}</span>`;
-        return `<button type="button" class="level ${done ? 'done' : ''}" data-level="${id}" ${open ? 'data-action="play"' : 'disabled'}>${picture}<b>${t(`level.${id}`)}</b><small>${t(!open ? 'soon' : done ? 'done' : id === 'trial' && save.data.best ? 'best' : 'playable', save.data)}</small></button>`;
+        return `<button type="button" class="level ${done ? 'done' : ''}" data-level="${id}" ${open ? 'data-action="play"' : 'disabled'}>${picture}<span class="caption"><b>${t(`level.${id}`)}</b><small>${t(!open ? 'soon' : done ? 'done' : id === 'trial' && save.data.best ? 'best' : 'playable', save.data)}</small></span></button>`;
       });
       return `<div class="wide"><h2>${t('levels')}</h2><div class="levels">${cards.join('')}</div>${button('back', 'back')}</div>`;
     },
@@ -81,9 +81,15 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
     downed: () => menu('downed', detail?.stage ? `<div class="result"><p>${t('result', detail)}</p><p class="${detail.fresh ? 'fresh' : ''}">${detail.fresh ? t('newBest') : t('best', detail)}</p></div>` : '', button('restart', 'retry', 'primary'), button('changeCharacter', 'changeCharacter'), button('changeWeapon', 'changeWeapon'), button('toLevels', 'levels')),
   };
 
+  // 同一頁重畫時，留在原本捲到的位置
+  const SCROLLING = ['.rack', '.about'];
   function render() {
+    const same = element.dataset.screen === screen;
+    const parts = () => [element, ...SCROLLING.map((selector) => element.querySelector(selector))];
+    const tops = same ? parts().map((part) => part?.scrollTop ?? 0) : [];
     element.dataset.screen = screen;
     element.innerHTML = SCREENS[screen]();
+    parts().forEach((part, i) => part && (part.scrollTop = tops[i] ?? 0));
     rotate.innerHTML = `<p>${t('rotate')}</p>`;
     document.title = t('title');
     document.documentElement.lang = i18n.language;
@@ -123,7 +129,7 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
       guard.open(SUDDEN[screen] ?? 0);
       render();
       // 讓鍵盤可以直接操作選單；進入戰鬥時按鈕已經消失，空白鍵只會射擊
-      (element.querySelector('.primary') ?? element.querySelector('button'))?.focus({ preventScroll: true });
+      (element.querySelector('.primary') ?? element.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
     },
     // 角色下載的狀況，完成後為 null
     picking(next) {

@@ -162,6 +162,8 @@ for (const [width, height, touch = false] of [[844, 390], [1280, 720], [667, 375
           const where = `${language} ${screen}`;
           if (flow.screen !== screen) found.push(`${where} 到不了`);
           for (const element of document.querySelectorAll('#ui button, #ui h1, #ui h2, #ui .goal, #ui a, #ui p')) {
+            const scroller = element.closest('.rack, .about, .screen');
+            if (scroller) scroller.scrollTop += Math.min(0, element.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 4) + Math.max(0, element.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom + 4); // 捲得到就好
             const box = element.getBoundingClientRect();
             if (!box.width) continue;
             const name = `${where}「${element.textContent.trim()}」`;
@@ -231,7 +233,7 @@ test('展示武器時：拖曳旋轉、滾輪縮放，手機雙指不縮放網�
     const of = (selector) => getComputedStyle(document.querySelector(selector));
     return [of('[data-weapon]').touchAction, of('[data-action=depart]').touchAction, of('.about').pointerEvents];
   });
-  assert.deepEqual(styles, ['none', 'none', 'none']);
+  assert.deepEqual(styles, ['pan-y', 'none', 'none']);
 });
 
 test('從暫停進入選武器再返回，戰況不變；重新開始仍用原本的武器', { skip }, async (t) => {
