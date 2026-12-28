@@ -168,3 +168,18 @@ for (const [name, speed] of runs)
     }
     assert.ok(nearest > 0.035, `最近 ${nearest.toFixed(3)}`); // 槍身寬度的一半約 0.026
   });
+
+test('霰彈槍按住連射時，兩發之間一直是生氣的表情；放下槍後恢復', async () => {
+  const hero = createHero(await makeMesh());
+  hero.equip('shotgun');
+  const player = playerAt();
+  for (let i = 0; i < 30; i++) step(hero, player);
+  assert.equal(hero.pose.morphs.angry ?? 0, 0);
+  for (let i = 0; i < 180; i++) {
+    if (i % 60 === 0) hero.kick('R');
+    step(hero, player);
+    assert.equal(hero.pose.morphs.angry, 1, `第 ${i} 格`);
+  }
+  for (let i = 0; i < 90; i++) step(hero, player);
+  assert.equal(hero.pose.morphs.angry ?? 0, 0);
+});

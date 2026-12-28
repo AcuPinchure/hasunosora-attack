@@ -1,6 +1,6 @@
 // 可調整的設定值
 
-// 角色檔收錄的表情：程式用的代號 → PMD 內的名稱
+// 角色檔收錄的表情：程式用的代號 → PMD 內的名稱。有好幾種寫法時列成陣列
 export const MORPHS = {
   blink: 'まばたき',
   happy: '笑い',
@@ -13,6 +13,8 @@ export const MORPHS = {
   angry: '怒り', // 眉毛
   serious: '真面目', // 眉毛
   grin: 'にやり', // 嘴角上揚
+  glare: '睨み', // 瞪眼
+  cross: ['ＸＸ', 'XX'], // 兩眼變成 XX
   mouthA: 'あ',
   mouthO: 'お',
   blush: '頬（広）',

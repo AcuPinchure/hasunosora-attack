@@ -15,8 +15,8 @@ const FACE = {
   title: () => ({ smile: 0.5 }),
   spawn: (t) => ({ surprised: 0.4 * (1 - ease(0.2, 0.5, t)), mouthO: 0.25 * (1 - ease(0.2, 0.5, t)) }),
   cast: () => ({ pout: 0.2, mouthA: 0.35 }),
-  active: (t, firing) => (firing ? { pout: 0.2 } : { smile: 0.4 }),
-  down: (t) => ({ troubled: 0.8, mouthO: 0.4 * (1 - ease(0.8, 1.3, t)), blink: ease(0.4, 0.9, t) }),
+  active: (t, firing) => (firing ? { angry: 1, glare: 0.6, mouthA: 0.3 } : { smile: 0.4 }),
+  down: () => ({ cross: 1, mouthO: 0.4 }),
   cheer: (t) => ({ happy: ease(0.05, 0.3, t), mouthA: 0.5 * ease(0.05, 0.3, t) }),
 };
 
@@ -24,11 +24,11 @@ const FACE = {
 export function faceMorphs({ state, stateTime, firing, hurtTime, clock }) {
   const morphs = FACE[state](stateTime, firing);
   if (state === 'active' && hurtTime < HURT) {
-    const amount = 1 - ease(0.25, HURT, hurtTime);
-    Object.assign(morphs, { troubled: 0.8 * amount, mouthO: 0.6 * amount, smile: 0, pout: 0 });
+    const amount = 1 - ease(0.3, HURT, hurtTime);
+    return { hau: amount, troubled: 0.8 * amount, blink: 0 };
   }
-  const shut = (morphs.blink ?? 0) + (morphs.happy ?? 0);
-  const blink = state === 'cast' ? 0 : blinking(clock) * clamp01(1 - shut);
+  const shut = (morphs.blink ?? 0) + (morphs.happy ?? 0) + (morphs.cross ?? 0);
+  const blink = state === 'cast' || morphs.glare ? 0 : blinking(clock) * clamp01(1 - shut);
   morphs.blink = (morphs.blink ?? 0) + blink;
   if (morphs.smile) morphs.smile *= clamp01(1 - shut - blink); // 微笑會瞇眼，閉眼時要讓開
   return morphs;

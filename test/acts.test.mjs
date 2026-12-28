@@ -102,12 +102,32 @@ test('閉眼的表情加總不超過 1，每個表情都在 0..1', () => {
       for (const firing of [false, true])
         for (let clock = 0; clock < 12; clock += FRAME) {
           const morphs = faceMorphs({ state, stateTime: clock, firing, hurtTime, clock });
-          const shut = ['blink', 'happy', 'hau', 'calm'].reduce((sum, key) => sum + (morphs[key] ?? 0), 0);
+          const shut = ['blink', 'happy', 'hau', 'calm', 'cross'].reduce((sum, key) => sum + (morphs[key] ?? 0), 0);
           assert.ok(shut <= 1 + 1e-9, `${state} ${shut}`);
           assert.ok(Object.values(morphs).every((value) => value >= 0 && value <= 1));
         }
   assert.ok(faceMorphs({ state: 'cheer', stateTime: 1, firing: false, hurtTime: Infinity, clock: 1 }).happy > 0.8);
-  assert.equal(faceMorphs({ state: 'down', stateTime: 1.5, firing: false, hurtTime: Infinity, clock: 1 }).blink, 1);
+});
+
+test('戰鬥中的表情：倒下 😵、受傷 😣、攻擊 😡，受傷優先於攻擊；其他時候照舊', () => {
+  const of = (over) => faceMorphs({ state: 'active', stateTime: 1, firing: false, hurtTime: Infinity, clock: 1, ...over });
+  for (const stateTime of [0, 0.5, 5]) {
+    const { cross, blink, mouthO } = of({ state: 'down', stateTime, hurtTime: 0.01, firing: true });
+    assert.deepEqual([cross, blink], [1, 0]);
+    assert.ok(mouthO > 0 && mouthO < 0.6);
+  }
+  for (const firing of [false, true]) {
+    const { hau, mouthA = 0, mouthO = 0, angry = 0 } = of({ firing, hurtTime: 0.1 });
+    assert.ok(hau > 0.8);
+    assert.deepEqual([mouthA, mouthO, angry], [0, 0, 0]);
+  }
+  for (let clock = 0; clock < 8; clock += 0.05) {
+    const { angry, glare, mouthA, blink } = of({ firing: true, clock });
+    assert.equal(angry, 1);
+    assert.ok(glare > 0 && mouthA > 0 && mouthA < 0.5 && blink === 0);
+  }
+  assert.equal(of({}).smile, 0.4);
+  assert.equal(of({ hurtTime: 0.41 }).hau ?? 0, 0);
 });
 
 // 遊戲鏡頭固定，角色可能朝任何方向，等於由四周以同樣的俯角看

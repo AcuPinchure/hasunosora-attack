@@ -21,7 +21,6 @@ const MOST_TWIST = 1.4; // 瞄準突然反轉時，等骨盆跟上之前上半�
 const CHANGE = 0.14; // 換動作時，由目前的姿勢接過去的秒數
 const STRIKE = 0.035; // 近戰出招要立刻看到
 const HURRY = 0.6; // 站穩後邊跑邊收招時，收招加快多少
-const FIRING = 0.6; // 開火後維持認真表情的秒數
 const HURT = { seconds: 0.25, lean: 0.26, flicker: 0.4, rate: 12 };
 const ACT = { spawn, down, cheer, title };
 
@@ -238,7 +237,7 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       group.rotation.y = step.hips + (pose.turn ?? 0) + (player.spin ?? 0); // spin：發動動畫裡全身的轉圈
       fire(pose, dt);
       flinch(pose, dt);
-      const firing = strike !== null || Math.min(fired.L, fired.R) < FIRING;
+      const firing = strike !== null || Math.min(fired.L, fired.R) < (WEAPONS[weapon].raised ?? FEEL.raisedSeconds) + FEEL.lowerSeconds; // 手放下來之前都是生氣的表情
       pose.morphs = player.face ?? faceMorphs({ state, stateTime: player.stateTime, firing, hurtTime, clock });
       applyPose(mesh, pose);
       if (swap) {

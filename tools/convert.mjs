@@ -175,9 +175,9 @@ function cleanUVs(uvs, warn) {
 function collectMorphs(morphs, sources) {
   const copies = Map.groupBy(sources.keys(), (i) => sources[i]); // 原頂點 → 輸出頂點
   return Object.fromEntries(
-    Object.entries(MORPHS).map(([key, name]) => {
-      const morph = morphs.find((m) => m.name === name);
-      if (!morph) throw new Error(`缺少表情 ${name}`);
+    Object.entries(MORPHS).map(([key, names]) => {
+      const morph = morphs.find(({ name }) => [names].flat().includes(name));
+      if (!morph) throw new Error(`缺少表情 ${names}`);
       const indices = [];
       const offsets = [];
       morph.indices.forEach((vertex, i) => {
