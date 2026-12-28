@@ -103,7 +103,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 :is(.rack, .about) { overflow: hidden auto; overscroll-behavior: contain; box-sizing: border-box; }
 :is(.rack, .about), :is(.rack, .about) * { touch-action: pan-y; }
 .leave, .leave * { touch-action: none; }
-.rack { max-height: 100%; }
+.rack { max-height: calc(100% + 0.7em); padding: 0.35em; margin: -0.35em; } /* 留邊給焦點的外框，才不會被裁掉 */
 .about { max-height: 42vh; max-height: 42dvh; }
 
 /* 選武器：中央是 canvas 上的展示台，只有清單與按鈕接受點擊 */
@@ -115,8 +115,18 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .rack .chosen { background: var(--navy); color: #fff; }
 .about { grid-area: 3 / 2; align-self: end; justify-self: start; padding: 0.5em 1em 0.6em; background: rgb(255 255 255 / 0.88); border: 0.13em solid var(--navy); border-radius: 0.6em; }
 .screen[data-screen='weapons'] .about { pointer-events: none; }
-.about h3 { margin: 0; font-size: 1.25em; }
+.about h3 { margin: 0; font-size: 1.25em; line-height: 1.2; }
+.stats { display: grid; grid-template-columns: auto minmax(3em, 9em); align-items: center; gap: 0.1em 0.8em; line-height: 1.25; }
+.stats .bar { height: 0.7em; box-sizing: border-box; }
+.stats i { background: var(--orange); }
+.about .note { margin-top: 0.15em; color: #b9480f; }
 .leave { grid-area: 3 / 3; align-self: end; display: grid; gap: 0.5em; min-width: 8em; }
+.stats span { white-space: nowrap; }
+/* 直的視窗：說明放在名單下面，才夠寬 */
+@media (max-aspect-ratio: 1/1) {
+  .screen[data-screen='weapons'] .rack { grid-row: 2; }
+  .screen[data-screen='weapons'] .about { grid-column: 1 / 3; }
+}
 [data-screen='weapons'] canvas { cursor: grab; }
 [data-screen='weapons'] canvas:active { cursor: grabbing; }
 

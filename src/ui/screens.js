@@ -1,12 +1,15 @@
 // 標題、選關、設定等選單。每次換畫面或換語言時重新產生內容。
 import { CHARACTER_IDS, COLORS, WEAPON_IDS } from '../config.js';
 import { RESOLUTIONS } from '../save.js';
+import { statsOf } from '../sim/stats.js';
 import { createGuard, onPress } from './press.js';
 import { LANGUAGES } from './strings.js';
 
 const MODEL_URL = 'https://www.deviantart.com/mmdblackcat/art/.%3AMMD-x-Love-Live%3A.-Rummy-Nijigasaki-DOWNLOAD-1003783615';
 const LEVELS = ['3f', '2f', '1f', 'trial']; // 只有試煉已經做好，排在下面一整排
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>';
+
+const NOTED = new Set(['smg', 'rifle', 'saber', 'bat']); // 有特別之處要說明的武器
 
 // 射擊途中會突然跳出來的畫面，先不接受按鈕（毫秒）
 const SUDDEN = { cleared: 500, downed: 500 };
@@ -62,7 +65,8 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
     weapons() {
       const { weapon } = save.data;
       const list = WEAPON_IDS.map((id) => `<button type="button" class="sign ${id === weapon ? 'chosen' : ''}" aria-pressed="${id === weapon}" data-weapon="${id}">${t(`weapon.${id}`)}</button>`);
-      return `<h2>${t('weapons')}</h2><div class="rack">${list.join('')}</div><div class="about" aria-live="polite"><h3>${t(`weapon.${weapon}`)}</h3><p>${t(`weapon.${weapon}.note`)}</p></div><div class="leave">${button('back', 'back')}${button('depart', 'depart', 'primary')}</div>`;
+      const stats = Object.entries(statsOf(weapon)).map(([key, { value, share }]) => `<span>${t(`stat.${key}`)}</span><div class="bar" role="meter" aria-label="${t(`stat.${key}`)}" aria-valuemin="0" aria-valuemax="${Math.round((value / (share || 1)) * 10) / 10}" aria-valuenow="${Math.round(value * 10) / 10}"><i style="width:${share * 100}%"></i></div>`);
+      return `<h2>${t('weapons')}</h2><div class="rack">${list.join('')}</div><div class="about" aria-live="polite"><h3>${t(`weapon.${weapon}`)}</h3><div class="stats">${stats.join('')}</div>${NOTED.has(weapon) ? `<p class="note">${t(`weapon.${weapon}.note`)}</p>` : ''}</div><div class="leave">${button('back', 'back')}${button('depart', 'depart', 'primary')}</div>`;
     },
     settings: () => `<div class="wide"><h2>${t('settings')}</h2><div class="panel settings">
       <span>${t('language')}</span>${choices('language', Object.keys(LANGUAGES), i18n.language, (id) => LANGUAGES[id])}

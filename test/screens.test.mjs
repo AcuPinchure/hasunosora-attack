@@ -182,10 +182,11 @@ for (const [width, height, touch = false] of [[844, 390], [1280, 720], [667, 375
 
 test('選武器：展示的模型、名稱、說明都換掉；重新載入後預選上次的武器', { skip }, async (t) => {
   const { page, errors } = await title(t);
+  await page.evaluate(() => __app.i18n.set('ja'));
   await click(page, 'start');
   await click(page, 'play');
   await click(page, 'choose');
-  const read = () => page.evaluate(() => [__app.preview.weapon, document.querySelector('.about h3').textContent, document.querySelector('.about p').textContent, document.querySelector('[data-weapon][aria-pressed=true]').dataset.weapon]);
+  const read = () => page.evaluate(() => [__app.preview.weapon, document.querySelector('.about h3').textContent, [...document.querySelectorAll('.about [role=meter]')].map((bar) => bar.ariaValueNow).join('/') + (document.querySelector('.about .note')?.textContent ?? ''), document.querySelector('[data-weapon][aria-pressed=true]').dataset.weapon]);
   const seen = [];
   for (const id of ['shotgun', 'smg', 'rifle', 'saber', 'bat', 'pistol', 'saber']) {
     await page.click(`[data-weapon=${id}]`);
@@ -194,6 +195,7 @@ test('選武器：展示的模型、名稱、說明都換掉；重新載入後�
     seen.push(now.join());
   }
   assert.equal(new Set(seen).size, 6);
+  assert.deepEqual(seen.map((text) => text.split(',')[2].replace(/^[\d.]+\/[\d.]+\/[\d.]+\/[\d.]+/, '')), ['', '連続で撃つとオーバーヒート', '三点バースト', '三段攻撃', '三段攻撃', '', '三段攻撃']);
   await click(page, 'depart');
   assert.equal(await screenOf(page), 'playing');
   await page.reload();
