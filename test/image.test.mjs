@@ -2,11 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { CHARACTERS_DIR } from '../tools/convert.mjs';
 import { decodeImage, encodePNG } from '../tools/image.mjs';
 
-const REF = process.env.REF_DIR ?? fileURLToPath(new URL('../ref/', import.meta.url));
-const skip = existsSync(REF) ? false : 'ref/ 不存在';
+const skip = existsSync(CHARACTERS_DIR) ? false : '沒有角色模型';
 
 // 2×2 的 24-bit BMP：由下而上、BGR、每列補到 4 bytes（補位塞垃圾值）
 function buildBMP() {
@@ -86,12 +85,12 @@ test('像素資料不足時拋錯', () => {
   assert.throws(() => decodeImage(buildTGA().subarray(0, 26), 'tga'), /截斷/);
 });
 
-test('ref/ 裡的貼圖全部能解碼', { skip }, () => {
+test('角色的貼圖全部能解碼', { skip }, () => {
   for (const dir of ['D-Hasunosora', 'D-Nijigasaki'])
-    for (const name of readdirSync(join(REF, dir))) {
+    for (const name of readdirSync(join(CHARACTERS_DIR, dir))) {
       const ext = extname(name).toLowerCase();
       if (!['.bmp', '.tga', '.png'].includes(ext)) continue;
-      const img = decodeImage(readFileSync(join(REF, dir, name)), ext);
+      const img = decodeImage(readFileSync(join(CHARACTERS_DIR, dir, name)), ext);
       assert.equal(img.data.length, img.width * img.height * 4, name);
     }
 });

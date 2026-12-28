@@ -4,4 +4,7 @@ dist/
 .wrangler/
 .superpowers/
 # 模型授權不允許未修改再散布，素材與轉檔產物都不進 git
+# ref/ 只供人參考，程式不讀取；game_assets/ 是遊戲的素材，只有說明檔進 git
 ref/
+game_assets/*
+!game_assets/README.md

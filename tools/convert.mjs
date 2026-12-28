@@ -1,5 +1,5 @@
-// 把 ref/ 的 PMD 轉成網頁用的角色檔，輸出到 dist/assets/<代號>.<hash>.bin。能操作的 12 位維持原樣，當殭屍的 10 位轉成精簡版。
-// 用法：npm run convert。ref/ 不在專案裡時，以環境變數 REF_DIR 指定
+// 把 game_assets/models/characters/ 的 PMD 轉成網頁用的角色檔，輸出到 dist/assets/<代號>.<hash>.bin。能操作的 12 位維持原樣，當殭屍的 10 位轉成精簡版。
+// 用法：npm run convert。game_assets/ 不在專案裡時，以環境變數 GAME_ASSETS_DIR 指定
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
@@ -10,7 +10,8 @@ import { decodeImage, encodePNG } from './image.mjs';
 import { parsePMD } from './pmd.mjs';
 import { simplifyCharacter } from './simplify.mjs';
 
-export const REF_DIR = process.env.REF_DIR ?? fileURLToPath(new URL('../ref/', import.meta.url));
+export const GAME_ASSETS_DIR = process.env.GAME_ASSETS_DIR ?? fileURLToPath(new URL('../game_assets/', import.meta.url));
+export const CHARACTERS_DIR = join(GAME_ASSETS_DIR, 'models/characters');
 export const NIJI = Object.entries({
   ayumu: 'Uehara Ayumu', setsuna: 'Yuki Setsuna', ai: 'Miyashita Ai', kasumi: 'Nakasu Kasumi', shizuku: 'Osaka Shizuku', rina: 'Tennoji Rina',
   kanata: 'Konoe Kanata', emma: 'Verde Emma', karin: 'Asaka Karin', shioriko: 'Mifune Shioriko', mia: 'Taylor Mia', lanzhu: 'Zhong Lanzhu',
@@ -37,11 +38,11 @@ const UV_LIMIT = 100;
 const OPAQUE_ALPHA = 0.98;
 
 // 讀進 PMD，整理成 encodeChar 的資料格式
-export function readCharacter(entry, refDir) {
+export function readCharacter(entry, charactersDir) {
   const warnings = [];
   const warn = (message) => warnings.push(`${entry.id}: ${message}`);
   try {
-    const file = join(refDir, entry.file);
+    const file = join(charactersDir, entry.file);
     const pmd = parsePMD(readFileSync(file));
     checkBones(pmd.bones);
     const { textures, materials } = loadTextures(pmd.materials, dirname(file), warn);
@@ -65,8 +66,8 @@ export function readCharacter(entry, refDir) {
   }
 }
 
-export function convertCharacter(entry, refDir) {
-  const { char, warnings } = readCharacter(entry, refDir);
+export function convertCharacter(entry, charactersDir) {
+  const { char, warnings } = readCharacter(entry, charactersDir);
   return { bytes: encodeChar(entry.triangles ? simplifyCharacter(char, entry) : char), warnings };
 }
 
@@ -192,8 +193,8 @@ function collectMorphs(morphs, sources) {
 }
 
 // 轉檔並寫入 outDir/assets/，刪掉同一位角色的舊檔
-export function convert(entry, { refDir = REF_DIR, outDir }) {
-  const { bytes, warnings } = convertCharacter(entry, refDir);
+export function convert(entry, { charactersDir = CHARACTERS_DIR, outDir }) {
+  const { bytes, warnings } = convertCharacter(entry, charactersDir);
   const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
   const dir = join(outDir, 'assets');
   const name = `${entry.id}.${hash}.bin`;

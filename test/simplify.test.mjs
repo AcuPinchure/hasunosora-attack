@@ -4,11 +4,11 @@ import { existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { encodeChar } from '../src/char-format.js';
 import { MORPHS } from '../src/config.js';
-import { HASU, REF_DIR, REQUIRED_BONES, readCharacter } from '../tools/convert.mjs';
+import { CHARACTERS_DIR, HASU, REQUIRED_BONES, readCharacter } from '../tools/convert.mjs';
 import { decodeImage, encodePNG } from '../tools/image.mjs';
 import { simplifyCharacter } from '../tools/simplify.mjs';
 
-const skip = existsSync(REF_DIR) ? false : '沒有 ref/';
+const skip = existsSync(CHARACTERS_DIR) ? false : '沒有角色模型';
 
 // 每個像素顏色都不同的貼圖
 function patchwork(width, height, blue, alpha = 255) {
@@ -122,7 +122,7 @@ const top = (positions) => positions.reduce((high, value, i) => (i % 3 === 1 ? M
 let total = 0;
 for (const entry of HASU)
   test(`${entry.id}：≤ ${entry.triangles} 三角形、≤ 2 組材質、骨頭與 11 種表情齊全、高度差 < 1%`, { skip }, () => {
-    const { char, warnings } = readCharacter(entry, REF_DIR);
+    const { char, warnings } = readCharacter(entry, CHARACTERS_DIR);
     const out = simplifyCharacter(char, entry);
     assert.deepEqual(warnings, []);
     assert.ok(out.indices.length / 3 <= entry.triangles, `${out.indices.length / 3} 個三角形`);

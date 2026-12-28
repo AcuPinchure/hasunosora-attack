@@ -1,10 +1,10 @@
-// 從 ref/fonts/Huninn-Regular.ttf（或 $REF_DIR）取出介面用到的字，做成內附的字型。改動 strings.js 之後執行。
+// 從 game_assets/fonts/Huninn-Regular.ttf（或 $GAME_ASSETS_DIR）取出介面用到的字，做成內附的字型。改動 strings.js 之後執行。
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import subsetFont from 'subset-font';
 import { LANGUAGES, STRINGS } from '../src/ui/strings.js';
-import { REF_DIR } from './convert.mjs';
+import { GAME_ASSETS_DIR } from './convert.mjs';
 
 const ASSETS = fileURLToPath(new URL('../src/assets/', import.meta.url));
 const ascii = String.fromCharCode(...Array.from({ length: 95 }, (_, i) => 32 + i));
@@ -33,7 +33,7 @@ function charactersOf(font) {
   return found;
 }
 
-const source = readFileSync(join(REF_DIR, 'fonts/Huninn-Regular.ttf'));
+const source = readFileSync(join(GAME_ASSETS_DIR, 'fonts/Huninn-Regular.ttf'));
 const chars = [...new Set(ascii + JSON.stringify([STRINGS, LANGUAGES]))].sort().join('');
 const known = charactersOf(source);
 const missing = [...chars].filter((char) => !known.has(char.codePointAt(0)));

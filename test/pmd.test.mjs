@@ -2,13 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { CHARACTERS_DIR } from '../tools/convert.mjs';
 import { parsePMD } from '../tools/pmd.mjs';
 
-const REF = process.env.REF_DIR ?? fileURLToPath(new URL('../ref/', import.meta.url));
 const AYUMU = 'D-Nijigasaki/Uehara Ayumu.pmd';
-const skip = existsSync(REF) ? false : 'ref/ 不存在';
-const load = (file) => parsePMD(readFileSync(join(REF, file)));
+const skip = existsSync(CHARACTERS_DIR) ? false : '沒有角色模型';
+const load = (file) => parsePMD(readFileSync(join(CHARACTERS_DIR, file)));
 
 // Shift_JIS 位元組；Node 只能解碼 Shift_JIS，不能編碼
 const HEAD = [0x93, 0xaa]; // 頭

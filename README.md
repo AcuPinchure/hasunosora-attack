@@ -36,20 +36,15 @@ LoveLive! 粉絲自製的 2.5D 網頁射擊遊戲，用電腦或手機的瀏覽�
 
 需要 Node.js 22 以上。執行測試另外需要 Google Chrome。
 
-1. 從[模型作者的頁面](https://www.deviantart.com/mmdblackcat/art/.%3AMMD-x-Love-Live%3A.-Rummy-Nijigasaki-DOWNLOAD-1003783615)下載模型，解壓縮到 `ref/`。同一位作者的蓮之空模型也要準備。貼圖和 `.pmd` 要放在同一層：
+1. 把角色模型放進 `game_assets/models/characters/`。需要哪些檔案、從哪裡下載，見 [`game_assets/README.md`](game_assets/README.md)。
 
-   ```
-   ref/D-Nijigasaki/Uehara Ayumu.pmd …
-   ref/D-Hasunosora/…（10 位的 .pmd 與貼圖）
-   ```
-
-   模型放在別處時，用環境變數指定，例如 `REF_DIR=/path/to/ref npm run convert`。
+   素材放在別處時，用環境變數指定，例如 `GAME_ASSETS_DIR=/path/to/game_assets npm run convert`。
 
 2. 安裝、轉檔、啟動：
 
    ```sh
    npm install
-   npm run convert   # 11 個模型 → dist/assets/，殭屍會自動精簡，只需要做一次
+   npm run convert   # 22 個模型 → dist/assets/，殭屍會自動精簡，只需要做一次
    npm run dev       # 打包並啟動
    ```
 
@@ -106,9 +101,11 @@ LoveLive! 粉絲自製的 2.5D 網頁射擊遊戲，用電腦或手機的瀏覽�
 | `src/input/` | 鍵盤滑鼠與觸控，輸出相同格式的操作 |
 | `src/ui/` | 選單、戰鬥資訊、三種語言的文字 |
 | `src/flow.js`、`src/app.js` | 畫面之間的流程；把以上各部分接起來 |
+| `game_assets/` | 遊戲的素材：模型、字型、音效。不進 git，只有說明檔例外 |
+| `ref/` | 只供人參考的資料，程式不會讀取。不進 git |
 | `tools/` | 轉檔、打包、字型、開發伺服器、動作總表 |
 
-- 改了 `src/ui/strings.js` 的文字，要執行 `node tools/font.mjs` 更新內附字型。原始字型 [Huninn](https://github.com/google/fonts/tree/main/ofl/huninn) 要先放在 `ref/fonts/Huninn-Regular.ttf`。
+- 改了 `src/ui/strings.js` 的文字，要執行 `node tools/font.mjs` 更新內附字型。原始字型 [Huninn](https://github.com/google/fonts/tree/main/ofl/huninn) 要先放在 `game_assets/fonts/Huninn-Regular.ttf`。
 - `node tools/sheet.mjs run out.png` 會把動作從八個方向畫成一張圖，調整動作時很方便。可用的動作：`run idle spawn hurt down cheer swing zombie`，選項寫在檔案開頭。
 - `npm test` 會先打包再執行所有測試。沒有模型或 Chrome 時，相關的測試會略過並說明原因。
 
@@ -118,7 +115,7 @@ LoveLive! 粉絲自製的 2.5D 網頁射擊遊戲，用電腦或手機的瀏覽�
 
 `dist/` 是純靜態檔案，使用相對路徑，放在任何子目錄都可以執行。
 
-**公開之前，請先詢問模型作者。** 轉檔後的模型會隨網頁一起被下載，而作者的規則不允許重新散布未修改的模型。`ref/` 與 `dist/` 都不進 git，也請不要放到公開的 repository。
+**公開之前，請先詢問模型作者。** 轉檔後的模型會隨網頁一起被下載，而作者的規則不允許重新散布未修改的模型。`game_assets/` 的素材、`ref/` 與 `dist/` 都不進 git，也請不要放到公開的 repository。
 
 ## 授權與來源
 

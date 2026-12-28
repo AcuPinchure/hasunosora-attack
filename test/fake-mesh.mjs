@@ -1,4 +1,4 @@
-// 測試用的假角色：不需要瀏覽器與 ref/ 就能驗證動作
+// 測試用的假角色：不需要瀏覽器與模型就能驗證動作
 import * as THREE from 'three';
 import { MORPHS } from '../src/config.js';
 import { createCharacterMesh } from '../src/render/character.js';
