@@ -258,6 +258,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 @media (max-aspect-ratio: 5/4) {
   .tutorial .card { left: var(--edge-x); top: calc(var(--edge-y) + 5.2em); translate: none; width: min(24em, 100% - 2 * var(--edge-x) - 9em); }
 }
+/* 大招的說明最長：步數移到按鈕旁邊，字稍小 */
+.tutorial[data-step='effect'] .card small { position: absolute; right: 0.9em; bottom: 1.3em; }
+.tutorial[data-step='effect'] .card p { font-size: 0.94em; }
 /* 大招的說明最長，4:3 左右的畫面上方太窄，放到底部按鈕的上面 */
 @media (min-aspect-ratio: 5/4) and (max-aspect-ratio: 3/2) {
   .tutorial[data-step='effect'] .card { left: 50%; top: auto; bottom: calc(var(--edge-y) + 4.95em); translate: -50%; width: 24em; }

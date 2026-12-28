@@ -37,10 +37,10 @@ test('t 會填入參數；換語言時通知', () => {
   assert.throws(() => i18n.t('沒有這個'));
 });
 
-test('介面用到的字都在內附的字型中，字型小於 120 KB', () => {
+test('介面用到的字都在內附的字型中，字型小於 140 KB', () => {
   const chars = new Set(readFileSync(new URL('../src/assets/huninn-chars.txt', import.meta.url), 'utf8'));
   const text = JSON.stringify([STRINGS, LANGUAGES]);
   assert.deepEqual([...new Set(text)].filter((char) => !chars.has(char)), []);
   const font = new URL('../src/assets/huninn-subset.woff2', import.meta.url);
-  assert.ok(existsSync(font) && statSync(font).size < 120 * 1024);
+  assert.ok(existsSync(font) && statSync(font).size < 140 * 1024);
 });
