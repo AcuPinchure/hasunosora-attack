@@ -30,7 +30,7 @@ test('選定：一格很長也只完成一次；reset 就取消', () => {
   assert.deepEqual([confirm.active, confirm.angle, confirm.update(3)], [false, 0, false]);
 });
 
-test('選角色的表情：平常睜著眼微笑並會眨眼，選定後笑開', () => {
+test('選角色的表情：平常睜著眼、閉著嘴並會眨眼，選定後笑開', () => {
   const all = Array.from({ length: 800 }, (_, i) => showMorphs(i / 100, false));
   assert.ok(all.every(({ smile, blink, happy = 0, mouthA = 0 }) => smile + blink <= 1 + 1e-9 && !happy && !mouthA));
   assert.ok(all.some(({ blink }) => blink > 0.9) && all.filter(({ blink }) => blink === 0).length > 600);

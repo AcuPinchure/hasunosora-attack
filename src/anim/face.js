@@ -12,7 +12,7 @@ function blinking(t, seed = 7) {
 }
 
 const FACE = {
-  title: () => ({ smile: 0.5 }),
+  title: () => ({ smile: 0.25, grin: 1 }), // 嘴角上揚
   spawn: (t) => ({ surprised: 0.4 * (1 - ease(0.2, 0.5, t)), mouthO: 0.25 * (1 - ease(0.2, 0.5, t)) }),
   cast: () => ({ pout: 0.2, mouthA: 0.35 }),
   active: (t, firing) => (firing ? { angry: 1, glare: 0.6, mouthA: 0.3 } : { smile: 0.4 }),
@@ -34,11 +34,11 @@ export function faceMorphs({ state, stateTime, firing, hurtTime, clock }) {
   return morphs;
 }
 
-// 選角色的展示台：微笑；done 為選定之後，笑瞇了眼
+// 選角色的展示台：平常的表情；done 為選定之後，笑瞇了眼
 export function showMorphs(clock, done) {
   if (done) return { happy: 1, mouthA: 0.75, grin: 0.5, blink: 0 };
   const blink = blinking(clock);
-  return { smile: 0.25 * (1 - blink), grin: 1, blink };
+  return { smile: 0.5 * (1 - blink), blink };
 }
 
 // 殭屍只有姿勢像殭屍，表情和平常一樣：放空、眨眼，攻擊張嘴，中彈驚訝，死亡閉眼
