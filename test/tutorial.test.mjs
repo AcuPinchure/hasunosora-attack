@@ -45,7 +45,7 @@ function lesson(weapon = 'pistol') {
 
 test('移動：走滿 2 單位才算，達成後半秒才換到下一步', () => {
   const { tutorial, go } = lesson();
-  assert.deepEqual([tutorial.step, tutorial.index, tutorial.count], ['move', 0, 6]);
+  assert.deepEqual([tutorial.step, tutorial.index, tutorial.count], ['move', 0, 7]);
   go(5);
   go(0.5, { move: { x: 1, z: 0 } }); // 約 1.4 單位
   tutorial.next(); // 要實際做到，不能按過去
@@ -109,9 +109,11 @@ test('說明的步驟按下一步；大招要真的放一次；最後一步結�
   go(0.4);
   assert.equal(tutorial.met, false, '還在施放');
   go(1.2);
+  assert.deepEqual([tutorial.step, tutorial.reading], ['effect', true]);
+  tutorial.next();
   assert.equal(tutorial.step, 'weapon');
   tutorial.next();
-  assert.deepEqual([tutorial.step, tutorial.index, tutorial.finished], ['pause', 5, false]);
+  assert.deepEqual([tutorial.step, tutorial.index, tutorial.finished], ['pause', 6, false]);
   tutorial.next();
   assert.equal(tutorial.finished, true);
   tutorial.next();

@@ -236,6 +236,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .check:focus-visible { outline: 0.18em solid var(--pink); }
 .settings .check { grid-column: span 2; justify-self: start; padding: 0; }
 
+/* 進入地圖前的淡出 */
+.shade { position: fixed; inset: 0; background: #000; pointer-events: none; }
+
 /* 操作教學：遮罩用標題文字的深藍 */
 .tutorial { position: absolute; inset: 0; pointer-events: none; }
 .tutorial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -253,6 +256,10 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 /* 接近方形或直向的視窗：上面放不下，移到血條下面、武器輪廓左邊 */
 @media (max-aspect-ratio: 5/4) {
   .tutorial .card { left: var(--edge-x); top: calc(var(--edge-y) + 5.2em); translate: none; width: min(24em, 100% - 2 * var(--edge-x) - 9em); }
+}
+/* 大招的說明最長，4:3 左右的畫面上方太窄，放到底部按鈕的上面 */
+@media (min-aspect-ratio: 5/4) and (max-aspect-ratio: 3/2) {
+  .tutorial[data-step='effect'] .card { left: 50%; top: auto; bottom: calc(var(--edge-y) + 4.95em); translate: -50%; width: 24em; }
 }
 /* 窄的手機：放在左搖桿與 ★ 之間 */
 @media (max-width: 660px) {

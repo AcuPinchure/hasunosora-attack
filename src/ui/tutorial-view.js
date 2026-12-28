@@ -53,13 +53,15 @@ export function createTutorialView(root, { i18n, onNext, onSkip, onCheck }) {
       check(true);
     },
     // rects 為要挖空的範圍 { x, y, width, height, round }，每格都可以不同
-    show({ step, index, count: total, met, reading }, { mode, weapon }, rects) {
-      const key = [i18n.language, step, met, mode, weapon].join();
+    show({ step, index, count: total, met, reading }, { mode, weapon, character }, rects) {
+      const key = [i18n.language, step, met, mode, weapon, character].join();
       if (key !== shown) {
         shown = key;
         const kind = { mode, weapon: waiting(weapon) }[TEXT[step]];
+        element.dataset.step = step;
         count.textContent = `${index + 1} / ${total}`;
-        text.textContent = i18n.t(`tutorial.${step}${kind ? `.${kind}` : ''}`);
+        // 大招的說明和選角色時相同
+        text.textContent = i18n.t(step === 'effect' ? `power.${character}.note` : `tutorial.${step}${kind ? `.${kind}` : ''}`);
         next.textContent = i18n.t(index === total - 1 ? 'tutorial.start' : 'tutorial.next');
         next.hidden = !reading;
         skip.textContent = i18n.t('tutorial.skip');
@@ -68,7 +70,7 @@ export function createTutorialView(root, { i18n, onNext, onSkip, onCheck }) {
       }
       holes.forEach((hole, i) => {
         const { x = 0, y = 0, width = 0, height = 0, round = 0 } = rects[i] ?? {};
-        for (const [name, value] of Object.entries({ x, y, width, height, rx: round })) hole.setAttribute(name, value.toFixed(1));
+        for (const [key, value] of Object.entries({ x, y, width, height, rx: round })) hole.setAttribute(key, value.toFixed(1));
       });
       element.hidden = false;
     },

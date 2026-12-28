@@ -25,11 +25,13 @@ export async function openPage({ path = '', width = 1280, height = 720, scale = 
     await server.close();
   };
   try {
-    browser = await puppeteer.launch({
+    const options = {
       executablePath: await chromePath(),
       args: ['--enable-unsafe-swiftshader'], // 沒有顯示卡可用時改用軟體繪圖
       defaultViewport: { width, height, deviceScaleFactor: scale, isMobile: touch, hasTouch: touch },
-    });
+    };
+    // 連續開關很多次時，Chrome 偶爾一啟動就結束，再試一次
+    browser = await puppeteer.launch(options).catch(() => puppeteer.launch(options));
     const page = await browser.newPage();
     page.on('pageerror', (error) => errors.push(String(error)));
     page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));

@@ -2,8 +2,8 @@
 import { WEAPONS } from './config.js';
 import { wrap } from './math.js';
 
-const STEPS = ['move', 'aim', 'health', 'power', 'weapon', 'pause'];
-const READING = new Set(['health', 'weapon', 'pause']); // 只有說明，按下一步就過
+const STEPS = ['move', 'aim', 'health', 'power', 'effect', 'weapon', 'pause'];
+const READING = new Set(['health', 'effect', 'weapon', 'pause']); // 只有說明，按下一步就過
 const WALK = 2; // 要走多遠
 const TURN = Math.PI / 4; // 瞄準的方向總共要轉多少
 const ATTACKS = 3;

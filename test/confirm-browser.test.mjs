@@ -11,7 +11,7 @@ test('選角色、選武器：轉一圈後才換頁；其間連點、拖曳與 E
     __app.flow.onChange(({ screen }) => window.__went.push([screen, performance.now()]));
   });
   assert.equal(await page.evaluate(() => __app.showcase.confirming), false);
-  for (const [action, view, next] of [['choose', 'showcase', 'weapons'], ['depart', 'preview', 'playing']]) {
+  for (const [action, view, next, seconds] of [['choose', 'showcase', 'weapons', 1.5], ['depart', 'preview', 'playing', 4.5]]) {
     const { x, y } = await page.$eval(`[data-action=${action}]`, (button) => { const box = button.getBoundingClientRect(); return { x: box.x + 20, y: box.y + 10 }; });
     await page.evaluate(() => { window.__went = []; addEventListener('pointerdown', () => (window.__at ??= performance.now()), true); window.__at = undefined; });
     await page.mouse.click(x, y);
@@ -19,14 +19,21 @@ test('選角色、選武器：轉一圈後才換頁；其間連點、拖曳與 E
     await page.keyboard.press('Escape');
     await page.keyboard.press('Enter');
     assert.equal(await page.evaluate((name) => __app[name].confirming, view), true);
+    if (action === 'depart') {
+      const shade = () => page.$eval('.shade', ({ style }) => Number(style.opacity));
+      await page.waitForFunction(() => document.querySelector('.shade').style.opacity === '1');
+      assert.equal(await screenOf(page), 'weapons', '全黑之後才進入地圖');
+      assert.equal(await shade(), 1);
+    }
     await page.waitForFunction((name) => __app.flow.screen === name, {}, next);
     const [went, at] = await page.evaluate(() => [window.__went, window.__at]);
     assert.equal(went.length, 1, JSON.stringify(went));
     const took = went[0][1] - at;
-    assert.ok(took > 850 && took < 1500, `${took}`); // 按下的那一格最多多算 0.1 秒
+    assert.ok(took > seconds * 1000 - 150 && took < seconds * 1000 + 500, `${took}`); // 按下的那一格最多多算 0.1 秒
   }
   await pause(100);
   assert.equal(await screenOf(page), 'playing');
+  assert.equal(await page.$eval('.shade', ({ style }) => Number(style.opacity)), 0);
   assert.equal(await page.$eval('.screen', ({ inert }) => inert), false);
   assert.deepEqual(errors, []);
 });
@@ -39,6 +46,7 @@ test('出擊的動畫途中 WebGL 中斷：留在原頁，恢復後可以再出�
   await page.waitForFunction(() => document.documentElement.classList.contains('lost'));
   await page.waitForFunction(() => !__app.preview.confirming);
   assert.equal(await screenOf(page), 'weapons');
+  assert.equal(await page.$eval('.shade', ({ style }) => Number(style.opacity)), 0);
   await page.evaluate(() => window.__lose.restoreContext());
   await page.waitForFunction(() => !document.documentElement.classList.contains('lost'));
   await page.click('[data-action=depart]');

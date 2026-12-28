@@ -78,7 +78,7 @@ export function createPreview(renderer) {
   let weapon = null;
   let scale = NORMAL;
   let rest = 0; // 還要停多久才自轉
-  const confirm = createConfirm();
+  const confirm = createConfirm({ fade: 2, dark: 1 }); // 進入地圖前淡出
   const start = new THREE.Quaternion(); // 選定時的角度
 
   function reset() {
@@ -145,6 +145,9 @@ export function createPreview(renderer) {
     confirm() {
       start.copy(pivot.quaternion);
       confirm.start();
+    },
+    get shade() {
+      return confirm.shade;
     },
     get confirming() {
       return confirm.active;

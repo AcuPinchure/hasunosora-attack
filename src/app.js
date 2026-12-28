@@ -142,12 +142,18 @@ export function createApp({ canvas, ui, tools = false }) {
   }
   function unlock() {
     picked = null;
+    darken(0);
     screens.lock(false);
     orbit.enabled = flow.screen === 'weapons' || flow.screen === 'characters';
   }
+  const shade = document.createElement('div'); // 進入地圖前的淡出
+  shade.className = 'shade';
+  const darken = (amount) => (shade.style.opacity = amount);
+  darken(0);
   const fullscreen = createFullscreen();
   let picture = '';
   const screens = createScreens(ui, { i18n, save, send: press, onSetting: applySetting, fullscreen, thumbnail: () => picture });
+  ui.append(shade);
 
   let stage;
   try {
@@ -496,13 +502,14 @@ export function createApp({ canvas, ui, tools = false }) {
     aim: { desktop: [body], touch: [body, stick('aim')] },
     health: { desktop: [around('.hp')], touch: [around('.hp')] },
     power: { desktop: [around('.charge')], touch: [around('.charge .sp'), around('.super', 40)] },
+    effect: { desktop: [], touch: [] }, // 說明大招的效果，沒有特定的位置
     weapon: { desktop: [around('.gauge')], touch: [around('.gauge')] },
     pause: { desktop: [around('.tools [data-action=pause]')], touch: [around('.tools [data-action=pause]')] },
   };
   function showTutorial() {
     const { state, cast } = game?.player ?? {};
     if (!tutorial || flow.screen !== 'playing' || state !== 'active' || cast || cutin?.active) return lesson.hide();
-    lesson.show(tutorial, { mode: input.mode, weapon }, SHOWN[tutorial.step][input.mode].map((find) => find()));
+    lesson.show(tutorial, { mode: input.mode, weapon, character }, SHOWN[tutorial.step][input.mode].map((find) => find()));
   }
 
   const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof', 'charged', 'stage', 'slashes']);
@@ -607,7 +614,9 @@ export function createApp({ canvas, ui, tools = false }) {
     const dt = last === null ? 0 : Math.min(MAX_FRAME, (now - last) / 1000);
     last = now;
     if (flow.screen === 'weapons') {
-      finishPick(preview.update(dt));
+      const done = preview.update(dt);
+      darken(preview.shade);
+      finishPick(done);
       if (flow.screen === 'weapons') preview.render(); // 換頁後展示的東西已經收掉，不再畫
       return;
     }
