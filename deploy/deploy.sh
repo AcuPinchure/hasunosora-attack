@@ -3,17 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 host=$1 dir=$2
-npm run build >/dev/null
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/site/assets"
-cp -R dist/debug "$work/site/"
-cp dist/index.html dist/main.js dist/style.css "$work/site/"
-# dist 會留著舊版的檔案，只帶這一版用到的
-for file in dist/assets/*; do
-  name=$(basename "$file")
-  if [ "$name" = OFL.txt ] || grep -qF "$name" dist/main.js dist/style.css dist/index.html; then cp "$file" "$work/site/assets/"; fi
-done
+deploy/pack.sh "$work/site"
 find "$work/site" -type f ! -name '*.woff2' -exec gzip -9 -k -n {} +
 cp deploy/compose.yaml deploy/nginx.conf "$work/"
 chmod -R a+rX "$work"

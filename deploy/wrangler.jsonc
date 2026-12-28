@@ -1,0 +1,9 @@
+{
+  // 全部是靜態檔案，沒有 Worker 程式。檔案的資料夾由 cloudflare.sh 指定
+  "name": "hasunosora-attack",
+  "compatibility_date": "2026-12-28",
+  "workers_dev": true,
+  "preview_urls": false,
+  // /debug/cutin 直接開啟，不轉址到結尾有斜線的網址
+  "assets": { "html_handling": "drop-trailing-slash" }
+}

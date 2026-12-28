@@ -1,0 +1,13 @@
+# 只給朋友試玩，不讓搜尋引擎收錄。其他檔案用預設的快取：每次都確認有沒有新版
+/*
+  X-Robots-Tag: noindex, nofollow
+  X-Content-Type-Options: nosniff
+
+# 檔名含雜湊，內容一變檔名就會變
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 角色檔：Cloudflare 只自動壓縮特定的類型，預設的 application/octet-stream 不壓縮，下載量會變成將近三倍
+/assets/*.bin
+  ! Content-Type
+  Content-Type: application/x-protobuf

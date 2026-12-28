@@ -68,7 +68,9 @@ LoveLive! 粉絲自製的 2.5D 網頁射擊遊戲，用電腦或手機的瀏覽�
 
 ## 部署試玩版
 
-`deploy/deploy.sh 使用者@主機 遠端資料夾`：打包後上傳，用 Docker 的 nginx 開在 5757。更新時再執行一次即可。
+`deploy/cloudflare.sh`：打包後上傳到 Cloudflare Workers，更新時再執行一次即可。第一次要先 `npx wrangler login`。加上 `dev` 只在本機模擬，不上傳；新版有問題時用 `npx wrangler rollback --name hasunosora-attack` 退回上一版。
+
+也可以放在自己的伺服器：`deploy/deploy.sh 使用者@主機 遠端資料夾`，用 Docker 的 nginx 開在 5757。
 
 `/debug/` 底下的開發工具也會一起部署。
 
