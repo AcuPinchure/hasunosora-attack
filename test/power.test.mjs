@@ -199,7 +199,7 @@ describe('12 招', () => {
     assert.equal(died(cast(game, 0.9)), 2);
   });
 
-  test('璃奈：7 秒內雙手機槍各每秒 15 發，傷害和衝鋒槍相同，不過熱也不集氣；結束後換回原本的武器', () => {
+  test('璃奈：7 秒內雙手機槍各每秒 15 發，不過熱也不集氣；結束後換回原本的武器', () => {
     const game = playing('rina', [], { weapon: 'bat' });
     cast(game, POWERS.rina.from + 0.05);
     assert.equal(game.held, 'minigun');
@@ -216,23 +216,23 @@ describe('12 招', () => {
     assert.equal(game.charge, 0);
   });
 
-  test('璃奈：每一發在 15 度的範圍內隨機散開', () => {
+  test('璃奈：每一發在 30 度的範圍內隨機散開', () => {
     const game = playing('rina', []);
     cast(game, 0.62);
     const headings = new Map();
     run(game, 3, () => (game.bullets.forEach(({ id, heading }) => headings.set(id, heading)), { aim: 0, auto: true }));
     const degrees = [...headings.values()].map((heading) => (heading * 180) / Math.PI);
-    assert.ok(degrees.length > 60 && degrees.every((one) => Math.abs(one) <= 7.5 + 1e-9));
-    assert.ok(Math.max(...degrees) > 5.25 && Math.min(...degrees) < -5.25);
+    assert.ok(degrees.length > 60 && degrees.every((one) => Math.abs(one) <= 15 + 1e-9));
+    assert.ok(Math.max(...degrees) > 10.5 && Math.min(...degrees) < -10.5);
   });
 
-  test('璃奈：機槍一發 34；邊走邊打，打倒的算數', () => {
+  test('璃奈：機槍一發 100，打中一次就倒；邊走邊打，打倒的算數', () => {
     const game = playing('rina', [[0, 4]]);
     cast(game, 0.62);
     const [zombie] = game.zombies;
     const events = [];
     while (!events.some(({ type }) => type === 'hit')) events.push(...run(game, FRAME, { aim: 0, auto: true }));
-    assert.equal(zombie.hp, 100 - WEAPONS.smg.damage);
+    assert.equal(zombie.hp, 0);
     run(game, 0.5, { aim: 0, auto: true, move: { x: 1, z: 0 } });
     assert.ok(game.player.x > 0.5);
     assert.equal(game.progress.done, 1);

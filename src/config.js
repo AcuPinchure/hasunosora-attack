@@ -62,8 +62,8 @@ export const WEAPONS = {
   shotgun: { kind: 'cone', rate: 1, arcDeg: 45, bands: [[2.5, 100], [4.5, 50]], muzzleAhead: 0.63, raised: 1.25, feel: { shake: 0.12, flash: 1.9, stop: 0.07, tracer: 0.7, shell: 1.8, recoil: { back: 0.085, rise: 0.45, seconds: 0.28 } } }, // bands 為 [多近以內, 傷害]
   smg: { kind: 'gun', rate: 10, damage: 34, heat: { limit: 3.125, cooling: 1.25 }, muzzleAhead: 0.5, feel: { shake: 0.02, flash: 0.85, stop: 0.02, tracer: 1.19, shell: 0.85, recoil: { back: 0.022, rise: 0.05, seconds: 0.08 } } }, // 連射幾秒過熱；不射時每秒冷卻幾秒份的熱度
   rifle: { kind: 'gun', rate: 9.6, damage: 50, burst: 3, rest: 0.5, muzzleAhead: 0.66, feel: { shake: 0.045, flash: 1.25, stop: 0.045, tracer: 2.38, shell: 1.25, recoil: { back: 0.04, rise: 0.1, seconds: 0.1 } } }, // 三連發，打完停 rest 秒
-  // 璃奈大招專用的雙手機槍：左右輪流，各每秒 15 發，傷害和衝鋒槍相同。spread 為隨機散開的總角度（度）
-  minigun: { kind: 'gun', rate: 30, damage: 34, spread: 15, hands: ['L', 'R'], muzzleAhead: 0.62, feel: { shake: 0.012, flash: 0.9, stop: 0.01, tracer: 1.4, shell: 0.85, recoil: { back: 0, rise: 0.05, seconds: 0.06 } } },
+  // 璃奈大招專用的雙手機槍：左右輪流，各每秒 15 發，打中一次就倒。spread 為隨機散開的總角度（度）
+  minigun: { kind: 'gun', rate: 30, damage: 100, spread: 30, hands: ['L', 'R'], muzzleAhead: 0.62, feel: { shake: 0.012, flash: 0.9, stop: 0.01, tracer: 1.4, shell: 0.85, recoil: { back: 0, rise: 0.05, seconds: 0.06 } } },
   // 近戰三擊。hitAt 為按下後幾秒命中（到 until 為止都算），reach 為距離；knock 為擊退、launch 為打飛的距離
   saber: {
     kind: 'melee',
