@@ -2,7 +2,8 @@
 //
 // view 給畫面讀取：{ id, time, x, z, heading } 與各招自己的內容：
 //   front  衝擊波或光束目前到多遠（步夢、雪菜、雫）
-//   hearts [{ id, x, z, heading, age }]（愛）　armed 正在用巨大球棒（米雅），揮擊由 game.js 處理
+//   hearts [{ id, x, z, heading, age }]（愛）　armed 正在用大招的武器（璃奈、米雅），攻擊由 game.js 處理
+//   decoy { x, z, heading } 引開殭屍的分身（果林）
 //   landing { x, z }（霞）　left 持續效果剩下的秒數，還沒開始為 null
 import { PLAYER, POWERS } from '../config.js';
 import { wrap } from '../math.js';
@@ -12,7 +13,7 @@ const RAD = Math.PI / 180;
 const headingTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-// world：{ player, arena, zombies, strike(zombie, blow), emit }
+// world：{ player, arena, zombies, strike(zombie, blow), sleep(zombie), emit }
 export function createPower(id, world) {
   const spec = POWERS[id];
   const { player, zombies, emit } = world;
@@ -164,32 +165,19 @@ const RULES = {
     };
   },
 
-  rina: ({ spec, zombies, ...world }) =>
-    lasting({ spec, ...world }, {
-      begin() {
-        for (const zombie of zombies.living()) if (apart(zombie, world.view) <= spec.reach) zombie.linked = true;
-      },
-    }),
+  rina: (world) => lasting(world, {
+    begin: () => (world.view.armed = true),
+    end: () => (world.view.armed = false),
+  }),
 
-  kanata: ({ spec, zombies, strike, emit, ...world }) =>
-    lasting({ spec, ...world }, {
-      begin() {
-        for (const zombie of zombies.living()) {
-          if (apart(zombie, world.view) > spec.reach) continue;
-          zombies.hold(zombie, 'sleep', spec.seconds + 1); // 由 end 結束
-          zombie.frail = spec.frail;
-        }
-      },
-      end() {
-        for (const zombie of zombies.living()) {
-          if (zombie.hold?.kind !== 'sleep') continue;
-          zombie.hold = null;
-          zombie.frail = 1;
-          emit('pop', { x: zombie.x, z: zombie.z });
-          strike(zombie, { damage: spec.damage });
-        }
-      },
-    }),
+  kanata({ spec, view, zombies, sleep, passing, release }) {
+    return (dt, before) => {
+      if (!passing(spec.from, before)) return view.time < spec.from;
+      release();
+      for (const zombie of zombies.living()) if (apart(zombie, view) <= spec.reach) sleep(zombie);
+      return false;
+    };
+  },
 
   emma({ spec, player, zombies, strike, ...world }) {
     let wait = spec.tick;
@@ -208,30 +196,17 @@ const RULES = {
     });
   },
 
-  karin({ spec, zombies, strike, emit, ...world }) {
-    const { view } = world;
-    const on = (zombie) => {
-      const { along, across } = placeIn(view, zombie);
-      return along >= -0.2 && along <= spec.length && Math.abs(across) <= spec.width / 2;
-    };
-    const freeze = () => {
-      for (const zombie of zombies.living()) {
-        if (zombie.hold?.kind === 'freeze' || !on(zombie)) continue;
-        zombies.hold(zombie, 'freeze', view.left + 1); // 由 end 結束
-        zombie.frail = spec.frail;
-      }
-    };
-    return lasting({ spec, ...world }, {
-      begin: freeze,
-      during: freeze,
+  karin({ spec, view, arena, zombies, strike, emit, ...world }) {
+    return lasting({ spec, view, ...world }, {
+      begin() {
+        const at = arena.confine(view.x + Math.sin(view.heading) * spec.ahead, view.z + Math.cos(view.heading) * spec.ahead, PLAYER.radius);
+        view.decoy = { ...at, heading: view.heading };
+      },
       end() {
-        emit('slashes', { x: view.x, z: view.z, heading: view.heading });
-        for (const zombie of zombies.living()) {
-          if (zombie.hold?.kind !== 'freeze') continue;
-          zombie.hold = null;
-          zombie.frail = 1;
-          strike(zombie, { damage: spec.damage, heading: view.heading });
-        }
+        const { decoy } = view;
+        view.decoy = null;
+        emit('burst', { x: decoy.x, z: decoy.z });
+        for (const zombie of zombies.living()) if (apart(zombie, decoy) <= spec.blast) strike(zombie, { damage: spec.damage, heading: headingTo(decoy, zombie), launch: spec.launch });
       },
     });
   },

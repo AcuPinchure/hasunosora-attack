@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { COLORS, WEAPON_IDS } from '../config.js';
 import { createOrbitInput, createPreview } from '../render/preview.js';
+import { createSet } from '../render/set.js';
 import { STRINGS } from '../ui/strings.js';
 
 const text = STRINGS['zh-Hant'];
@@ -19,7 +20,10 @@ function start(target) {
   const renderer = new THREE.WebGLRenderer({ canvas: target, antialias: true, preserveDrawingBuffer: target !== canvas });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  return { renderer, preview: createPreview(renderer) };
+  const set = createSet(renderer);
+  set.go('weapons');
+  const preview = createPreview(set);
+  return { renderer, preview, render: () => set.render(preview.scale) };
 }
 const main = start(canvas);
 createOrbitInput(canvas, main.preview).enabled = true;
@@ -36,7 +40,7 @@ function show() {
   if (state.all)
     all.innerHTML = WEAPON_IDS.map((id) => {
       small.preview.show(id, color);
-      small.preview.render();
+      small.render();
       return `<figure><img src="${small.renderer.domElement.toDataURL()}" alt=""><figcaption>${text[`weapon.${id}`]}</figcaption></figure>`;
     }).join('');
   for (const button of document.querySelectorAll('button'))
@@ -61,5 +65,5 @@ let last = performance.now();
 main.renderer.setAnimationLoop((now) => {
   main.preview.update(Math.min(0.1, (now - last) / 1000));
   last = now;
-  if (!state.all) main.preview.render();
+  if (!state.all) main.render();
 });

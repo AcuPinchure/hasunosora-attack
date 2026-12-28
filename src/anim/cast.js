@@ -43,6 +43,8 @@ const KEYS = {
   emma: [[0.32, { l: CHEST, lean: 0.06, head: 0.1 }], [0.48, { l: [-0.55, 0, 0.62, 0, 0], lean: -0.1, head: -0.22 }], [0.7, { l: [-0.5, 0, 0.75, 0, 0] }]],
   // 叉著腰，一手由上往前指
   karin: [[0.3, { l: HIP, r: [-0.3, 0, 1.4, 0, 0], twist: 0.16, tilt: -0.1, head: -0.08 }], [0.44, { r: FRONT, twist: 0.12, step: 0.08 }], [0.66, {}]],
+  // 果林的分身：一手叉腰、一手扶在腦後，扭著腰站定
+  decoy: [[0.2, { l: HIP, r: [-0.35, 0, 1.25, -2.1, 0], twist: 0.18, tilt: 0.14, head: -0.06, step: 0.06 }], [1, {}]],
   // 展開扇子旋轉，最後高舉定格
   shioriko: [[dance - 0.02, { l: [0, 0, 0.3, 0, 0], r: [-0.5, 0, 0.75, 0, 0], squat: 0.03 }], [dance + 1, { l: [0, 0, 0.6, 0, 0], r: [0, 0, 0.45, 0, 0], turn: 2 * PI }], [finale - 0.06, { l: [-0.4, 0, 0.1, 0, 0], r: [-0.5, 0, 0.9, 0, 0], turn: 4 * PI, squat: 0.06, lean: 0.12 }], [finale + 0.05, { l: [0, 0, 0.2, 0, 0], r: [-0.2, 0, 1.45, 0, 0], squat: 0, lean: -0.08, head: -0.12 }], [finale + 0.12, {}]],
   // 蹲下握住球棒，單手高高舉起，像在預告全壘打
@@ -59,7 +61,7 @@ const TRACKS = Object.fromEntries(
   Object.entries(KEYS).map(([id, keys]) => {
     let last = { ...REST, r: DOWN };
     const full = keys.map(([at, key]) => [at, (last = { ...last, ...key, r: key.r ?? (key.l && !key.r ? key.l : last.r) })]);
-    return [id, [[0, { ...REST, r: DOWN }], ...full, [POWERS[id].cast, { ...REST, r: DOWN, turn: Math.round(last.turn / (2 * PI)) * 2 * PI }]]];
+    return [id, [[0, { ...REST, r: DOWN }], ...full, [POWERS[id]?.cast ?? 1e6, { ...REST, r: DOWN, turn: Math.round(last.turn / (2 * PI)) * 2 * PI }]]];
   }),
 );
 

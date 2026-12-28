@@ -5,7 +5,7 @@ import { statsOf } from '../src/sim/stats.js';
 
 const EXPECTED = {
   damage: [34, 100, 34, 50, 100, 50],
-  rate: [240, 60, 342, 254, 60, 60],
+  rate: [232, 60, 342, 254, 60, 60],
   knock: [0, 0, 0, 0, 0, 3],
   reach: [8, 4.5, 8, 8, 1.6, 2.1],
 };

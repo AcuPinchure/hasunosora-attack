@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { showMorphs } from '../src/anim/face.js';
 import { createConfirm } from '../src/render/confirm.js';
 
-test('選定：0.5 秒轉一圈，再停 1 秒，完成只回報一次', () => {
+test('選定：0.5 秒轉一圈，再停 0.5 秒，完成只回報一次', () => {
   const confirm = createConfirm();
   assert.equal(confirm.update(5), false, '還沒開始');
   confirm.start();
@@ -12,28 +12,28 @@ test('選定：0.5 秒轉一圈，再停 1 秒，完成只回報一次', () => {
   assert.ok(Math.abs(confirm.angle - Math.PI) < 1e-6);
   assert.equal(confirm.update(0.25), false);
   assert.ok(Math.abs(confirm.angle - 2 * Math.PI) < 1e-6);
-  assert.equal(confirm.update(0.99), false);
+  assert.equal(confirm.update(0.49), false);
   assert.equal(confirm.active, true);
   assert.equal(confirm.update(0.02), true);
   assert.equal(confirm.active, false);
   assert.equal(confirm.update(1), false);
 });
 
-test('出發：停住之後 2 秒淡出、1 秒全黑才完成；取消就不黑', () => {
-  const confirm = createConfirm({ fade: 2, dark: 1 });
+test('出發：轉完立刻淡出 1 秒、全黑 0.5 秒才完成；取消就不黑', () => {
+  const confirm = createConfirm({ hold: 0, fade: 1, dark: 0.5 });
   confirm.start();
-  confirm.update(1.5);
+  confirm.update(0.5);
   assert.equal(confirm.shade, 0);
-  confirm.update(1);
+  confirm.update(0.5);
   assert.ok(Math.abs(confirm.shade - 0.5) < 1e-6);
-  confirm.update(1);
+  confirm.update(0.5);
   assert.equal(confirm.shade, 1);
-  assert.equal(confirm.update(0.98), false);
+  assert.equal(confirm.update(0.48), false);
   assert.equal(confirm.shade, 1);
   assert.equal(confirm.update(0.03), true);
   assert.equal(confirm.shade, 0);
   confirm.start();
-  confirm.update(3);
+  confirm.update(1.6);
   confirm.reset();
   assert.equal(confirm.shade, 0);
 });

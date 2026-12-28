@@ -1,11 +1,11 @@
-// 12 招的特效。每一招是 (kit) → { update(dt, now), on(event, now) }：
+// 12 招的特效。每一招是 (kit, { camera, mesh }) → { update(dt, now), on(event, now) }：
 //   now 為 { view, hero, player, zombies }；view 是規則中的大招（power.js），結束後為 null，特效自己淡出。
 import * as THREE from 'three';
 import { ARENA, POWERS } from '../../config.js';
 import { clamp01, lerp } from '../../math.js';
 import { ease } from '../../anim/motion.js';
 import { createWeaponModel } from '../weapons.js';
-import { FAT } from '../../anim/hero.js';
+import { FAT, createHero } from '../../anim/hero.js';
 import { CARRY } from '../../anim/hold.js';
 import { ARC, createShocks, diskGeometry, wallGeometry } from './kit.js';
 import { board, bun, fan, goat, hammer, heart, wings } from './props.js';
@@ -76,41 +76,6 @@ function createWall(kit, { height, colors, arc = Math.PI }) {
       wall.scale.set(reach, Math.max(0.01, tall), reach);
       floor.scale.setScalar(Math.max(0.01, reach));
       wall.material.uniforms.show.value = floor.material.uniforms.show.value = show;
-    },
-  };
-}
-
-// 電光：一段一段抖動的折線，由面向鏡頭的細長方形組成
-function createBolts(kit, count, camera) {
-  const steps = 7;
-  const mesh = kit.add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), kit.shader(`float d = abs(vUv.y - 0.5) * 2.0; c = vec4(mix(pale, vec3(1.0), smoothstep(0.6, 0.0, d)), smoothstep(1.0, 0.35, d) * show);`, {}, { depthTest: false }), count * steps), 6);
-  const matrix = new THREE.Matrix4();
-  const [along, across, out, eye, middle] = [V(), V(), V(), V(), V()];
-  return {
-    mesh,
-    // links：[{ from, to, wide }]
-    draw(links) {
-      camera.getWorldDirection(eye);
-      let n = 0;
-      for (const { from: a, to: b, wide } of links.slice(0, count)) {
-        let last = a.clone();
-        const jag = Math.min(0.22, a.distanceTo(b) * 0.09);
-        for (let i = 1; i <= steps; i++) {
-          const next = i === steps ? b.clone() : a.clone().lerp(b, i / steps).add(middle.set(rand(-jag, jag), rand(-jag, jag), rand(-jag, jag)));
-          along.subVectors(next, last);
-          const length = along.length();
-          across.crossVectors(along, eye).setLength(wide);
-          out.crossVectors(along, across).normalize();
-          middle.addVectors(last, next).multiplyScalar(0.5);
-          along.multiplyScalar(1 + 0.03 / Math.max(0.05, length));
-          matrix.makeBasis(along, across, out).setPosition(middle);
-          mesh.setMatrixAt(n++, matrix);
-          last = next;
-        }
-      }
-      mesh.count = n;
-      mesh.visible = n > 0;
-      mesh.instanceMatrix.needsUpdate = true;
     },
   };
 }
@@ -359,80 +324,68 @@ export const EFFECTS = {
     };
   },
 
-  // 地板展開數位方格，殭屍之間以電光相連；受傷時電光變粗
-  rina(kit, camera) {
-    const spec = POWERS.rina;
+  // 變身成機器人：臉換成螢幕、耳朵裝上天線，腳下是數位方格
+  rina(kit) {
+    const REACH = 1.5;
     const grid = kit.add(new THREE.Mesh(diskGeometry(), kit.shader(`
-      vec2 p = vAt.xz * ${spec.reach.toFixed(1)}; float r = length(p); vec2 cell = floor(p / 0.5); vec2 f = abs(fract(p / 0.5) - 0.5);
-      float line = smoothstep(0.44, 0.49, max(f.x, f.y)); float lit = step(0.86, hash(cell + floor(time * 3.0)));
-      float wave = smoothstep(0.5, 0.0, abs(r - mod(time * 4.0, 9.0)));
-      float inside = smoothstep(grown, grown - 0.25, r); float rim = smoothstep(0.16, 0.0, abs(r - grown));
-      vec3 neon = mix(vec3(1.0, 0.25, 0.62), vec3(0.2, 0.75, 1.0), 0.5 + 0.5 * sin(r * 0.9 - time * 2.0));
-      float bright = clamp(line * (0.65 + 0.35 * wave) + lit * 0.5, 0.0, 1.0);
-      c = vec4(mix(mix(vec3(0.05, 0.03, 0.2), neon, bright), vec3(1.0), rim * 0.7), (inside * 0.62 + rim) * show);`, { grown: { value: 0 } })), 2);
-    const bolts = createBolts(kit, 150, camera);
-    bolts.mesh.material.uniforms.pale = { value: new THREE.Color('#ff5fb4') };
+      vec2 p = vAt.xz * ${REACH.toFixed(1)}; float r = length(p); vec2 cell = floor(p / 0.25); vec2 f = abs(fract(p / 0.25) - 0.5);
+      float line = smoothstep(0.4, 0.48, max(f.x, f.y)); float lit = step(0.82, hash(cell + floor(time * 3.0)));
+      vec3 neon = mix(vec3(1.0, 0.25, 0.62), vec3(0.2, 0.75, 1.0), 0.5 + 0.5 * sin(r * 3.0 - time * 3.0));
+      c = vec4(mix(vec3(0.05, 0.03, 0.2), neon, clamp(line * 0.8 + lit * 0.6, 0.0, 1.0)), smoothstep(${REACH.toFixed(1)}, ${(REACH * 0.55).toFixed(2)}, r) * 0.7 * show);`)), 2);
+    const face = kit.add(board(), 0);
+    face.userData.set('smile');
+    const metal = new THREE.MeshToonMaterial({ color: '#f4f2f8' });
+    const neon = kit.glow({ color: '#ff5fb4', depthWrite: true });
+    const ears = [1, -1].map((side) => {
+      const ear = kit.add(new THREE.Group(), 0);
+      ear.add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 20).rotateZ(Math.PI / 2), metal));
+      ear.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.09, 20).rotateZ(Math.PI / 2), neon));
+      ear.add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.26, 8).translate(side * 0.02, 0.2, 0), metal));
+      ear.add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8).translate(side * 0.02, 0.34, 0), neon));
+      return ear;
+    });
     const pixels = kit.swarm(SHAPES.pixel(), 90);
-    const sign = kit.add(board(), 7);
-    sign.userData.set('smile');
-    const [show, up] = [kit.level(0.15, 0.4), kit.level(0.15, 0.2)];
-    const rise = every(16);
-    let pulses = [];
-    let [clock, redraw] = [0, 0];
+    const shocks = createShocks(kit, 2);
+    const [show, up] = [kit.level(0.15, 0.4), kit.level(0.2, 0.15)];
+    const rise = every(22);
+    const tint = () => (Math.random() < 0.5 ? '#ff5fb4' : '#58d3ff');
     return {
-      update(dt, { view, zombies, player }) {
-        clock += dt;
+      update(dt, { view, player, hero }) {
+        shocks.update(dt);
         const on = Boolean(view && view.left !== null);
         const level = show.to(on, dt);
         grid.visible = level > 0;
         grid.material.uniforms.show.value = level;
-        if (view) {
-          grid.position.set(view.x, 0.04, view.z);
-          grid.scale.setScalar(spec.reach);
-          grid.material.uniforms.grown.value = spec.reach * ease(0, 0.45, view.time - spec.from) * 0.985;
+        grid.position.set(player.x, 0.04, player.z);
+        grid.scale.setScalar(REACH);
+        const size = Math.max(0.001, ease(0, 1, up.to(Boolean(view), dt)));
+        for (const part of [face, ...ears]) part.visible = size > 0.01;
+        const head = hero.bone('頭');
+        const heading = hero.facing();
+        face.position.copy(head).add(ahead(heading, 0.36)).add(V(0, 0.2, 0));
+        face.rotation.y = heading;
+        face.scale.setScalar(0.95 * size);
+        ears.forEach((ear, i) => {
+          ear.position.copy(head).add(ahead(heading, 0, i ? -0.37 : 0.37)).add(V(0, 0.24, 0));
+          ear.rotation.y = heading;
+          ear.scale.setScalar(size);
+        });
+        if (on) rise(dt, () => pixels.add({ at: V(player.x + rand(-0.6, 0.6), 0.1, player.z + rand(-0.6, 0.6)), speed: V(0, rand(0.7, 1.4), 0), size: rand(0.025, 0.055), life: 0.8, color: tint(), turn: 0 }));
+      },
+      on({ type, x, z }) {
+        if (type === 'release') {
+          shocks.add({ x, z }, 2, '#ff5fb4', 0.4);
+          pixels.burst(V(x, 0.6, z), 46, { out: 6, up: 4, drag: 2.5, size: 0.08, life: 0.9, color: '#ff5fb4', turn: 0 });
         }
-        const high = up.to(Boolean(view), dt);
-        sign.visible = high > 0;
-        sign.quaternion.copy(camera.quaternion);
-        sign.position.set(player.x, 1.95 + 0.05 * Math.sin(clock * 3), player.z);
-        sign.scale.setScalar(Math.max(0.001, ease(0, 1, high)));
-        const linked = zombies.filter((zombie) => alive(zombie) && zombie.linked);
-        if (on) for (const zombie of linked) if (Math.random() < 0.12) rise(dt * 6, () => pixels.add({ at: V(zombie.x + rand(-0.3, 0.3), rand(0.2, 1.3), zombie.z + rand(-0.3, 0.3)), speed: V(0, 0.9, 0), size: rand(0.025, 0.05), life: 0.6, color: Math.random() < 0.5 ? '#ff5fb4' : '#58d3ff', turn: 0 }));
-        pulses = pulses.filter((pulse) => (pulse.left -= dt) > 0);
-        if ((redraw -= dt) > 0 && on) return;
-        redraw = 0.05; // 每秒抖動 20 次
-        // 依序連到最近的下一隻，再加上受傷時傳出去的
-        const links = [];
-        const rest = [...linked];
-        for (let now = rest.shift(); rest.length; ) {
-          let [best, least] = [0, Infinity];
-          rest.forEach(({ x, z }, i) => {
-            const far = (x - now.x) ** 2 + (z - now.z) ** 2;
-            if (far < least) [best, least] = [i, far];
-          });
-          const [next] = rest.splice(best, 1);
-          links.push({ from: from(now, 0.75), to: from(next, 0.75), wide: 0.085 });
-          now = next;
-        }
-        for (const { a, b } of pulses) links.push({ from: a, to: b, wide: 0.2 });
-        bolts.draw(links);
+        if (type === 'hit') for (let i = 0; i < 2; i++) pixels.add({ at: V(x, 0.8, z), speed: V(rand(-2, 2), rand(1, 3), rand(-2, 2)), size: 0.05, life: 0.3, color: tint(), turn: 0 });
       },
-      on({ type, x, z, from: a, to }) {
-        if (type === 'release') pixels.burst(V(x, 0.3, z), 46, { out: 10, up: 3, drag: 2.5, size: 0.09, life: 0.9, color: '#ff5fb4', turn: 0 });
-        if (type !== 'linked') return;
-        redraw = 0;
-        pulses.push(...to.map((b) => ({ a: from(a, 0.75), b: from(b, 0.75), left: 0.13 })));
-        for (const b of to) for (let i = 0; i < 2; i++) pixels.add({ at: V(b.x, 0.8, b.z), speed: V(rand(-2, 2), rand(1, 3), rand(-2, 2)), size: 0.06, life: 0.35, color: i ? '#58d3ff' : '#ffffff', turn: 0 });
-      },
-      reset() {
-        pulses = [];
-        bolts.draw([]);
-      },
-      dispose: () => sign.userData.dispose(),
+      alive: () => shocks.alive(),
+      reset: () => shocks.reset(),
+      dispose: () => face.userData.dispose(),
     };
   },
 
-  // 大泡泡包住殭屍，裡面冒出 Z；最後啵的一聲破掉
+  // 大泡泡包住殭屍，裡面冒出 Z，一直睡下去
   kanata(kit) {
     const spec = POWERS.kanata;
     const film = kit.shader(`
@@ -446,7 +399,7 @@ export const EFFECTS = {
     const letters = kit.swarm(SHAPES.zed(), 50);
     const small = kit.swarm(SHAPES.bubble(), 150);
     const shocks = createShocks(kit, 6);
-    const show = kit.level(0.4, 0.5);
+    const show = kit.level(0.25, 1.2);
     const [snore, float] = [every(1), every(26)];
     let clock = 0;
     const grown = new Map();
@@ -454,15 +407,15 @@ export const EFFECTS = {
       update(dt, { view, zombies }) {
         clock += dt;
         shocks.update(dt);
-        const level = show.to(Boolean(view && view.left !== null), dt);
+        const level = show.to(Boolean(view && view.time >= spec.from), dt);
         haze.visible = level > 0;
         haze.material.uniforms.show.value = level;
         if (view) {
           haze.position.set(view.x, 0.04, view.z);
-          haze.scale.setScalar(spec.reach * ease(0, 0.5, view.time - spec.from + 0.1));
+          haze.scale.setScalar(spec.reach * ease(0, 0.3, view.time - spec.from + 0.1));
           float(dt, () => {
             const [a, r] = [rand(0, 6.28), Math.sqrt(Math.random()) * spec.reach];
-            if (view.left !== null) small.add({ at: V(view.x + Math.sin(a) * r, 0.05, view.z + Math.cos(a) * r), speed: V(rand(-0.2, 0.2), rand(0.4, 1), rand(-0.2, 0.2)), size: rand(0.04, 0.12), life: rand(1, 1.8), color: '#ffffff', turn: 0, grow: 'pop' });
+            if (view.time >= spec.from) small.add({ at: V(view.x + Math.sin(a) * r, 0.05, view.z + Math.cos(a) * r), speed: V(rand(-0.2, 0.2), rand(0.4, 1), rand(-0.2, 0.2)), size: rand(0.04, 0.12), life: rand(1, 1.8), color: '#ffffff', turn: 0, grow: 'pop' });
           });
         }
         const asleep = zombies.filter((zombie) => alive(zombie) && zombie.hold?.kind === 'sleep');
@@ -561,68 +514,60 @@ export const EFFECTS = {
     };
   },
 
-  // 伸展台往前鋪開，兩側打著燈；最後藍光交錯斬過
-  karin(kit) {
+  // 擺著姿勢的分身站在聚光燈下，最後變亮、炸開
+  karin(kit, { mesh }) {
     const spec = POWERS.karin;
-    const strip = kit.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5), kit.shader(`
-      float x = abs(vUv.x - 0.5) * 2.0; float y = 1.0 - vUv.y; float along = y * ${spec.length.toFixed(1)};
-      float edge = smoothstep(0.9, 0.94, x); float bulb = smoothstep(0.42, 0.15, length(vec2((x - 0.95) * 12.0, fract(along * 1.6) - 0.5))); float run = 0.5 + 0.5 * sin(along * 3.0 - time * 12.0);
-      vec2 cell = floor(vec2(vUv.x * 18.0, along * 6.0)); float glitter = step(0.93, hash(cell)) * pow(0.5 + 0.5 * sin(time * 5.0 + hash(cell + 3.0) * 30.0), 6.0);
-      vec3 carpet = mix(vec3(0.035, 0.04, 0.17), vec3(0.12, 0.14, 0.45), smoothstep(0.8, 0.0, x) * (0.5 + 0.5 * cloud(vec2(vUv.x * 4.0, along))));
-      float cut = step(y, grown); float tip = smoothstep(0.03, 0.0, abs(y - grown)) * step(grown, 0.995);
-      vec3 shade = mix(carpet + glitter * 0.9, mix(tint, vec3(0.7, 0.85, 1.0), run), edge * 0.7) + bulb * (0.4 + run);
-      c = vec4(mix(shade, vec3(1.0), tip), (0.94 * cut + tip) * show);`, { grown: { value: 0 } })), 1);
-    // 兩側往上打的燈，略微朝內
-    const cone = new THREE.ConeGeometry(0.62, 3.2, 24, 1, true).rotateX(Math.PI).translate(0, 1.6, 0);
-    const lights = kit.crowd(cone, 10, kit.shader('float facing = abs(normalize(vNormalView).z); c = vec4(mix(pale, vec3(1.0), 1.0 - vUv.y), pow(vUv.y, 1.7) * facing * 0.5 * show);'), 6);
-    const lamps = kit.crowd(new THREE.CylinderGeometry(0.12, 0.16, 0.16, 12).translate(0, 0.08, 0), 10, new THREE.MeshBasicMaterial({ color: '#f4f7ff', toneMapped: false }), 0);
-    const ice = kit.crowd(SHAPES.spark(), 120, kit.glow({ color: '#ffffff' }), 6);
+    const twin = createHero(mesh.clone(), { color: kit.color });
+    const skin = twin.mesh;
+    kit.add(twin.group, 0);
+    const pose = { x: 0, z: 0, vx: 0, vz: 0, aim: Math.PI / 4, state: 'active', stateTime: 1, swing: null, air: 0, cast: { id: 'decoy', time: 1 }, face: { smile: 0.6, grin: 0.5 } }; // 永遠面向鏡頭
+    twin.update(pose, 1 / 60);
+    twin.group.visible = false;
+    // 圓形的舞台，外圈就是爆炸的範圍
+    const floor = kit.add(new THREE.Mesh(diskGeometry(), kit.shader(`
+      float r = length(vAt.xz); float a = atan(vAt.x, vAt.z);
+      float rim = smoothstep(0.035, 0.0, abs(r - 0.97)); float bulb = smoothstep(0.35, 0.1, abs(fract(a * 6.366 + time * 0.4) - 0.5)) * smoothstep(0.05, 0.0, abs(r - 0.9));
+      float inner = smoothstep(0.36, 0.33, r); float glitter = step(0.95, hash(floor(vAt.xz * 26.0))) * (0.5 + 0.5 * sin(time * 4.0 + hash(floor(vAt.xz * 26.0) + 3.0) * 30.0));
+      c = vec4(mix(mix(tint, pale, bulb + rim), vec3(1.0), inner * 0.45 + glitter), (0.2 + rim * 0.75 + bulb * 0.8 + inner * 0.55 + glitter * 0.5) * step(r, 0.99) * show);`)), 2);
+    // 聚光燈由上往下照
+    const beam = kit.add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.95, 3.6, 32, 1, true).translate(0, 1.8, 0), kit.shader('float facing = abs(normalize(vNormalView).z); c = vec4(mix(pale, vec3(1.0), 0.5), facing * (0.12 + 0.3 * vUv.y) * show);')), 5);
     const stars = kit.swarm(SHAPES.spark(), 110);
-    const slash = kit.swarm(new THREE.CircleGeometry(1, 4).scale(1, 0.07, 1), 28, { order: 7, depth: false });
-    const [show, twinkle] = [kit.level(0.1, 0.45), every(30)];
-    let place = { x: 0, z: 0, heading: 0 };
-    let clock = 0;
-    const spin = new THREE.Quaternion();
-    const tilt = new THREE.Quaternion();
+    const shocks = createShocks(kit, 4);
+    const [show, twinkle] = [kit.level(0.2, 0.2), every(16)];
+    let grown = 0;
     return {
-      update(dt, { view, zombies }) {
-        clock += dt;
-        const on = Boolean(view && view.left !== null);
-        if (view) place = view;
-        const level = show.to(on, dt);
-        strip.visible = lights.mesh.visible = lamps.mesh.visible = level > 0;
-        ice.draw(zombies.filter((zombie) => alive(zombie) && zombie.hold?.kind === 'freeze').map(({ x, z, id }) => ({ at: V(x + 0.28, 1.35, z), size: 0.17 * (0.6 + 0.4 * Math.sin(clock * 7 + id)) })));
-        if (!level) return;
-        const grown = view ? ease(0, 0.4, view.time - spec.from) * 0.999 : 1;
-        strip.position.set(place.x, 0.035, place.z);
-        strip.rotation.y = place.heading;
-        strip.scale.set(spec.width, 1, spec.length);
-        strip.material.uniforms.grown.value = grown;
-        strip.material.uniforms.show.value = lights.mesh.material.uniforms.show.value = level;
-        spin.setFromAxisAngle(UP, place.heading);
-        const list = [];
-        for (let i = 0; i < 5; i++)
-          for (const side of [-1, 1]) {
-            const along = 1 + i * 2;
-            if (along > grown * spec.length) continue;
-            const sway = side * (0.16 + 0.2 * Math.sin(clock * 1.7 + i * 1.3));
-            list.push({ at: from(place).add(ahead(place.heading, along, side * (spec.width / 2 + 0.18))), quaternion: spin.clone().multiply(tilt.setFromAxisAngle(V(0, 0, 1), sway)), size: level });
-          }
-        lights.draw(list);
-        lamps.draw(list.map((item) => ({ ...item, quaternion: spin })));
-        if (on) twinkle(dt, () => stars.add({ at: from(place).add(ahead(place.heading, rand(0, spec.length * grown), rand(-1.4, 1.4))).setY(rand(0.1, 2)), speed: V(0, rand(-0.2, 0.3), 0), size: rand(0.04, 0.11), life: 0.9, color: Math.random() < 0.4 ? '#8fa2ff' : '#ffffff', grow: 'pop' }));
+      update(dt, { view }) {
+        shocks.update(dt);
+        const decoy = view?.decoy;
+        const level = show.to(Boolean(decoy), dt);
+        floor.visible = beam.visible = level > 0;
+        floor.material.uniforms.show.value = beam.material.uniforms.show.value = level;
+        twin.group.visible = Boolean(decoy);
+        if (!decoy) return void (grown = 0);
+        grown += dt;
+        Object.assign(pose, { x: decoy.x, z: decoy.z });
+        pose.cast.time = 1;
+        twin.update(pose, dt);
+        const swell = ease(1.2, 0, view.left); // 爆炸前越來越亮、微微脹大
+        twin.group.scale.setScalar(0.1 * ease(-0.05, 0.25, grown) * (1 + 0.1 * swell));
+        skin.setFlash(0.1 + 0.05 * Math.sin(grown * 3) + 0.6 * swell, '#8fa2ff');
+        for (const part of [floor, beam]) part.position.set(decoy.x, 0.035, decoy.z);
+        floor.scale.setScalar(spec.blast * ease(0, 0.4, grown));
+        twinkle(dt, () => stars.add({ at: V(decoy.x + rand(-0.9, 0.9), rand(0.2, 2), decoy.z + rand(-0.9, 0.9)), speed: V(0, rand(0.1, 0.4), 0), size: rand(0.05, 0.12), life: 0.9, color: Math.random() < 0.4 ? '#8fa2ff' : '#ffffff', grow: 'pop' }));
       },
-      on({ type, x, z, heading }) {
-        if (type !== 'slashes') return;
-        for (let i = 0; i < 9; i++) {
-          const at = V(x, 0, z).add(ahead(heading, 0.6 + i * 1.1, rand(-0.4, 0.4))).setY(rand(0.5, 1.1));
-          for (const [tint, size] of [['#4a63ff', 2.7], ['#ffffff', 2.1]]) slash.add({ at, size, life: 0.3 + i * 0.03, color: tint, turn: (i % 2 ? 0.5 : -0.5) + rand(-0.2, 0.2), grow: 'pop' });
-          stars.burst(at, 7, { out: 6, up: 4, gravity: 6, size: 0.12, life: 0.7, color: i % 2 ? '#9fb0ff' : '#ffffff' });
-        }
+      on({ type, x, z }) {
+        if (type !== 'burst') return;
+        shocks.add({ x, z }, spec.blast * 1.1, '#5b74ff', 0.5);
+        shocks.add({ x, z }, spec.blast * 0.7, '#ffffff', 0.35);
+        for (const [tint, count] of [['#8fa2ff', 40], ['#ffffff', 30]]) stars.burst(V(x, 0.8, z), count, { out: 9, up: 6, gravity: 8, drag: 1, size: 0.17, life: 0.9, color: tint });
       },
+      alive: () => shocks.alive(),
       reset() {
-        ice.draw([]);
+        shocks.reset();
+        twin.group.visible = false;
+        grown = 0;
       },
+      dispose: () => twin.dispose(),
     };
   },
 
@@ -711,7 +656,7 @@ export const EFFECTS = {
         const open = held.to(view && player.cast, dt);
         club.visible = open > 0.01 && Boolean(player.cast); // 施放完就換成真的拿在手上
         if (view) hold(club, hero, 0);
-        club.scale.setScalar(Math.max(0.001, ease(0, 1, open) * CARRY.bat.scale * spec.big));
+        club.scale.setScalar(Math.max(0.001, ease(0, 1, open) * CARRY.bat.scale * spec.arm.big));
         if (!view?.armed) return;
         const { from: near, to: far } = hero.blade();
         twinkle(dt, () => stars.add({ at: near.lerp(far, rand(0.3, 1)), speed: V(rand(-0.3, 0.3), rand(0.2, 0.7), rand(-0.3, 0.3)), size: rand(0.06, 0.12), life: 0.5, color: Math.random() < 0.5 ? '#ffd35c' : '#ffffff', spin: 4 }));

@@ -52,7 +52,7 @@ describe('12 位角色', { concurrency: 3 }, () => {
       const names = Object.values(STRINGS).map((strings) => strings[`name.${id}`]);
       assert.ok(names.includes(await page.$eval('.hud .name', (name) => name.textContent)));
       const { most, ...seen } = await unleash(page);
-      assert.deepEqual(seen, { alive: true, released: 1, bad: 0, cutin: true, over: true, left: false, cast: null, impact: false });
+      assert.deepEqual(seen, { alive: true, released: 1, bad: 0, cutin: true, over: true, left: id === 'kanata', cast: null, impact: false });
       assert.ok(most > 0 && most <= 40, `大招多畫了 ${most} 次`);
       assert.deepEqual(errors, []);
     });

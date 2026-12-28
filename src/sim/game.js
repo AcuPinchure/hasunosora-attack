@@ -5,7 +5,7 @@
 //   hit {enemy, x, z, heading, killed, step}　wall {x, z}　overheat　cooled
 //   appear {id, x, z}　windup {id}　die {id, heading, launched}　poof {x, z}　hurt {from}　down　clear
 //   charged 集滿　power {id, heading} 發動　release {id, x, z, heading} 大招主要命中的那一刻　powerEnd {id}
-//   heart、pop、linked、slashes 等各招自己的事件見 power.js
+//   heart、pop、burst 等各招自己的事件見 power.js
 //   stage {stage} 試煉升到第幾階
 //   downShown、clearShown 倒下與慶祝的動作做完，介面可以跳出選單
 import { ACTS, ARENA, CHARACTER_IDS, CHARGE, FACING, PLAYER, POWERS, WEAPON_IDS, ZOMBIE } from '../config.js';
@@ -41,13 +41,13 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
 
   const emit = (type, details) => events.push({ type, ...details });
   const zombies = createZombies({ arena, random, models: MODELS, emit });
-  const attacks = createAttacks({ id, arena, player, enemies: () => zombies.list, strike, emit });
+  const attacks = createAttacks({ id, arena, player, enemies: zombies.living, strike, emit });
 
-  // 米雅的大招期間代替原本的武器
-  const { bat } = POWERS[character];
-  const giant = bat && {
-    weapon: createWeapon('bat', bat),
-    attacks: createAttacks({ id: 'bat', spec: bat, arena, player, enemies: () => zombies.list, strike: (zombie, blow) => strike(zombie, { ...blow, power: true }), emit }),
+  // 璃奈、米雅的大招期間代替原本的武器
+  const { arm } = POWERS[character];
+  const giant = arm && {
+    weapon: createWeapon(arm.id, arm.spec),
+    attacks: createAttacks({ id: arm.id, spec: arm.spec, firstId: 1e6, arena, player, enemies: zombies.living, strike: (zombie, blow) => strike(zombie, { ...blow, power: true }), emit }),
   };
   const armed = () => power?.view.armed === true;
 
@@ -89,20 +89,19 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
     player.aim = wrap(player.aim + clamp(wrap(headingOf(input.move) - player.aim), FACING.turnRate * dt));
   }
 
-  // power 為大招造成的傷害；quiet 為持續的小傷害，不算一次命中；shared 為連線傳來的，不再往外傳
+  // power 為大招造成的傷害；quiet 為持續的小傷害，不算一次命中
   function strike(zombie, blow) {
-    const { heading = zombie.heading, step, power: special = false, quiet = false, shared = false, x = zombie.x - Math.sin(heading) * zombie.r, z = zombie.z - Math.cos(heading) * zombie.r } = blow;
-    const { hp, frail, linked } = zombie;
+    const { heading = zombie.heading, step, power: special = false, quiet = false, x = zombie.x - Math.sin(heading) * zombie.r, z = zombie.z - Math.cos(heading) * zombie.r } = blow;
+    const { hp } = zombie;
     zombies.strike(zombie, blow);
     const killed = zombie.hp === 0;
     if (!special) gain(hp - zombie.hp);
     if (!quiet) emit('hit', { enemy: zombie.id, x, z, heading, killed, step, power: special });
-    if (linked && !shared) {
-      const others = zombies.living().filter((other) => other.linked && other !== zombie);
-      if (others.length) emit('linked', { from: { x: zombie.x, z: zombie.z }, to: others.map((other) => ({ x: other.x, z: other.z })) });
-      for (const other of others) strike(other, { damage: blow.damage * frail * POWERS.rina.share, power: true, quiet: true, shared: true });
-    }
-    if (!killed || game.cleared || player.state !== 'active') return;
+    if (killed) defeated();
+  }
+
+  function defeated() {
+    if (game.cleared || player.state !== 'active') return;
     done++;
     const { stage } = pace;
     pace = stageOf(done);
@@ -147,7 +146,13 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
       weapon.reset();
       giant?.weapon.reset();
       charge = 0;
-      power = createPower(character, { player, arena, zombies, emit, strike: (zombie, blow) => strike(zombie, { ...blow, power: true }) });
+      power = createPower(character, { player, arena, zombies, emit, strike: (zombie, blow) => strike(zombie, { ...blow, power: true }),
+        // 催眠的也算打倒
+        sleep(zombie) {
+          zombies.sleep(zombie);
+          defeated();
+        },
+      });
       emit('power', { id: character, heading: player.aim });
     }
     wanted = false;
@@ -155,7 +160,7 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
     const active = player.state === 'active' && !player.cast;
     if (active && !attacks.locked) face(input, dt);
     if (active && attacks.locked) player.vx = player.vz = 0;
-    else movePlayer(player, active || player.cast?.moves ? input.move : STILL, dt, arena, zombies.list);
+    else movePlayer(player, active || player.cast?.moves ? input.move : STILL, dt, arena, zombies.living());
     const ending = armed() && power.view.ending === true;
     if (ending) giant.weapon.holdFire();
     const { presses, auto } = active && !ending ? { ...input, presses: pressed } : { presses: 0, auto: false };
@@ -173,17 +178,19 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
     if (power && !power.step(dt)) endPower();
 
     if (!game.training && (player.state === 'spawn' || player.state === 'active')) {
-      const alive = zombies.list.filter(({ hp }) => hp > 0).length;
+      const alive = zombies.living().length;
       for (const at of wave.step(dt, { alive, player, arena, every: pace.every, most: pace.most })) zombies.add(at);
     }
-    zombies.step(dt, { player, hunting: player.state === 'active', bite, speed: pace.speed });
+    zombies.step(dt, { player, lure: power?.view.decoy, hunting: player.state === 'active', bite, speed: pace.speed });
   }
 
   const game = {
     player,
     zombies: zombies.list,
     weapon: id,
-    bullets: attacks.bullets,
+    get bullets() {
+      return giant ? [...attacks.bullets, ...giant.attacks.bullets] : attacks.bullets;
+    },
     character,
     cleared: false,
     goal,
@@ -208,7 +215,7 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
     },
     // 現在拿在手上的武器
     get held() {
-      return armed() ? 'bat' : id;
+      return armed() ? arm.id : id;
     },
     get status() {
       return (armed() ? giant.weapon : weapon).status;

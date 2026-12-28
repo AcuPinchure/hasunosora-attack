@@ -3,10 +3,14 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { COLORS, WEAPON_IDS } from '../src/config.js';
 import { createOrbitInput, createPreview } from '../src/render/preview.js';
+import { createSet } from '../src/render/set.js';
 
 const FRAME = 1 / 60;
 const make = (width = 1280, height = 720) => {
-  const preview = createPreview({ domElement: { clientWidth: width, clientHeight: height }, render() {} });
+  const set = createSet({ domElement: { clientWidth: width, clientHeight: height }, render() {} });
+  set.go('weapons');
+  const preview = createPreview(set);
+  Object.assign(preview, { camera: set.camera, render: () => set.render(preview.scale) });
   preview.show('pistol', COLORS.ayumu);
   preview.render();
   return preview;
@@ -157,7 +161,7 @@ test('雙槍展示兩把，其他武器一把；兩把都換色，轉到任何�
   assert.ok(one.distanceTo(two) > 0.3);
   const far = Math.max(...bodies().flatMap((part) => {
     const { position } = part.geometry.attributes;
-    return Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(part.matrixWorld).length());
+    return Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(part.matrixWorld).sub(preview.pivot.position).length());
   }));
   assert.ok(far <= 1.001, `離中心 ${far}`);
 
@@ -170,15 +174,15 @@ test('雙槍展示兩把，其他武器一把；兩把都換色，轉到任何�
   assert.equal(guns().size, 2);
 });
 
-test('選定武器：轉一圈回到原本的角度，之後停著不自轉，淡出到全黑才完成', () => {
-  const preview = createPreview({});
+test('選定武器：轉一圈回到原本的角度，之後立刻淡出到全黑才完成', () => {
+  const preview = make();
   preview.show('rifle', COLORS.ayumu);
   preview.rotate(40, 25);
   const before = preview.pivot.quaternion.clone();
   preview.confirm();
   let turned = 0;
   let done = 0;
-  for (let i = 0; i < 4.5 * 60 - 1; i++) {
+  for (let i = 0; i < 2 * 60 - 1; i++) {
     done += preview.update(1 / 60);
     turned = Math.max(turned, preview.pivot.quaternion.angleTo(before));
   }
@@ -188,4 +192,19 @@ test('選定武器：轉一圈回到原本的角度，之後停著不自轉，�
   assert.equal(preview.shade, 1);
   assert.equal(preview.update(1 / 30), true);
   assert.equal(preview.shade, 0);
+});
+
+test('舞台：太窄時整個縮小，空位偏一邊時主角移到空位的中間', () => {
+  const at = (room, width = 1280) => {
+    const set = createSet({ domElement: { clientWidth: width, clientHeight: 720 }, render() {} }, { room: () => room });
+    set.go('characters');
+    set.render();
+    const point = (x) => (new THREE.Vector3(x, 0.8, 0).project(set.camera).x + 1) / 2;
+    return [point(0), point(0.98) - point(-0.98)];
+  };
+  for (const room of [{ left: 0, right: 1 }, { left: 0.2, right: 0.7 }, { left: 0.4, right: 0.6 }]) {
+    const [middle, wide] = at(room);
+    assert.ok(Math.abs(middle - (room.left + room.right) / 2) < 0.01, `${middle}`);
+    assert.ok(wide <= room.right - room.left + 0.01, `${wide}`);
+  }
 });

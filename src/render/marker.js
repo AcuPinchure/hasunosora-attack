@@ -76,7 +76,7 @@ export function createMarker() {
     // camera 為鏡頭的方向。人很多時才顯示
     locate({ x, z, state }, zombies, camera, dt) {
       since += dt;
-      const close = state === 'active' ? zombies.filter((zombie) => zombie.hp > 0 && Math.hypot(zombie.x - x, zombie.z - z) < NEAR).length : 0;
+      const close = state === 'active' ? zombies.filter((zombie) => zombie.hp > 0 && !zombie.asleep && Math.hypot(zombie.x - x, zombie.z - z) < NEAR).length : 0;
       const lost = close >= CROWD || (beacon.visible && close >= CROWD - 2); // 數量在邊緣時不閃爍
       beacon.visible = lost;
       for (const { material } of group.children) material.depthTest = !lost;

@@ -2,9 +2,10 @@
 import { createKit } from './kit.js';
 import { EFFECTS } from './effects.js';
 
-export function createPowerEffects({ scene, camera, id, color }) {
+// mesh 為角色的模型，果林的分身使用
+export function createPowerEffects({ scene, camera, id, color, mesh }) {
   const kit = createKit(scene, camera, color);
-  const effect = EFFECTS[id](kit, camera);
+  const effect = EFFECTS[id](kit, { camera, mesh });
   const idle = () => !kit.alive() && !effect.alive?.();
   kit.group.visible = false;
 

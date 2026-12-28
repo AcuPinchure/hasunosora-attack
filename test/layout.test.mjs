@@ -1,7 +1,7 @@
 // 選單的排版與捲動。需要 Chrome 與已轉好的角色檔。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pause, skip, title } from './open-game.mjs';
+import { pause, settled, skip, title } from './open-game.mjs';
 
 const PHONE = { width: 568, height: 320, touch: true };
 const SHORT = { ...PHONE, height: 230 }; // 瀏覽器的網址列與工具列都還在時
@@ -73,6 +73,7 @@ test('選角與選武器：下一步不必捲就按得到；從按鈕上拖曳�
   const touch = (type, ...points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y, id: 1 })) });
   for (const [name, actions, saved] of [['characters', ['start', 'play'], 'character'], ['weapons', ['start', 'play', 'choose'], 'weapon']]) {
     await go(page, ...actions);
+    await settled(page);
     const buttons = await page.$$eval('.leave button', (all) => all.map((one) => { const { top, bottom, left, right } = one.getBoundingClientRect(); return top >= 0 && left >= 0 && bottom <= innerHeight && right <= innerWidth; }));
     assert.deepEqual(buttons, [true, true], name);
     const last = await page.evaluate(() => {
@@ -99,9 +100,11 @@ test('選角與選武器：下一步不必捲就按得到；從按鈕上拖曳�
 test('很矮的手機：武器的說明可以用手指捲到最後一行', { skip }, async (t) => {
   const { page } = await title(t, SHORT);
   await go(page, 'start', 'play', 'choose');
+  await settled(page);
   await page.click('[data-weapon=smg]');
+  await page.$eval('.about', (about) => (about.style.maxHeight = '70px')); // 放得下就不必捲，縮短後再試
   const [x, y, hidden] = await page.$eval('.about', (about) => { const box = about.getBoundingClientRect(); return [box.x + 40, box.bottom - 15, about.scrollHeight - about.clientHeight]; });
-  assert.ok(hidden > 0, '這個大小本來就放不下');
+  assert.ok(hidden > 0, '要放不下才試得出捲動');
   const client = await page.createCDPSession();
   const touch = (type, ...points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([px, py]) => ({ x: px, y: py, id: 1 })) });
   await touch('touchStart', [x, y]);
@@ -117,5 +120,30 @@ test('568×320 的設定頁不必捲就看得到返回', { skip }, async (t) => 
   for (const language of ['ja', 'en', 'zh-Hant']) {
     await page.evaluate((id) => __app.i18n.set(id), language);
     assert.ok(await page.$eval('.screen [data-action=back]', (button) => button.getBoundingClientRect().bottom <= innerHeight), language);
+  }
+});
+
+test('選角與選武器：左邊一欄選項、中間舞台、右邊說明與按鈕，三種語言都不重疊', { skip }, async (t) => {
+  for (const size of [{ width: 1280, height: 720 }, { width: 1024, height: 768 }, { width: 844, height: 390, touch: true }, PHONE]) {
+    const { page } = await title(t, size);
+    for (const language of ['ja', 'en', 'zh-Hant'])
+      for (const actions of [['start', 'play'], ['start', 'play', 'choose']]) {
+        await page.evaluate((id) => __app.i18n.set(id), language);
+        await go(page, ...actions);
+        await settled(page);
+        const problems = await page.evaluate(() => {
+          const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+          const [rack, room, about, leave] = ['.rack', '.space', '.about', '.leave'].map(box);
+          const found = [];
+          const options = [...document.querySelectorAll('.rack .sign')].map((one) => one.getBoundingClientRect());
+          if (options.some(({ left }) => Math.abs(left - options[0].left) > 1)) found.push('選項不是一欄');
+          if (rack.right > room.left + 8 || room.right > about.left || room.right > leave.left) found.push('重疊');
+          if (about.bottom > leave.top || leave.bottom > innerHeight || leave.right > innerWidth) found.push('按鈕');
+          if (room.width < innerWidth * 0.25) found.push(`舞台太窄 ${room.width}`);
+          for (const one of document.querySelectorAll('.rack .sign, .leave .sign, .about')) if (one.scrollWidth > one.clientWidth) found.push(`文字超出 ${one.textContent}`);
+          return found;
+        });
+        assert.deepEqual(problems, [], `${size.width} ${language} ${actions.at(-1)}`);
+      }
   }
 });

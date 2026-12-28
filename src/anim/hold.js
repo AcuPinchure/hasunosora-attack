@@ -11,16 +11,20 @@ export const CARRY = {
   rifle: { scale: 0.88, tilt: 0 },
   saber: { scale: 1, tilt: 0.7 },
   bat: { scale: 1, tilt: 0.7 },
+  minigun: { scale: 1, tilt: 0 },
 };
 
+export const DUAL = new Set(['pistol', 'minigun']); // 兩手各拿一把
+
 const AIMING = [-1.57, 0, -0.93, 0, 0]; // 雙槍往前舉平
+const LOWERED = [-1.05, 0, -0.93, 0, 0]; // 機槍很重，沒開火時提在腰前
 const RELAXED = [-0.12, -0.25, -0.62, -0.35, 0]; // 沒有握著東西的手自然垂著
 
 // 手臂的角度 [左, 右]。raised 為 0 時雙槍舉在肩旁，swing 為此時左手往前擺的角度，右手相反。
 // lean 為上半身的前傾，手臂往回抬同樣的角度，槍才會保持水平
 export function armsOf(id, { raised = 0, lean = 0, swing = 0 } = {}) {
-  const rest = id === 'pistol' ? READY : RELAXED;
-  const aiming = id === 'pistol' ? [AIMING[0] - lean, ...AIMING.slice(1)] : RELAXED;
+  const rest = id === 'pistol' ? READY : id === 'minigun' ? LOWERED : RELAXED;
+  const aiming = DUAL.has(id) ? [AIMING[0] - lean, ...AIMING.slice(1)] : RELAXED;
   const arm = (forward) => lerpArms([rest[0] - forward, ...rest.slice(1)], aiming, raised);
   return [arm(swing), arm(-swing)];
 }
@@ -86,5 +90,5 @@ export function recoilAt(t, seconds) {
 // 停火多久之後，槍還舉著的程度
 export function raisedAt(id, sinceShot) {
   const from = WEAPONS[id].raised ?? FEEL.raisedSeconds;
-  return 1 - ease(from, from + (id === 'pistol' ? FEEL.lowerSeconds : LOWER), sinceShot);
+  return 1 - ease(from, from + (DUAL.has(id) ? FEEL.lowerSeconds : LOWER), sinceShot);
 }

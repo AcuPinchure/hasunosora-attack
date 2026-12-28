@@ -1,7 +1,7 @@
 // 選角色與選武器按下「下一步」的動畫。需要 Chrome 與已轉好的角色檔。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pause, screenOf, skip, title } from './open-game.mjs';
+import { pause, screenOf, settled, skip, title } from './open-game.mjs';
 
 test('選角色、選武器：轉一圈後才換頁；其間連點、拖曳與 Esc 都沒有作用', { skip }, async (t) => {
   const { page, errors } = await title(t);
@@ -11,7 +11,8 @@ test('選角色、選武器：轉一圈後才換頁；其間連點、拖曳與 E
     __app.flow.onChange(({ screen }) => window.__went.push([screen, performance.now()]));
   });
   assert.equal(await page.evaluate(() => __app.showcase.confirming), false);
-  for (const [action, view, next, seconds] of [['choose', 'showcase', 'weapons', 1.5], ['depart', 'preview', 'playing', 4.5]]) {
+  for (const [action, view, next, seconds] of [['choose', 'showcase', 'weapons', 1], ['depart', 'preview', 'playing', 2]]) {
+    await settled(page);
     const { x, y } = await page.$eval(`[data-action=${action}]`, (button) => { const box = button.getBoundingClientRect(); return { x: box.x + 20, y: box.y + 10 }; });
     await page.evaluate(() => { window.__went = []; addEventListener('pointerdown', () => (window.__at ??= performance.now()), true); window.__at = undefined; });
     await page.mouse.click(x, y);
@@ -41,6 +42,7 @@ test('選角色、選武器：轉一圈後才換頁；其間連點、拖曳與 E
 test('出擊的動畫途中 WebGL 中斷：留在原頁，恢復後可以再出擊', { skip }, async (t) => {
   const { page } = await title(t);
   await page.evaluate(() => ['start', 'play', 'choose'].forEach((action) => __app.flow.send(action)));
+  await settled(page);
   await page.click('[data-action=depart]');
   await page.evaluate(() => (window.__lose = __app.stage.renderer.getContext().getExtension('WEBGL_lose_context')).loseContext());
   await page.waitForFunction(() => document.documentElement.classList.contains('lost'));
@@ -62,7 +64,7 @@ test('換人時直接站著，不擺大招的姿勢', { skip }, async (t) => {
     for (let i = 0; i < 40; i++) {
       await new Promise(requestAnimationFrame);
       let shown = 0;
-      __app.showcase.scene.traverse((part) => part.name === 'weapon' && part.visible && shown++);
+      __app.set.scene.traverse((part) => part.name === 'weapon' && part.visible && shown++);
       held.add(shown);
     }
     return [...held];
@@ -70,17 +72,32 @@ test('換人時直接站著，不擺大招的姿勢', { skip }, async (t) => {
   assert.deepEqual(seen, [2]); // 大招會收起武器；雙槍一直拿著
 });
 
-test('換頁的那一格不會畫出空的展示台', { skip }, async (t) => {
-  const { page } = await title(t);
+test('換到選武器：角色往左滑出、武器由右邊滑入，滑完才釋放角色；返回時反過來', { skip }, async (t) => {
+  const { page, errors } = await title(t);
   await page.evaluate(() => ['start', 'play'].forEach((action) => __app.flow.send(action)));
-  await page.evaluate(() => {
-    window.__empty = 0;
-    const { showcase } = __app;
-    const { render } = showcase;
-    showcase.render = () => { if (!showcase.character) window.__empty++; render(); };
-  });
+  const watch = (screen) => page.evaluate(async (name) => {
+    const { set, showcase, flow } = window.__app;
+    while (flow.screen !== name) await new Promise(requestAnimationFrame);
+    const seen = [];
+    do {
+      await new Promise(requestAnimationFrame);
+      seen.push([set.places.characters.position.x, set.places.weapons.position.x, showcase.character]);
+    } while (set.sliding);
+    await new Promise(requestAnimationFrame);
+    return { seen, end: [set.places.characters.visible, set.places.weapons.visible, showcase.character] };
+  }, screen);
+  await settled(page);
   await page.click('[data-action=choose]');
-  await page.waitForFunction(() => __app.flow.screen === 'weapons');
-  await pause(100);
-  assert.equal(await page.evaluate(() => window.__empty), 0);
+  const there = await watch('weapons');
+  assert.ok(there.seen.length > 5);
+  assert.ok(there.seen.slice(0, -1).every(([who, weapon, id]) => who <= 0 && weapon >= 0 && id === 'ayumu'), JSON.stringify(there.seen));
+  assert.deepEqual(there.end, [false, true, null]);
+  await page.evaluate(() => __app.flow.send('back'));
+  const back = await watch('characters');
+  assert.ok(back.seen[0][0] < -1);
+  assert.deepEqual(back.end, [true, false, 'ayumu']);
+  // 滑到一半就折返，不會卡住
+  await page.evaluate(() => ['choose', 'back', 'choose'].forEach((action) => __app.flow.send(action)));
+  assert.deepEqual((await watch('weapons')).end, [false, true, null]);
+  assert.deepEqual(errors, []);
 });

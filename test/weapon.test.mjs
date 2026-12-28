@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WEAPON_IDS } from '../src/config.js';
+import { WEAPON_IDS, WEAPONS } from '../src/config.js';
 import { createWeapon } from '../src/sim/weapon.js';
 
 const RATES = [30, 60, 144];
@@ -142,4 +142,23 @@ test('holdFire 取消預先輸入，保留熱度與冷卻；reset 全部歸零',
   run(saber, 0.6, mash);
   saber.reset();
   assert.equal(run(saber, 0.1, once)[0].step, 1);
+});
+
+test('雙槍：連射 60 秒才過熱，冷卻條下降得和衝鋒槍一樣快；每秒幾格都相同', () => {
+  for (const fps of [60, 144, 50]) {
+    const weapon = createWeapon('pistol');
+    const run = (auto, until) => {
+      let t = 0;
+      while (!until() && t < 100) {
+        weapon.step(1 / fps, { presses: 0, auto });
+        t += 1 / fps;
+      }
+      return t;
+    };
+    const hot = run(true, () => weapon.status.overheated);
+    assert.ok(Math.abs(hot - 60) < 1, `${fps} 格：${hot}`);
+    const cool = run(true, () => !weapon.status.overheated);
+    const { limit, cooling } = WEAPONS.smg.heat;
+    assert.ok(Math.abs(cool - limit / cooling) < 0.1, `${fps} 格：${cool}`);
+  }
 });

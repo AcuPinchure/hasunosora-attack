@@ -58,10 +58,12 @@ const STEP_IN = { from: 0.02, to: 0.16, distance: 0.6 }; // 近戰前兩擊的�
 // feel 為手感：shake 鏡頭震動的距離、flash 槍口閃光的大小、stop 命中時停頓的秒數、tracer 曳光彈的長度、shell 彈殼的大小、
 //   recoil 後座力（往後的距離、槍口抬起的角度、恢復的秒數）
 export const WEAPONS = {
-  pistol: { kind: 'gun', rate: 4, damage: 34, hands: ['L', 'R'], muzzleAhead: 0.5, feel: { shake: 0.025, flash: 1, stop: 0.04, tracer: 1.53, shell: 1, recoil: { back: 0, rise: 0.35, seconds: 0.1 } } },
+  pistol: { kind: 'gun', rate: 4, damage: 34, hands: ['L', 'R'], heat: { limit: 60, cooling: 24 }, muzzleAhead: 0.5, feel: { shake: 0.025, flash: 1, stop: 0.04, tracer: 1.53, shell: 1, recoil: { back: 0, rise: 0.35, seconds: 0.1 } } },
   shotgun: { kind: 'cone', rate: 1, arcDeg: 45, bands: [[2.5, 100], [4.5, 50]], muzzleAhead: 0.63, raised: 1.25, feel: { shake: 0.12, flash: 1.9, stop: 0.07, tracer: 0.7, shell: 1.8, recoil: { back: 0.085, rise: 0.45, seconds: 0.28 } } }, // bands 為 [多近以內, 傷害]
   smg: { kind: 'gun', rate: 10, damage: 34, heat: { limit: 3.125, cooling: 1.25 }, muzzleAhead: 0.5, feel: { shake: 0.02, flash: 0.85, stop: 0.02, tracer: 1.19, shell: 0.85, recoil: { back: 0.022, rise: 0.05, seconds: 0.08 } } }, // 連射幾秒過熱；不射時每秒冷卻幾秒份的熱度
   rifle: { kind: 'gun', rate: 9.6, damage: 50, burst: 3, rest: 0.5, muzzleAhead: 0.66, feel: { shake: 0.045, flash: 1.25, stop: 0.045, tracer: 2.38, shell: 1.25, recoil: { back: 0.04, rise: 0.1, seconds: 0.1 } } }, // 三連發，打完停 rest 秒
+  // 璃奈大招專用的雙手機槍：左右輪流，各每秒 15 發，傷害和衝鋒槍相同
+  minigun: { kind: 'gun', rate: 30, damage: 34, hands: ['L', 'R'], muzzleAhead: 0.62, feel: { shake: 0.012, flash: 0.9, stop: 0.01, tracer: 1.4, shell: 0.85, recoil: { back: 0, rise: 0.05, seconds: 0.06 } } },
   // 近戰三擊。hitAt 為按下後幾秒命中（到 until 為止都算），reach 為距離；knock 為擊退、launch 為打飛的距離
   saber: {
     kind: 'melee',
@@ -117,15 +119,17 @@ export const POWERS = {
   ai: { cast: 0.5, from: 0.2, hearts: 8, every: 0.375, speed: 14, touch: 0.25, blast: 1, damage: 100 }, // touch 為愛心的半徑
   kasumi: { cast: 0.95, leap: [0.3, 0.75], distance: 4, reach: 3, damage: 100, launch: 2.5, shock: { reach: 6, damage: 80, knock: 3, dizzy: 2 } }, // reach 以內倒下，shock.reach 以內擊退並暈 dizzy 秒
   shizuku: { cast: 0.7, from: 0.3, spread: 0.35, reach: 6, arcDeg: 90, damage: 100, launch: 2 },
-  rina: { cast: 0.6, from: 0.35, seconds: 8, reach: 7, share: 0.3 },
-  kanata: { cast: 0.7, from: 0.4, seconds: 5, reach: 7.8, frail: 1.5, damage: 80 },
+  rina: { cast: 0.6, from: 0.35, seconds: 7, arm: { id: 'minigun', spec: WEAPONS.minigun } },
+  kanata: { cast: 0.7, from: 0.4, reach: 6 }, // 睡著的不會再醒
   emma: { cast: 0.8, from: 0.4, seconds: 8, reach: 3.5, heal: 6, slow: 0.4, tick: 0.5, damage: 7.5 }, // 每 tick 秒 damage
-  karin: { cast: 0.8, from: 0.4, seconds: 4, width: 3, length: 10, frail: 3, damage: 100 },
+  karin: { cast: 0.8, from: 0.4, seconds: 10, ahead: 2.5, blast: 3, damage: 100, launch: 2.2 }, // 分身站在前方 ahead 的地方
   shioriko: { cast: 2.5, moves: true, from: 0.3, to: 2.3, reach: 5, pull: 4.5, spin: 2.6, near: 1.1, blast: 3, damage: 100, launch: 2.2 },
   // 期間改用巨大球棒，big 為放大幾倍。rate 為每秒揮幾下
-  mia: { cast: 0.6, from: 0.6, seconds: 5, big: 2.2, bat: { kind: 'melee', rate: 1, single: { damage: 100, hitAt: 0.14, until: 0.3, reach: 3.2, arcDeg: 180, launch: 5, dash: { from: 0.04, to: 0.24, distance: 1.5 } } } },
+  mia: { cast: 0.6, from: 0.6, seconds: 5, arm: { id: 'bat', big: 2.2, spec: { kind: 'melee', rate: 1, single: { damage: 100, hitAt: 0.14, until: 0.3, reach: 3.2, arcDeg: 180, launch: 5, dash: { from: 0.04, to: 0.24, distance: 1.5 } } } } },
   lanzhu: { cast: 0.5, from: 0.3, seconds: 6, haste: 1.8, touch: 0.95, damage: 100, launch: 1.6 },
 };
+
+export const SLEEPERS = 30; // 場上最多留著幾隻被彼方催眠的，再多就讓最早睡著的消失
 
 // 觸控沒有在瞄準時的面向：先保持原方向 hold 秒，再以 turnRate（rad/s）轉向移動的方向
 export const FACING = { hold: 0.5, turnRate: 14 };

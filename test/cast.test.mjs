@@ -92,11 +92,6 @@ test('殭屍：睡著與被捲起時浮在空中，定住時完全不動，醒�
   Object.assign(zombie, { state: 'walk', stateTime: 0, hold: null });
   run(0.6);
   assert.ok(Math.abs(rootY() - ground) < 0.04);
-  hold('freeze');
-  run(0.3);
-  const before = snapshot(mesh);
-  run(0.5);
-  assert.ok(largestTurn(before, snapshot(mesh)) < 1e-6);
 });
 
 test('米雅：巨大球棒揮擊時不會陷進地板，時間到換回原本的武器時動作連續', { skip }, async () => {
@@ -104,7 +99,7 @@ test('米雅：巨大球棒揮擊時不會陷進地板，時間到換回原本�
   const hero = createHero(mesh);
   const player = playerAt();
   for (let i = 0; i < 30; i++) hero.update(player, FRAME);
-  hero.equip('bat', POWERS.mia.big);
+  hero.equip('bat', POWERS.mia.arm.big);
   for (let i = 0; i < 30; i++) hero.update(player, FRAME);
   player.swing = { step: 3, time: 0, heading: 0 };
   let lowest = Infinity;
@@ -126,9 +121,9 @@ test('米雅：連續揮巨大球棒，每一次都從收棒接回去，不會�
   const mesh = await load('mia');
   const hero = createHero(mesh);
   const player = playerAt();
-  hero.equip('bat', POWERS.mia.big);
+  hero.equip('bat', POWERS.mia.arm.big);
   for (let i = 0; i < 30; i++) hero.update(player, FRAME);
-  const every = 1 / POWERS.mia.bat.rate;
+  const every = 1 / POWERS.mia.arm.spec.rate;
   const first = { usual: 0, joint: 0 };
   let last = snapshot(mesh);
   for (let n = 0; n < 4; n++) {

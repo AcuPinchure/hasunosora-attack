@@ -8,7 +8,7 @@ import { PALM } from './arms.js';
 import { measureBody } from './body.js';
 import { castPose } from './cast.js';
 import { faceMorphs } from './face.js';
-import { CARRY, holdWeapon, raisedAt, recoilAt } from './hold.js';
+import { CARRY, DUAL, holdWeapon, raisedAt, recoilAt } from './hold.js';
 import { createHips, ready, scurry } from './locomotion.js';
 import { cutting, lengthOf, passing, recovered, swing } from './melee.js';
 import { ease, wave } from './motion.js';
@@ -58,10 +58,11 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
   const sway = createSway(mesh);
   const { group } = mesh;
   let hips = null;
+  let aimed = 0;
   let clock = 0;
   let running = 0; // 0 為站著，1 為跑步
   let turning = 0;
-  const guns = {}; // 雙槍為 L、R，其他武器只有 R
+  const guns = {}; // 雙槍與機槍為 L、R，其他武器只有 R
   let weapon = null;
   let size = 1; // 武器放大幾倍
   let swap = null; // 剛換武器：{ time, turns }，turns 為手臂原本的角度
@@ -79,14 +80,15 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
   // 讓開火的手臂往上抬，並更新槍口閃光與前護木
   function fire(pose, dt) {
     const { recoil } = WEAPONS[weapon].feel ?? {};
-    for (const [hand, { flash, slide }] of Object.entries(guns)) {
+    for (const [hand, { flash, slide, barrels }] of Object.entries(guns)) {
       const t = fired[hand];
-      if (weapon === 'pistol') {
+      if (DUAL.has(weapon)) {
         const [rx, ry, rz] = pose.bones[`${SIDES[hand]}腕`];
         pose.bones[`${SIDES[hand]}腕`] = [rx - recoil.rise * recoilAt(t, recoil.seconds), ry, rz];
       }
       if (flash) flash.visible = t < FEEL.flashSeconds;
       if (slide) slide.position.z = -PUMP.length * Math.sin(Math.PI * clamp01((t - PUMP.from) / PUMP.seconds)) ** 2;
+      if (barrels) barrels.rotation.z += dt * (t < 0.2 ? 38 : 6); // 槍管一直轉，開火時更快
       fired[hand] += dt;
     }
   }
@@ -138,18 +140,22 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
     strike = null;
     delete guns.L;
     guns.R = attach(mesh, '右', id, color, big);
-    if (id === 'pistol') guns.L = attach(mesh, '左', id, color);
+    if (DUAL.has(id)) guns.L = attach(mesh, '左', id, color);
     const { group: held, grip } = guns.R;
-    rig.mount = id === 'pistol' ? null : { at: held.position, turn: held.quaternion, scale: held.scale.z, left: grip.left?.position ?? null };
+    rig.mount = DUAL.has(id) ? null : { at: held.position, turn: held.quaternion, scale: held.scale.z, left: grip.left?.position ?? null };
   }
   const api = {
     guns,
     equip,
     group,
+    mesh,
     body,
+    // 上半身目前朝向哪裡
+    facing: () => aimed,
 
     // 開火：下一次 update 就舉平雙槍，並看得到槍口閃光
     kick(hand) {
+      if (!guns[hand]?.flash) return; // 大招剛結束的那一格，手上還沒換回來
       fired[hand] = 0;
       guns[hand].flash.rotation.z = Math.random() * Math.PI;
       guns[hand].flash.scale.setScalar(WEAPONS[weapon].feel.flash * (0.85 + Math.random() * 0.4));
@@ -161,7 +167,7 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
     },
 
     // 槍口（近戰為刀身末端）目前的世界座標
-    muzzle: (hand) => (guns[hand].muzzle ?? guns[hand].blade.to).getWorldPosition(new THREE.Vector3()),
+    muzzle: (hand) => ((guns[hand] ?? guns.R).muzzle ?? guns.R.blade.to).getWorldPosition(new THREE.Vector3()),
 
     // 連同模型一起釋放
     dispose() {
@@ -226,13 +232,14 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       if (cast?.moves) pose.feet = blendPose(pose, scurry(context), share).feet; // 邊跳邊走
       pose.hands = cast ? [] : holdWeapon(weapon, {
         state, stateTime: player.stateTime, raised, running: share,
-        sway: share * wave(step.phase, 0.5), kick: weapon === 'pistol' ? 0 : recoilAt(fired.R, WEAPONS[weapon].feel?.recoil.seconds),
+        sway: share * wave(step.phase, 0.5), kick: DUAL.has(weapon) ? 0 : recoilAt(fired.R, WEAPONS[weapon].feel?.recoil.seconds),
       });
       if (strike) pose = attack(strike, player, dt, lag, share, context, pose) ?? pose;
       if (from && since < change) pose = blendPose(from, pose, change === STRIKE ? since / change : ease(0, change, since));
       else from = null;
       pose = { ...pose, bones: { ...pose.bones } }; // 以下會修改
 
+      aimed = player.aim;
       group.position.set(player.x, 0, player.z);
       group.rotation.y = step.hips + (pose.turn ?? 0) + (player.spin ?? 0); // spin：發動動畫裡全身的轉圈
       fire(pose, dt);

@@ -32,7 +32,7 @@ window.drawPowers = async (heroes, zombies, { times, width = 480, height = 300, 
     mesh.group.children[0].castShadow = true;
     const hero = createHero(mesh, { color: COLORS[id] });
     stage.scene.add(hero.group);
-    const effects = createPowerEffects({ scene: stage.scene, camera: stage.camera, id, color: COLORS[id] });
+    const effects = createPowerEffects({ scene: stage.scene, camera: stage.camera, id, color: COLORS[id], mesh });
     effects.warm(() => stage.render());
     views.reset();
     const spots = Array.from({ length: crowd }, (_, i) => ({ x: Math.sin(i * 2.4) * (1.6 + i * 0.27), z: Math.cos(i * 2.4) * (1.6 + i * 0.27) }));

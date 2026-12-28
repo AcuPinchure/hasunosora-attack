@@ -1,7 +1,7 @@
 // 選單的音效。需要 Chrome 與已轉好的角色檔。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { click, pause, screenOf, skip, title } from './open-game.mjs';
+import { click, pause, screenOf, settled, skip, title } from './open-game.mjs';
 
 test('選單的每一種按鈕各響一次；設定裡的選項沒有聲音', { skip }, async (t) => {
   const { page, errors, requests } = await title(t, { width: 844, height: 390, touch: true, prepare: (page) => page.evaluateOnNewDocument(() => {
@@ -15,6 +15,7 @@ test('選單的每一種按鈕各響一次；設定裡的選項沒有聲音', { 
   });
   const heard = () => page.evaluate(() => window.__played.splice(0));
   const press = async (selector, expected) => {
+    await settled(page);
     await page.click(selector);
     await pause(60);
     assert.deepEqual(await heard(), expected, selector);

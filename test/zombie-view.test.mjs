@@ -49,16 +49,6 @@ test('換掉一整批 24 隻時全部畫得出來，複本不超過上限', asyn
   assert.ok(views.count <= 44, `${views.count}`);
 });
 
-test('凍結時染成藍色，解除後恢復', async () => {
-  const scene = new THREE.Scene();
-  const views = createZombieViews(scene, await meshes(1));
-  const glow = () => views.crowds[0].glowAt(0).getHexString();
-  views.sync([zombieAt({ id: 1, state: 'held', hold: { kind: 'freeze', left: 1 } })], FRAME, 0);
-  assert.notEqual(glow(), '000000');
-  views.sync([zombieAt({ id: 1 })], FRAME, 0);
-  assert.equal(glow(), '000000');
-});
-
 test('一次畫很多隻的骨架和 three.js 自己算的一致，換很多種姿勢都一樣', async () => {
   const [mesh] = await meshes(1);
   const views = createZombieViews(new THREE.Scene(), [mesh]);

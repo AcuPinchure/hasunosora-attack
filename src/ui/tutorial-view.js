@@ -8,9 +8,9 @@ const TEXT = { move: 'mode', aim: 'mode', health: '', power: 'mode', weapon: 'we
 
 // 這把武器會過熱、要冷卻，還是都不用等
 const waiting = (weapon) => {
-  const { kind, heat, burst, rate } = WEAPONS[weapon];
+  const { kind, heat } = WEAPONS[weapon];
   if (heat) return 'heat';
-  return kind === 'melee' ? 'melee' : burst || rate <= 1 ? 'wait' : 'none';
+  return kind === 'melee' ? 'melee' : 'wait';
 };
 
 export function createTutorialView(root, { i18n, onNext, onSkip, onCheck }) {

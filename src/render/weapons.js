@@ -177,6 +177,29 @@ const SHAPES = {
     left: [0, 0.025, 0.25],
   }),
 
+  // 璃奈大招的機槍：六根槍管繞著軸心轉
+  minigun: ({ main, pale, deep }) => ({
+    body: [
+      [box(0.1, 0.1, 0.2, 0, 0.05, 0.02), WHITE],
+      [box(0.106, 0.034, 0.19, 0, 0.098, 0.02), main],
+      [tube(0.052, 0.11, 0.17, 0.05, { sides: 24 }), DARK],
+      [new THREE.CylinderGeometry(0.056, 0.056, 0.075, 24).rotateZ(HALF).translate(0, -0.02, 0.05), pale], // 彈鼓
+      ...both((side) => stud(0.034, side, 0.0385, -0.02, 0.05), deep),
+      ...both((side) => stud(0.016, side, 0.0535, 0.05, 0.02), '#ff5fb4'), // 發光的側燈
+      ...row(4, (i) => box(0.05, 0.008, 0.014, 0, 0.118, -0.045 + i * 0.036, { fine: true }), DARK),
+      [tube(0.034, -0.14, -0.075, 0.05, { sides: 18 }), STEEL],
+      [box(0.04, 0.09, 0.05, 0, -0.025, -0.03, { tilt: 0.24 }), DARK],
+    ],
+    axis: 0.05,
+    barrels: [
+      ...row(6, (i) => tube(0.0125, 0.16, 0.6, 0, { sides: 10 }).translate(Math.cos((i / 6) * TAU) * 0.032, Math.sin((i / 6) * TAU) * 0.032, 0), STEEL),
+      [tube(0.05, 0.31, 0.335, 0, { sides: 24 }), main],
+      [tube(0.05, 0.54, 0.575, 0, { sides: 24 }), DARK],
+      ...row(3, (i) => box(0.014, 0.014, 0.04, Math.cos((i / 3) * TAU) * 0.049, Math.sin((i / 3) * TAU) * 0.049, 0.557, { fine: true }), pale),
+    ],
+    muzzle: [0, 0.05, 0.62],
+  }),
+
   // 演唱會的螢光棒：素面的深色握把，接一小段代表色，再來就是發光的棒身
   saber: ({ main }) => ({
     body: [
@@ -237,8 +260,8 @@ function shapeOf(id, color) {
   if (!made.has(key)) {
     const main = new THREE.Color(color);
     const mix = (other, share) => main.clone().lerp(new THREE.Color(other), share);
-    const { body, slide, ...rest } = SHAPES[id]({ main, pale: mix('#ffffff', 0.55), deep: mix('#2a2140', 0.35) });
-    made.set(key, { ...rest, body: merged(body), slide: slide && merged(slide) });
+    const { body, slide, barrels, ...rest } = SHAPES[id]({ main, pale: mix('#ffffff', 0.55), deep: mix('#2a2140', 0.35) });
+    made.set(key, { ...rest, body: merged(body), slide: slide && merged(slide), barrels: barrels && merged(barrels) });
   }
   return made.get(key);
 }
@@ -289,6 +312,8 @@ export function createWeaponModel(id, color) {
   };
   const body = mesh(shape.body);
   const slide = shape.slide ? mesh(shape.slide) : null;
+  const barrels = shape.barrels ? mesh(shape.barrels) : null;
+  if (barrels) barrels.position.y = shape.axis;
   const beam = shape.beam ? createBeam(shape.beam) : null;
   if (beam) {
     beam.setColor(color);
@@ -305,6 +330,7 @@ export function createWeaponModel(id, color) {
   return {
     group,
     slide,
+    barrels,
     flash,
     muzzle: shape.muzzle ? point(shape.muzzle) : null,
     blade: shape.blade ? { from: point([0, 0, shape.blade[0]]), to: point([0, 0, shape.blade[1]]) } : null,
@@ -314,6 +340,7 @@ export function createWeaponModel(id, color) {
       const other = shapeOf(id, next);
       body.geometry = other.body;
       if (slide) slide.geometry = other.slide;
+      if (barrels) barrels.geometry = other.barrels;
       beam?.setColor(next);
     },
 

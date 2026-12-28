@@ -55,18 +55,18 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
       });
       return `<div class="wide"><h2>${t('levels')}</h2><div class="levels">${cards.join('')}</div>${button('back', 'back')}</div>`;
     },
-    // 中央留空，露出後面的展示台
+    // 左邊選項、中間留空露出後面的舞台、右邊說明與按鈕
     characters() {
       const id = pick?.id ?? save.data.character;
-      const list = CHARACTER_IDS.map((one) => `<button type="button" class="sign ${one === id ? 'chosen' : ''}" aria-pressed="${one === id}" data-character="${one}" style="--tint:${COLORS[one]}">${t(`name.${one}`)}</button>`);
+      const list = CHARACTER_IDS.map((one, i) => `<button type="button" class="sign ${one === id ? 'chosen' : ''}" aria-pressed="${one === id}" data-character="${one}" style="--tint:${COLORS[one]};--i:${i}">${t(`name.${one}`)}</button>`);
       const status = !pick ? '' : pick.reason ? `<p class="trouble">${t(`loadError.${pick.reason.reason}`, pick.reason)}</p><button type="button" class="sign" data-character="${id}">${t('reload')}</button>` : `<p class="fetching">${t('fetching', pick)}</p>`;
-      return `<h2>${t('characters')}</h2><div class="rack cast">${list.join('')}</div><div class="about" aria-live="polite" style="--tint:${COLORS[id]}"><h3>${t(`name.${id}`)}</h3><p class="power"><small>${t('superpower')}</small><span lang="ja">${t(`power.${id}`)}</span></p><p>${t(`power.${id}.note`)}</p>${status}</div><div class="leave">${button('back', 'back')}<button type="button" class="sign primary" data-action="choose" ${pick ? 'disabled' : ''}>${t('choose')}</button></div>`;
+      return `<h2>${t('characters')}</h2><div class="rack cast">${list.join('')}</div><div class="about" aria-live="polite" style="--tint:${COLORS[id]}"><h3>${t(`name.${id}`)}</h3><p class="power"><small>${t('superpower')}</small><span lang="ja">${t(`power.${id}`)}</span></p><p>${t(`power.${id}.note`)}</p>${status}</div><div class="space"></div><div class="leave">${button('back', 'back')}<button type="button" class="sign primary" data-action="choose" ${pick ? 'disabled' : ''}>${t('choose')}</button></div>`;
     },
     weapons() {
       const { weapon } = save.data;
-      const list = WEAPON_IDS.map((id) => `<button type="button" class="sign ${id === weapon ? 'chosen' : ''}" aria-pressed="${id === weapon}" data-weapon="${id}">${t(`weapon.${id}`)}</button>`);
+      const list = WEAPON_IDS.map((id, i) => `<button type="button" class="sign ${id === weapon ? 'chosen' : ''}" aria-pressed="${id === weapon}" data-weapon="${id}" style="--i:${i}">${t(`weapon.${id}`)}</button>`);
       const stats = Object.entries(statsOf(weapon)).map(([key, { value, best, share }]) => `<span>${t(`stat.${key}`)}</span><div class="bar" role="meter" aria-label="${t(`stat.${key}`)}" aria-valuemin="0" aria-valuemax="${Math.round(best * 10) / 10}" aria-valuenow="${Math.round(value * 10) / 10}"><i style="width:${share * 100}%"></i></div>`);
-      return `<h2>${t('weapons')}</h2><div class="rack">${list.join('')}</div><div class="about" aria-live="polite"><h3>${t(`weapon.${weapon}`)}</h3><div class="stats">${stats.join('')}</div>${NOTED.has(weapon) ? `<p class="note">${t(`weapon.${weapon}.note`)}</p>` : ''}</div><div class="leave">${button('back', 'back')}${button('depart', 'depart', 'primary')}</div>`;
+      return `<h2>${t('weapons')}</h2><div class="rack">${list.join('')}</div><div class="about" aria-live="polite"><h3>${t(`weapon.${weapon}`)}</h3><div class="stats">${stats.join('')}</div>${NOTED.has(weapon) ? `<p class="note">${t(`weapon.${weapon}.note`)}</p>` : ''}</div><div class="space"></div><div class="leave">${button('back', 'back')}${button('depart', 'depart', 'primary')}</div>`;
     },
     settings: () => `<div class="wide"><h2>${t('settings')}</h2><div class="panel settings">
       <span>${t('language')}</span>${choices('language', Object.keys(LANGUAGES), i18n.language, (id) => LANGUAGES[id])}
@@ -89,6 +89,7 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
   // 同一頁重畫時，留在原本捲到的位置
   const SCROLLING = ['.rack', '.about'];
   function render() {
+    element.classList.remove('enter');
     const same = element.dataset.screen === screen;
     const parts = () => [element, ...SCROLLING.map((selector) => element.querySelector(selector))];
     const tops = same ? parts().map((part) => part?.scrollTop ?? 0) : [];
@@ -133,8 +134,15 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
       detail = payload;
       guard.open(SUDDEN[screen] ?? 0);
       render();
+      element.classList.add('enter'); // 按鈕滑進來，只在換頁時
+      element.querySelector('.rack [aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
       // 讓鍵盤可以直接操作選單；進入戰鬥時按鈕已經消失，空白鍵只會射擊
       (element.querySelector('.primary') ?? element.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
+    },
+    // 選角色與選武器時中間的空位，left、right 是佔畫面寬度的比例
+    room() {
+      const box = element.querySelector('.space')?.getBoundingClientRect();
+      return box ? { left: box.left / innerWidth, right: box.right / innerWidth } : { left: 0, right: 1 };
     },
     // 選定的動畫演完之前，整頁都不能按
     lock(on) {

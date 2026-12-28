@@ -4,7 +4,7 @@ import { ARENA, COLORS, WEAPONS } from '../config.js';
 import { bulletGeometry } from './bullets.js';
 import { merged, toon } from './toon.js';
 
-const POOL = { tracers: 16, pellets: 22, shells: 24, stars: 12, bits: 72, cuts: 16, rings: 4 };
+const POOL = { tracers: 24, pellets: 22, shells: 24, stars: 12, bits: 72, cuts: 16, rings: 4 };
 const GRAVITY = 9;
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 

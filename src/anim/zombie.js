@@ -213,12 +213,6 @@ export function createZombieActor(mesh) {
     // show 為 pose 時擺好姿勢；keep 只移動，沿用上一次的姿勢；hide 看不到，之後也不必接續。回傳姿勢是否換過
     update(zombie, dt, show = 'pose') {
       group.position.set(zombie.x, 0, zombie.z);
-      // 凍住：姿勢完全不變
-      if (zombie.state === 'held' && zombie.hold?.kind === 'freeze' && pose) {
-        entered = zombie.stateTime;
-        last = { x: zombie.x, z: zombie.z };
-        return false;
-      }
       clock += dt;
       since += dt;
       const { sin, cos } = Math;

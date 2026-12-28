@@ -21,12 +21,12 @@ export function sweep(from, to, { x, z, r }) {
 }
 
 // enemies() 回傳目前的敵人，strike(enemy, { damage, heading, knock, launch, step }) 讓牠受傷
-export function createAttacks({ id, spec = WEAPONS[id], arena, player, enemies, strike, emit }) {
+export function createAttacks({ id, spec = WEAPONS[id], arena, player, enemies, strike, emit, firstId = 0 }) {
   const bullets = [];
   let mine = null; // 由這把武器揮出的一擊。大招可能換成另一把
   let struck = null; // 這一擊已經打中的
   let start = null; // 這一擊開始的位置
-  let nextId = 0;
+  let nextId = firstId; // 兩把武器的子彈不能同號
 
   const alive = () => enemies().filter(({ hp }) => hp > 0);
 

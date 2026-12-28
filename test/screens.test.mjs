@@ -1,7 +1,7 @@
 // 以正式打包的頁面測試畫面與流程。需要 Chrome 與已轉好的角色檔。
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { click, countShots, pause, play, playerOf, screenOf, skip, title, until, winLevel } from './open-game.mjs';
+import { click, countShots, pause, play, playerOf, press, screenOf, skip, title, until, winLevel } from './open-game.mjs';
 
 // 這些測試不量時間，可以同時開幾個瀏覽器
 describe('畫面', { concurrency: 3 }, () => {
@@ -159,6 +159,7 @@ for (const [width, height, touch = false] of [[844, 390], [1280, 720], [667, 375
           while (flow.screen !== 'title') ['pause', 'toLevels', 'back'].forEach((action) => flow.send(action));
           i18n.set(language);
           actions.forEach((action) => flow.send(action));
+          for (const one of document.getAnimations()) if (one.effect.getTiming().iterations === 1) one.finish(); // 按鈕滑到定位再量
           const where = `${language} ${screen}`;
           if (flow.screen !== screen) found.push(`${where} 到不了`);
           for (const element of document.querySelectorAll('#ui button, #ui h1, #ui h2, #ui .goal, #ui a, #ui p')) {
@@ -189,7 +190,7 @@ test('選武器：展示的模型、名稱、說明都換掉；重新載入後�
   const read = () => page.evaluate(() => [__app.preview.weapon, document.querySelector('.about h3').textContent, [...document.querySelectorAll('.about [role=meter]')].map((bar) => bar.ariaValueNow).join('/') + (document.querySelector('.about .note')?.textContent ?? ''), document.querySelector('[data-weapon][aria-pressed=true]').dataset.weapon]);
   const seen = [];
   for (const id of ['shotgun', 'smg', 'rifle', 'saber', 'bat', 'pistol', 'saber']) {
-    await page.click(`[data-weapon=${id}]`);
+    await press(page, `[data-weapon=${id}]`);
     const now = await read();
     assert.deepEqual([now[0], now[3]], [id, id]);
     seen.push(now.join());
@@ -246,7 +247,7 @@ test('從暫停進入選武器再返回，戰況不變；重新開始仍用原�
   const before = await read();
   await click(page, 'changeWeapon');
   assert.equal(await screenOf(page), 'weapons');
-  await page.click('[data-weapon=bat]');
+  await press(page, '[data-weapon=bat]');
   await pause(200);
   await click(page, 'back');
   assert.equal(await screenOf(page), 'paused');
@@ -255,7 +256,7 @@ test('從暫停進入選武器再返回，戰況不變；重新開始仍用原�
   assert.equal(await page.evaluate(() => __app.weapon), 'smg');
   await click(page, 'pause');
   await click(page, 'changeWeapon');
-  await page.click('[data-weapon=bat]');
+  await press(page, '[data-weapon=bat]');
   await click(page, 'depart');
   assert.equal(await page.evaluate(() => __app.weapon), 'bat');
   assert.equal((await playerOf(page)).hp, 100);

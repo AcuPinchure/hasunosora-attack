@@ -1,10 +1,10 @@
-// 按下「下一步」之後的演出：轉一圈，停一下，才換到下一頁；出發時再淡出到全黑。
+// 按下「下一步」之後的演出：轉一圈，停一下，才換到下一頁；出發時轉完就淡出到全黑。
 import { clamp01 } from '../math.js';
 
-const [SPIN, HOLD] = [0.5, 1]; // 轉一圈與停住的秒數
+const SPIN = 0.5; // 轉一圈的秒數
 
-// fade、dark 為停住之後淡出與全黑的秒數
-export function createConfirm({ fade = 0, dark = 0 } = {}) {
+// hold 為轉完之後停住的秒數，fade、dark 為再之後淡出與全黑的秒數
+export function createConfirm({ hold = 0.5, fade = 0, dark = 0 } = {}) {
   let time = null;
   return {
     get active() {
@@ -17,7 +17,7 @@ export function createConfirm({ fade = 0, dark = 0 } = {}) {
     },
     // 畫面多黑，0 到 1
     get shade() {
-      return fade && time !== null ? clamp01((time - SPIN - HOLD) / fade) : 0;
+      return fade && time !== null ? clamp01((time - SPIN - hold) / fade) : 0;
     },
     start() {
       time = 0;
@@ -29,7 +29,7 @@ export function createConfirm({ fade = 0, dark = 0 } = {}) {
     update(dt) {
       if (time === null) return false;
       time += dt;
-      if (time < SPIN + HOLD + fade + dark - 1e-9) return false;
+      if (time < SPIN + hold + fade + dark - 1e-9) return false;
       time = null;
       return true;
     },

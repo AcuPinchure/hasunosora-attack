@@ -13,6 +13,7 @@ import { createField } from './render/field.js';
 import { createMarker } from './render/marker.js';
 import { createPowerEffects } from './render/powers/index.js';
 import { createOrbitInput, createPreview } from './render/preview.js';
+import { createSet } from './render/set.js';
 import { createShowcase } from './render/showcase.js';
 import { createSmoke } from './render/smoke.js';
 import { createStage } from './render/stage.js';
@@ -168,8 +169,10 @@ export function createApp({ canvas, ui, tools = false }) {
   stage.setResolution(RESOLUTIONS[save.data.resolution]);
   stage.setShadow(save.data.shadow === 'on');
 
-  const preview = createPreview(stage.renderer);
-  const showcase = createShowcase(stage.renderer);
+  const set = createSet(stage.renderer, { room: () => screens.room() });
+  const preview = createPreview(set);
+  const showcase = createShowcase(set);
+  const choosing = (screen) => screen === 'characters' || screen === 'weapons';
   // 展示武器或角色時，拖曳轉動的是畫面上的那一個
   const onShow = () => (flow.screen === 'characters' ? showcase : preview);
   const orbit = createOrbitInput(canvas, { rotate: (...by) => onShow().rotate(...by), zoom: (by) => onShow().zoom(by) });
@@ -265,7 +268,7 @@ export function createApp({ canvas, ui, tools = false }) {
   function rehearse() {
     if (power) return;
     const color = COLORS[character];
-    power = createPowerEffects({ scene: stage.scene, camera: stage.camera, id: character, color });
+    power = createPowerEffects({ scene: stage.scene, camera: stage.camera, id: character, color, mesh: models.get(character) });
     power.warm(() => stage.render());
     cutin = createCutin(stage.renderer, models.get(character), { id: character, color });
     cutin.warm();
@@ -313,10 +316,10 @@ export function createApp({ canvas, ui, tools = false }) {
   // 規則發生的事 → 畫面。hero 更新之後才呼叫，槍口的位置才是這一格的
   const show = {
     shot({ hand }) {
-      const { feel } = WEAPONS[weapon];
+      const { feel } = WEAPONS[game.held];
       hitStop.renew(feel.stop);
       stage.shake.kick(feel.shake);
-      if (weapon === 'shotgun') pumpIn = PUMP.from; // 彈殼等到拉滑套時才彈出
+      if (game.held === 'shotgun') pumpIn = PUMP.from; // 彈殼等到拉滑套時才彈出
       else effects.shell(hero.muzzle(hand), game.player.aim, feel.shell);
     },
     blast({ heading }) {
@@ -329,8 +332,9 @@ export function createApp({ canvas, ui, tools = false }) {
       trails[game.held].begin();
     },
     hit({ x, z, step, power: special }) {
-      if (special && !step) return hitStop.hit(0.03); // 特效由大招自己負責
       const at = { x, y: WEAPON.muzzleHeight, z };
+      if (special && !step && game.held === 'minigun') return effects.spark(at, 0.8); // 打得太密，不停頓
+      if (special && !step) return hitStop.hit(0.03); // 特效由大招自己負責
       effects.spark(at, step === 3 ? 1.5 : 1);
       hitStop.hit(step ? FEEL.meleeStop[step - 1] : WEAPONS[weapon].feel.stop);
       if (!step) return;
@@ -353,7 +357,8 @@ export function createApp({ canvas, ui, tools = false }) {
     },
     release() {
       if (game.power?.armed) {
-        hero.equip('bat', POWERS[character].big);
+        const { id, big } = POWERS[character].arm;
+        hero.equip(id, big);
         trails.bat.setColor(GOLD);
       }
       hitStop.renew(IMPACT.stop);
@@ -361,7 +366,7 @@ export function createApp({ canvas, ui, tools = false }) {
       stage.shake.kick(IMPACT.shake);
       if (save.data.impact === 'on') flash(IMPACT.seconds);
     },
-    slashes() {
+    burst() {
       hitStop.renew(IMPACT.stop);
       hitStop.hit(IMPACT.stop);
       stage.shake.kick(IMPACT.shake);
@@ -461,7 +466,7 @@ export function createApp({ canvas, ui, tools = false }) {
       game.charge = CHARGE.full;
       audio.play('charged');
     }
-    if (tutorial.step === 'weapon') game.endPower(); // 說明的是自己的武器，米雅要先收起巨大球棒
+    if (tutorial.step === 'weapon') game.endPower(); // 說明的是自己的武器，璃奈與米雅要先收起大招的武器
   }
   // 按了教學的按鈕
   function teach(change) {
@@ -512,11 +517,11 @@ export function createApp({ canvas, ui, tools = false }) {
     lesson.show(tutorial, { mode: input.mode, weapon, character }, SHOWN[tutorial.step][input.mode].map((find) => find()));
   }
 
-  const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof', 'charged', 'stage', 'slashes']);
-  const NAMED = { heart: 'heartPop', pop: 'bubblePop', linked: 'zap', windup: 'claw', die: 'zombieDie' };
-  const SHOT = { pistol: ['shot', 'shell'], shotgun: ['shotgunShot'], smg: ['smgShot', 'shell'], rifle: ['rifleShot', 'shell'] };
-  const soundsOf = ({ type, step, id }) => {
-    if (type === 'shot') return SHOT[weapon];
+  const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof', 'charged', 'stage', 'burst']);
+  const NAMED = { heart: 'heartPop', pop: 'bubblePop', windup: 'claw', die: 'zombieDie' };
+  const SHOT = { pistol: ['shot', 'shell'], shotgun: ['shotgunShot'], smg: ['smgShot', 'shell'], minigun: ['smgShot', 'shell'], rifle: ['rifleShot', 'shell'] };
+  const soundsOf = ({ type, step, id, hand }) => {
+    if (type === 'shot') return game.held === 'minigun' && hand === 'L' ? [] : SHOT[SHOT[game.held] ? game.held : weapon] ?? []; // 機槍兩手輪流，只響一半
     if (type === 'swing') return step === 3 ? [`${game.held}Swing`, 'finisher'] : [`${game.held}Swing`];
     if (type === 'hit') return [step ? `${game.held}Hit` : 'zombieHit'];
     if (type === 'power') return [cutin.timing.sound];
@@ -569,7 +574,7 @@ export function createApp({ canvas, ui, tools = false }) {
       show[event.type]?.(event);
       power.on(event, scene());
     }
-    effects.sync(game.bullets, hero.muzzle, WEAPONS[weapon].feel?.tracer);
+    effects.sync(game.bullets, hero.muzzle, WEAPONS[game.held].feel?.tracer);
     strike(dt);
     handle(dt);
     const paced = hitStop.update(dt);
@@ -613,16 +618,14 @@ export function createApp({ canvas, ui, tools = false }) {
   function frame(now) {
     const dt = last === null ? 0 : Math.min(MAX_FRAME, (now - last) / 1000);
     last = now;
-    if (flow.screen === 'weapons') {
-      const done = preview.update(dt);
+    if (choosing(flow.screen)) {
+      const done = [showcase.update(dt), preview.update(dt)];
       darken(preview.shade);
-      finishPick(done);
-      if (flow.screen === 'weapons') preview.render(); // 換頁後展示的東西已經收掉，不再畫
-      return;
-    }
-    if (flow.screen === 'characters') {
-      finishPick(showcase.update(dt));
-      if (flow.screen === 'characters') showcase.render();
+      finishPick(done.includes(true));
+      if (!choosing(flow.screen)) return; // 進入戰鬥，下一格再畫
+      set.update(dt);
+      if (flow.screen === 'weapons' && !set.sliding) showcase.clear(); // 已經滑出畫面
+      set.render(flow.screen === 'weapons' ? preview.scale : 1);
       return;
     }
     if (inLevel && cutin?.active) return perform(dt);
@@ -665,10 +668,9 @@ export function createApp({ canvas, ui, tools = false }) {
     if (action === 'retryLoad') load();
     // 中途離開或重來也算成績
     if (inLevel && ((from === 'paused' && ['restart', 'toLevels'].includes(action)) || action === 'depart')) record();
-    if (from === 'characters') {
-      forget();
-      showcase.clear();
-    }
+    if (from === 'characters') forget();
+    if (choosing(screen)) set.go(screen, choosing(from));
+    else showcase.clear();
     if (screen === 'characters') display();
     if (action === 'depart') {
       weapon = save.data.weapon;
@@ -748,7 +750,7 @@ export function createApp({ canvas, ui, tools = false }) {
     get tutorial() {
       return tutorial;
     },
-    flow, i18n, save, stage, input, marker, effects, smoke, audio, step, preview, showcase, choose,
+    flow, i18n, save, stage, input, marker, effects, smoke, audio, step, set, preview, showcase, choose,
     get character() {
       return character;
     },

@@ -55,9 +55,10 @@ export function createWeapon(id, spec = WEAPONS[id]) {
     return shot();
   }
 
+  // 下一發可能晚一格才射出，多等一格才算停火
   // 沒有在射擊時一律以 cooling 倍的速度冷卻
   function warm(dt) {
-    if (!cooling && sinceShot < 1 / rate - EPSILON) heat += dt;
+    if (!cooling && sinceShot < 1 / rate + dt - EPSILON) heat += dt;
     else heat = Math.max(0, heat - heating.cooling * dt);
     if (heat >= heating.limit - EPSILON) {
       heat = heating.limit;

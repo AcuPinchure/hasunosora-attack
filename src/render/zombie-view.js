@@ -8,7 +8,6 @@ import { createCrowd } from './crowd.js';
 
 const MOST = 160; // 複本的上限：試煉最後一階同時 120 隻，加上正在倒下、消失的
 const BUSY = 40; // 畫面上超過這麼多隻時，每隻的姿勢隔一格更新一次，位置仍然每格都動
-const FROST = { amount: 0.42, color: '#3d5cff' }; // 凍結時染成藍色
 const FLASH = { seconds: 0.09, amount: 0.75 };
 const TURN = 20; // 被打飛時轉身的速度（rad/s）
 
@@ -114,8 +113,7 @@ export function createZombieViews(scene, meshes, { sees = () => true } = {}) {
         const seen = shown.state === 'appear' ? ease(0, ZOMBIE.appear, shown.stateTime) : 1;
         const opacity = seen * (shown.vanishing === null ? 1 : clamp01(1 - shown.vanishing / ZOMBIE.vanish));
         mesh.setOpacity(opacity);
-        if (view.flash <= 0 && zombie.hold?.kind === 'freeze') mesh.setFlash(FROST.amount, FROST.color);
-        else mesh.setFlash(FLASH.amount * clamp01(view.flash / FLASH.seconds));
+        mesh.setFlash(FLASH.amount * clamp01(view.flash / FLASH.seconds));
         view.flash = Math.max(0, view.flash - dt); // 停頓時也會退掉
         if (visible && opacity > 0) draw(view);
       }

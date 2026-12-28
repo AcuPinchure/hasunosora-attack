@@ -66,7 +66,7 @@ test('每種聲音都算得出來：有聲音、不爆音、結尾歸零', () =>
     assert.ok(Math.abs(data.at(-1)) < 0.02, name);
   }
   const powers = Object.keys(POWERS).map((id) => `power_${id}`);
-  assert.deepEqual(Object.keys(SOUNDS).sort(), ['batHit', 'batSwing', 'select', 'claw', 'clear', 'down', 'finisher', 'hurt', 'overheat', 'poof', 'pump', 'rifleShot', 'saberHit', 'saberSwing', 'shell', 'shot', 'shotgunShot', 'smgShot', 'zombieDie', 'zombieHit', 'charged', 'stage', 'cutin', 'cutinAyumu', 'cutinSetsuna', 'wind', 'heartPop', 'bubblePop', 'slashes', 'zap', ...powers].sort());
+  assert.deepEqual(Object.keys(SOUNDS).sort(), ['batHit', 'batSwing', 'select', 'claw', 'clear', 'down', 'finisher', 'hurt', 'overheat', 'poof', 'pump', 'rifleShot', 'saberHit', 'saberSwing', 'shell', 'shot', 'shotgunShot', 'smgShot', 'zombieDie', 'zombieHit', 'charged', 'stage', 'cutin', 'cutinAyumu', 'cutinSetsuna', 'wind', 'heartPop', 'bubblePop', 'burst', ...powers].sort());
   assert.ok(SOUNDS.shot.seconds <= 0.2);
 });
 

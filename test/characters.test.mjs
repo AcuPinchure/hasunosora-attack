@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHARACTER_IDS } from '../src/config.js';
-import { click, pause, play, screenOf, skip, title, until, winLevel } from './open-game.mjs';
+import { click, pause, play, press, screenOf, skip, title, until, winLevel } from './open-game.mjs';
 
 test('選角色：下載時顯示百分比且不能按下一步，完成後換上並記住；重新載入後只下載那一位', { skip }, async (t) => {
   let release;
@@ -20,7 +20,7 @@ test('選角色：下載時顯示百分比且不能按下一步，完成後換�
   assert.deepEqual(models().filter((id) => CHARACTER_IDS.includes(id)), ['ayumu']);
   await click(page, 'start');
   await click(page, 'play');
-  await page.click('[data-character=karin]');
+  await press(page, '[data-character=karin]');
   assert.match(await page.$eval('.fetching', (text) => text.textContent), /0/);
   assert.equal(await page.$eval('[data-action=choose]', ({ disabled }) => disabled), true);
   assert.equal(await page.evaluate(() => __app.save.data.character), 'ayumu');
@@ -28,10 +28,10 @@ test('選角色：下載時顯示百分比且不能按下一步，完成後換�
   await click(page, 'play');
   assert.equal(await page.$('.fetching'), null);
   release();
-  await page.click('[data-character=karin]');
+  await press(page, '[data-character=karin]');
   await page.waitForFunction(() => __app.save.data.character === 'karin');
   assert.equal(await page.evaluate(() => __app.showcase.character), 'karin');
-  assert.equal(await page.$eval('.about .power span', (name) => name.textContent), 'スターライト・ランウェイ');
+  assert.equal(await page.$eval('.about .power span', (name) => name.textContent), '私しか見えてない');
   await click(page, 'choose');
   assert.equal(await screenOf(page), 'weapons');
   requests.length = 0;
@@ -52,11 +52,11 @@ test('角色下載失敗：說明原因、留在原本的角色，重試後成�
   });
   await click(page, 'start');
   await click(page, 'play');
-  await page.click('[data-character=mia]');
+  await press(page, '[data-character=mia]');
   await page.waitForSelector('.trouble');
   assert.match(await page.$eval('.trouble', (text) => text.textContent), /503/);
   assert.equal(await page.evaluate(() => __app.save.data.character), 'ayumu');
-  await page.click('.about [data-character=mia]');
+  await press(page, '.about [data-character=mia]');
   await page.waitForFunction(() => __app.save.data.character === 'mia');
   assert.equal(await page.$('.trouble'), null);
 });
