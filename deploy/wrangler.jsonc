@@ -1,10 +1,11 @@
 {
-  // 全部是靜態檔案，沒有 Worker 程式。檔案的資料夾由 cloudflare.sh 指定
+  // 全部是靜態檔案，沒有 Worker 程式。由 cloudflare.sh 放到暫存資料夾，和打包好的 site/ 擺在一起再執行
   "name": "hasunosora-attack",
   "compatibility_date": "2026-12-28",
   // 網址是在 Cloudflare 後台綁定的自訂網域，部署時不會更動；workers.dev 的網址關閉
   "workers_dev": false,
   "preview_urls": false,
   // /debug/cutin 直接開啟，不轉址到結尾有斜線的網址
-  "assets": { "html_handling": "drop-trailing-slash" }
+  "assets": { "directory": "./site", "html_handling": "drop-trailing-slash" },
+  "previews": {} // 預覽版不需要另外的設定，但這一項必須存在
 }
