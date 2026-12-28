@@ -151,41 +151,44 @@ test('途中由鍵盤換成觸控：說明與挖空跟著換，進度保留', { 
 
 test('每一步在各種畫面、三種語言都放得下，不擋住要教的東西與按鈕', { skip }, async (t) => {
   for (const size of [PHONE, { width: 667, height: 375, touch: true }, { width: 844, height: 390, touch: true }, { width: 1280, height: 720 }, { width: 960, height: 950 }, { width: 800, height: 900 }, { width: 600, height: 800 }, { width: 1024, height: 768 }, { width: 1280, height: 1024 }]) {
-    const { page } = await play(t, { ...size, tutorial: 'on', weapon: 'smg' });
-    await page.waitForFunction(() => !document.querySelector('.tutorial').hidden);
-    const problems = await page.evaluate(async () => {
-      const found = [];
-      const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-      for (const language of ['ja', 'en', 'zh-Hant'])
-        for (const step of ['move', 'aim', 'health', 'power', 'weapon', 'pause']) {
-          __app.i18n.set(language);
-          __app.teachFrom(step);
-          await frame();
-          const box = (one) => one.getBoundingClientRect();
-          const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-          const [card, foot] = ['.card', '.foot'].map((name) => box(document.querySelector(`.tutorial ${name}`)));
-          const where = `${language} ${step}`;
-          for (const [name, one] of [['卡片', card], ['底部', foot]]) if (one.left < 0 || one.top < 0 || one.right > innerWidth || one.bottom > innerHeight) found.push(`${where} ${name}超出畫面`);
-          const words = box(document.querySelector('.tutorial .card p'));
-          if (words.left < card.left || words.right > card.right || card.width < 180) found.push(`${where} 說明擠在一起`);
-          const spot = innerHeight / 2 - box(document.querySelector('.tutorial')).top;
-          if (['move', 'aim'].includes(step) && card.bottom > spot - (0.9 / 7.4) * innerHeight) found.push(`${where} 蓋住角色`);
-          if (meet(card, foot)) found.push(`${where} 卡片與底部重疊`);
-          const holes = [...document.querySelectorAll('.tutorial mask .hole')].map(box).filter(({ width }) => width);
-          if (!holes.length) found.push(`${where} 沒有挖空`);
-          for (const hole of holes) for (const [name, one] of [['卡片', card], ['底部', foot]]) if (meet(hole, one)) found.push(`${where} ${name}蓋住要教的`);
-          for (const button of document.querySelectorAll('.super, .tools [data-action=pause]')) if (box(button).width && (meet(box(button), foot) || meet(box(button), card))) found.push(`${where} 蓋住 ${button.className}`);
-          if (__app.input.mode === 'touch') {
-            for (const stick of document.querySelectorAll('.stick')) {
-              const { left: x, top: y } = box(stick);
-              if (meet({ left: x - 56, right: x + 56, top: y - 56, bottom: y + 56 }, foot)) found.push(`${where} 底部蓋住搖桿`);
+    // 各為一個子測試，測完就關掉 Chrome；全部留到最後才關會拖垮同時在跑的測試
+    await t.test(`${size.width}×${size.height}`, async (t) => {
+      const { page } = await play(t, { ...size, tutorial: 'on', weapon: 'smg' });
+      await page.waitForFunction(() => !document.querySelector('.tutorial').hidden);
+      const problems = await page.evaluate(async () => {
+        const found = [];
+        const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        for (const language of ['ja', 'en', 'zh-Hant'])
+          for (const step of ['move', 'aim', 'health', 'power', 'weapon', 'pause']) {
+            __app.i18n.set(language);
+            __app.teachFrom(step);
+            await frame();
+            const box = (one) => one.getBoundingClientRect();
+            const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+            const [card, foot] = ['.card', '.foot'].map((name) => box(document.querySelector(`.tutorial ${name}`)));
+            const where = `${language} ${step}`;
+            for (const [name, one] of [['卡片', card], ['底部', foot]]) if (one.left < 0 || one.top < 0 || one.right > innerWidth || one.bottom > innerHeight) found.push(`${where} ${name}超出畫面`);
+            const words = box(document.querySelector('.tutorial .card p'));
+            if (words.left < card.left || words.right > card.right || card.width < 180) found.push(`${where} 說明擠在一起`);
+            const spot = innerHeight / 2 - box(document.querySelector('.tutorial')).top;
+            if (['move', 'aim'].includes(step) && card.bottom > spot - (0.9 / 7.4) * innerHeight) found.push(`${where} 蓋住角色`);
+            if (meet(card, foot)) found.push(`${where} 卡片與底部重疊`);
+            const holes = [...document.querySelectorAll('.tutorial mask .hole')].map(box).filter(({ width }) => width);
+            if (!holes.length) found.push(`${where} 沒有挖空`);
+            for (const hole of holes) for (const [name, one] of [['卡片', card], ['底部', foot]]) if (meet(hole, one)) found.push(`${where} ${name}蓋住要教的`);
+            for (const button of document.querySelectorAll('.super, .tools [data-action=pause]')) if (box(button).width && (meet(box(button), foot) || meet(box(button), card))) found.push(`${where} 蓋住 ${button.className}`);
+            if (__app.input.mode === 'touch') {
+              for (const stick of document.querySelectorAll('.stick')) {
+                const { left: x, top: y } = box(stick);
+                if (meet({ left: x - 56, right: x + 56, top: y - 56, bottom: y + 56 }, foot)) found.push(`${where} 底部蓋住搖桿`);
+              }
             }
+            for (const part of document.querySelectorAll('.tutorial :is(p, button)')) if (part.scrollWidth > part.clientWidth + 1) found.push(`${where} 文字超出`);
           }
-          for (const part of document.querySelectorAll('.tutorial :is(p, button)')) if (part.scrollWidth > part.clientWidth + 1) found.push(`${where} 文字超出`);
-        }
-      return found;
+        return found;
+      });
+      assert.deepEqual(problems, []);
     });
-    assert.deepEqual(problems, [], `${size.width}×${size.height}`);
   }
 });
 
