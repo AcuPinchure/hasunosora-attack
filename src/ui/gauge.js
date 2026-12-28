@@ -12,8 +12,8 @@ export function createGauge(element, { i18n }) {
   return {
     // weapon 為現在拿在手上的
     update({ weapon, character, status: { heat, wait, overheated } }) {
-      if (element.dataset.weapon !== weapon) {
-        element.dataset.weapon = weapon;
+      if (element.dataset.held !== weapon) {
+        element.dataset.held = weapon;
         const { fill, line, aspect } = silhouetteOf(weapon);
         element.style.backgroundImage = `url(${line})`;
         element.style.setProperty('--shape', `url(${fill})`);

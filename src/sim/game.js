@@ -23,8 +23,8 @@ import { createZombies } from './zombies.js';
 const STILL = { x: 0, z: 0 };
 const MODELS = 10; // 殭屍的模型數量
 
-// goal 為打倒幾隻過關，不給就沒有終點
-export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weapon: id = WEAPON_IDS[0], random = Math.random, wave = createWave({ random }) } = {}) {
+// goal 為打倒幾隻過關，不給就沒有終點。training 為教學中：沒有殭屍，也不會受傷，直到 begin()
+export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weapon: id = WEAPON_IDS[0], random = Math.random, training = false, wave = createWave({ random }) } = {}) {
   const arena = createArena(ARENA);
   const player = createPlayer(ARENA.spawn);
   const weapon = createWeapon(id);
@@ -116,7 +116,7 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
 
   // from 為傷害從哪個方向來，測試按鈕沒有
   function hurt(amount = PLAYER.testDamage, from) {
-    if (player.state !== 'active' || player.cast || player.safe) return;
+    if (game.training || player.state !== 'active' || player.cast || player.safe) return;
     const before = player.hp;
     player.hp = Math.max(0, player.hp - amount);
     gain((before - player.hp) * CHARGE.perHurt);
@@ -172,7 +172,7 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
     giant?.attacks.step(dt);
     if (power && !power.step(dt)) endPower();
 
-    if (player.state === 'spawn' || player.state === 'active') {
+    if (!game.training && (player.state === 'spawn' || player.state === 'active')) {
       const alive = zombies.list.filter(({ hp }) => hp > 0).length;
       for (const at of wave.step(dt, { alive, player, arena, every: pace.every, most: pace.most })) zombies.add(at);
     }
@@ -187,6 +187,7 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
     character,
     cleared: false,
     goal,
+    training,
 
     get charge() {
       return charge;
@@ -241,6 +242,16 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
       wanted = false;
       weapon.holdFire();
       giant?.weapon.holdFire();
+    },
+
+    // 教學結束，正式開始：把教學中用掉的都還原，站在原地等殭屍出現
+    begin() {
+      if (!game.training) return;
+      game.training = false;
+      endPower();
+      charge = 0;
+      wanted = false;
+      player.hp = PLAYER.hp;
     },
 
     // 過關後留下來繼續練習：血量補滿，殭屍重新來一群

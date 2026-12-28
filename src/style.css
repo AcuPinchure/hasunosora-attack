@@ -229,3 +229,30 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .result p:first-child { font-size: 1.25em; }
 .result .fresh { color: #ffd23f; font-size: 1.2em; }
 .menu:has(.result) .result { grid-column: 1 / -1; }
+
+/* 勾選框 */
+.check { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; min-height: 2.2em; padding: 0.1em 0.4em; background: none; border: 0; }
+.check::before { content: ''; flex: none; box-sizing: border-box; width: 1.35em; height: 1.35em; background: #fff center / 80% no-repeat; border: 0.13em solid var(--navy); border-radius: 0.3em; }
+.check[aria-checked='true']::before { background-color: var(--orange); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10.5l4 4 8-9'/%3E%3C/svg%3E"); }
+.check:focus-visible { outline: 0.18em solid var(--pink); }
+.settings .check { grid-column: 1 / -1; justify-self: start; padding: 0; }
+
+/* 操作教學：遮罩用標題文字的深藍 */
+.tutorial { position: absolute; inset: 0; pointer-events: none; }
+.tutorial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tutorial .veil { fill: var(--navy); fill-opacity: 0.45; }
+.tutorial button { pointer-events: auto; }
+/* 放在血條與右上角的按鈕之間 */
+.tutorial .card { position: absolute; top: var(--edge-y); left: 50%; translate: -50%; box-sizing: border-box; width: min(24em, 100% - 2 * (13em + var(--edge-x) + 1em)); display: grid; justify-items: center; gap: 0.25em; padding: 0.45em 0.7em 0.55em; text-align: center; line-height: 1.3; background: #fff; border: 0.13em solid var(--navy); border-radius: 0.6em; }
+.tutorial .card small { font-size: 0.8em; line-height: 1.1; opacity: 0.75; }
+.tutorial .card .sign { min-height: 2.2em; padding: 0.15em 1.2em; }
+.tutorial .card.met { background: #e4f5e2; border-color: #2f9e63; }
+.tutorial .card.met small::after { content: ''; display: inline-block; width: 0.9em; height: 0.45em; margin-left: 0.5em; border: solid #2f9e63; border-width: 0 0 0.22em 0.22em; rotate: -45deg; translate: 0 -0.25em; }
+.tutorial .foot { position: absolute; bottom: var(--edge-y); left: 50%; translate: -50%; display: grid; justify-items: center; gap: 0.15em; }
+.tutorial .foot .check { color: #fff; white-space: nowrap; }
+.tutorial .foot .sign { min-height: 2.3em; white-space: nowrap; }
+/* 窄的手機：放在左搖桿與 ★ 之間 */
+@media (max-width: 660px) {
+  [data-mode='touch'] .tutorial .foot { left: calc((env(safe-area-inset-left) + 56px * 2.7 + 100vw - env(safe-area-inset-right) - 56px * 3.1 - 56px - 9px) / 2); }
+}
+[data-teaching] .goal { visibility: hidden; }

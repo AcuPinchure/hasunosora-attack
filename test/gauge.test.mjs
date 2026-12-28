@@ -14,7 +14,7 @@ const start = (page) => page.evaluate(() => {
     }
     const gauge = document.querySelector('.gauge');
     const label = gauge.querySelector('b');
-    return { share: Number(gauge.style.getPropertyValue('--share')), hot: getComputedStyle(label).visibility === 'visible', text: label.textContent, weapon: gauge.dataset.weapon, arc: app.marker.arc.share };
+    return { share: Number(gauge.style.getPropertyValue('--share')), hot: getComputedStyle(label).visibility === 'visible', text: label.textContent, weapon: gauge.dataset.held, arc: app.marker.arc.share };
   };
 });
 

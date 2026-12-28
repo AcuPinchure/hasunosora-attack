@@ -3,7 +3,7 @@ import { Color, Vector3 } from 'three';
 import { createHero } from './anim/hero.js';
 import { createAudio } from './audio.js';
 import { decodeChar } from './char-format.js';
-import { ARENA, CHARGE, COLORS, FEEL, MAX_FRAME, POWERS, PUMP, WEAPON, WEAPONS } from './config.js';
+import { ARENA, CAMERA, CHARGE, COLORS, FEEL, MAX_FRAME, POWERS, PUMP, TOUCH, WEAPON, WEAPONS } from './config.js';
 import { createFlow, escapeAction } from './flow.js';
 import { createInput } from './input/input.js';
 import { createCharacterMesh } from './render/character.js';
@@ -22,10 +22,12 @@ import { RESOLUTIONS, SHAKES, createSave } from './save.js';
 import { createGame } from './sim/game.js';
 import { createCutinView } from './ui/cutin-view.js';
 import { createFullscreen } from './ui/fullscreen.js';
+import { createTutorial } from './tutorial.js';
 import { createHud } from './ui/hud.js';
 import { createI18n, pickLanguage } from './ui/i18n.js';
 import { createScreens } from './ui/screens.js';
 import { createTouchView } from './ui/touch-view.js';
+import { createTutorialView } from './ui/tutorial-view.js';
 
 const LEVEL = 'trial';
 const KEEP = 3; // 最多留著幾位玩家角色的模型，換回來時不必重新下載
@@ -109,6 +111,7 @@ export function createApp({ canvas, ui, tools = false }) {
   const touchView = createTouchView(ui);
   const cutinView = createCutinView(ui, { i18n }); // 在 HUD 下面，動畫中仍能按暫停
   const hud = createHud(ui, { i18n, tools });
+  const lesson = createTutorialView(ui, { i18n, onNext: () => teach(() => tutorial.next()), onSkip: () => teach(finishTutorial), onCheck: () => audio.play('select') });
   // WebGL 中斷期間不能進入戰鬥，否則遊戲會在沒有畫面時進行
   let lost = false;
   const send = (action) => {
@@ -408,8 +411,11 @@ export function createApp({ canvas, ui, tools = false }) {
     for (const trail of Object.values(trails)) trail.reset();
   }
 
-  function startLevel() {
-    game = createGame({ character, weapon });
+  function startLevel(training = false) {
+    game = createGame({ character, weapon, training });
+    tutorial = training ? createTutorial({ weapon }) : null;
+    if (training) lesson.open();
+    markTutorial();
     aided = false;
     result = null;
     rehearse();
@@ -423,6 +429,8 @@ export function createApp({ canvas, ui, tools = false }) {
 
   function showTitle() {
     inLevel = false;
+    tutorial = null;
+    markTutorial();
     cast(save.data.character);
     hero.equip('pistol'); // 標題的姿勢是為雙槍設計的
     hero.reset();
@@ -430,6 +438,70 @@ export function createApp({ canvas, ui, tools = false }) {
     marker.group.visible = marker.beacon.visible = false;
     stage.look(TITLE.view);
     stage.snap(TITLE.hero);
+  }
+
+  // ---- 操作教學：在真正的戰鬥裡教，只是還沒有殭屍 ----
+
+  let tutorial = null;
+  const markTutorial = () => document.documentElement.toggleAttribute('data-teaching', tutorial !== null);
+
+  // 換到下一步時的準備與結束
+  function advanceTutorial(change) {
+    const before = tutorial.step;
+    change();
+    if (!tutorial || tutorial.step === before) return;
+    if (tutorial.finished) return finishTutorial();
+    if (tutorial.step === 'power') {
+      game.charge = CHARGE.full;
+      audio.play('charged');
+    }
+  }
+  // 按了教學的按鈕
+  function teach(change) {
+    if (!tutorial) return;
+    audio.play('select');
+    advanceTutorial(change);
+    showTutorial();
+  }
+  function finishTutorial() {
+    if (lesson.never) save.update({ tutorial: 'off' });
+    tutorial = null;
+    markTutorial();
+    game.begin();
+    hero.equip(weapon);
+    power.reset();
+  }
+
+  // 要教的東西在畫面上的位置
+  const PAD = 5;
+  const around = (selector, round = 10) => () => {
+    const { left, top, width, height } = document.querySelector(selector).getBoundingClientRect();
+    return { x: left - PAD, y: top - PAD, width: width + 2 * PAD, height: height + 2 * PAD, round };
+  };
+  const stick = (side) => () => {
+    const { left, top } = document.querySelector(`.stick[data-side=${side}]`).getBoundingClientRect();
+    const r = TOUCH.radius + PAD;
+    return { x: left - r, y: top - r, width: 2 * r, height: 2 * r, round: r };
+  };
+  const spot = new Vector3();
+  function body() {
+    const { clientWidth, clientHeight } = canvas;
+    spot.set(game.player.x, 0.72, game.player.z).project(stage.camera);
+    const r = (1.02 / CAMERA.viewHeight) * clientHeight;
+    return { x: ((spot.x + 1) / 2) * clientWidth - r, y: ((1 - spot.y) / 2) * clientHeight - r, width: 2 * r, height: 2 * r, round: r };
+  }
+  const SHOWN = {
+    move: { desktop: [body], touch: [body, stick('move')] },
+    aim: { desktop: [body], touch: [body, stick('aim')] },
+    health: { desktop: [around('.hp')], touch: [around('.hp')] },
+    power: { desktop: [around('.charge')], touch: [around('.charge .sp'), around('.super', 40)] },
+    weapon: { desktop: [around('.gauge')], touch: [around('.gauge')] },
+    pause: { desktop: [around('.tools [data-action=pause]')], touch: [around('.tools [data-action=pause]')] },
+  };
+  function showTutorial() {
+    const { state, cast } = game?.player ?? {};
+    if (!tutorial || flow.screen !== 'playing' || state !== 'active' || cast || cutin?.active) return lesson.hide();
+    lesson.show(tutorial, { mode: input.mode, weapon }, SHOWN[tutorial.step][input.mode].map((find) => find()));
   }
 
   const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof', 'charged', 'stage', 'slashes']);
@@ -503,6 +575,8 @@ export function createApp({ canvas, ui, tools = false }) {
     if (game.player.cast) marker.group.visible = false;
     showStatus();
     stage.follow(game.player, dt);
+    if (tutorial && game.player.state === 'active') advanceTutorial(() => tutorial.update(dt, { player: game.player, events, busy: Boolean(cutin.active || game.player.cast) }));
+    showTutorial();
   }
 
   function showStatus() {
@@ -512,6 +586,7 @@ export function createApp({ canvas, ui, tools = false }) {
 
   // 大招的動畫。遊戲停著，再按一次大招可以跳過
   function perform(dt) {
+    lesson.hide();
     if (flow.screen === 'playing') {
       cutin.update(dt);
       if (input.sample().power && cutin.skip()) audio.stop();
@@ -589,7 +664,9 @@ export function createApp({ canvas, ui, tools = false }) {
       weapon = save.data.weapon;
       cast(save.data.character);
     }
-    if (action === 'depart' || action === 'restart') startLevel();
+    // 教學途中重新開始就從頭教起；教完之後再來一次不會再出現
+    if (action === 'depart') startLevel(save.data.tutorial === 'on');
+    if (action === 'restart') startLevel(tutorial !== null && from === 'paused');
     if (screen === 'weapons') preview.show(save.data.weapon, COLORS[save.data.character]);
     unlock();
     if (action === 'keepPlaying') game.resume();
@@ -604,6 +681,7 @@ export function createApp({ canvas, ui, tools = false }) {
     hud.setVisible(inLevel && screen !== 'weapons' && screen !== 'characters', screen === 'playing');
     cutinView.setVisible(inLevel && screen === 'playing' && Boolean(cutin?.active));
     if (game) showStatus();
+    showTutorial();
     showMode();
     screens.show(screen, screen === 'downed' ? result : payload);
     if (screen === 'playing' && portrait.matches) pause();
@@ -651,6 +729,15 @@ export function createApp({ canvas, ui, tools = false }) {
   load();
 
   return {
+    // 測試用：直接跳到教學的某一步
+    teachFrom(step) {
+      tutorial = createTutorial({ weapon });
+      advanceTutorial(() => tutorial.jump(step));
+      showTutorial();
+    },
+    get tutorial() {
+      return tutorial;
+    },
     flow, i18n, save, stage, input, marker, effects, smoke, audio, step, preview, showcase, choose,
     get character() {
       return character;

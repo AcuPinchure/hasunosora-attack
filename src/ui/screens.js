@@ -14,7 +14,7 @@ const NOTED = new Set(['smg', 'rifle', 'saber', 'bat']); // 有特別之處要�
 // 射擊途中會突然跳出來的畫面，先不接受按鈕（毫秒）
 const SUDDEN = { cleared: 500, downed: 500 };
 
-const KEYS = ['language', 'shake', 'resolution', 'shadow', 'impact', 'character', 'weapon']; // 按下就套用的設定
+const KEYS = ['language', 'shake', 'resolution', 'shadow', 'impact', 'tutorial', 'character', 'weapon']; // 按下就套用的設定
 
 // onSetting(key, value)：KEYS、volume、fullscreen。thumbnail() 為試煉的縮圖網址
 export function createScreens(root, { i18n, save, send, onSetting, fullscreen, thumbnail }) {
@@ -75,6 +75,7 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
       <span>${t('resolution')}</span>${choices('resolution', Object.keys(RESOLUTIONS), save.data.resolution, t)}
       <span>${t('shadow')}</span>${choices('shadow', ['off', 'on'], save.data.shadow, t)}
       <span>${t('impact')}</span>${choices('impact', ['off', 'on'], save.data.impact, t)}
+      <button type="button" class="check" role="checkbox" aria-checked="${save.data.tutorial === 'on'}" data-tutorial="${save.data.tutorial === 'on' ? 'off' : 'on'}">${t('tutorial')}</button>
       ${fullscreenRow()}
       </div>${button('back', 'back')}</div>`,
     credits: () => `<div class="wide"><h2>${t('credits')}</h2><div class="panel credits"><p>${t('credit.model')}<br><a href="${MODEL_URL}" target="_blank" rel="noopener noreferrer">${t('credit.source')}</a></p><p>${t('credit.libs')}</p><p>${t('credit.fan')}</p></div>${button('back', 'back')}</div>`,
@@ -107,7 +108,7 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
     const value = dataset[key];
     onSetting(key, value);
     render();
-    element.querySelector(`[data-${key}="${value}"]`).focus({ preventScroll: true });
+    (element.querySelector(`[data-${key}="${value}"]`) ?? element.querySelector(`[data-${key}]`)).focus({ preventScroll: true }); // 勾選框按過之後值會相反
   });
   // 全螢幕只能由 click 啟動。要求手指也是在同一顆按鈕上按下的，換畫面後補發的 click 才不會誤觸
   let armed = null;

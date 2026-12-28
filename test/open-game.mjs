@@ -19,23 +19,24 @@ export async function open(t, options) {
   return opened;
 }
 
-// 開啟並停在標題
-export async function title(t, options) {
+// 開啟並停在標題。teach 為保留第一次遊玩的教學
+export async function title(t, { teach = false, ...options } = {}) {
   const opened = await open(t, { path: '?test', ...options });
   await opened.page.waitForFunction(() => window.__app?.flow.screen === 'title', { timeout: 15000 });
+  if (!teach) await opened.page.evaluate(() => window.__app.save.update({ tutorial: 'off' }));
   return opened;
 }
 
-// 開啟並進入測試場，等到可以操作
-export async function play(t, { weapon = 'pistol', character = 'ayumu', ...options } = {}) {
+// 開啟並進入測試場，等到可以操作。預設不出現教學
+export async function play(t, { weapon = 'pistol', character = 'ayumu', tutorial = 'off', ...options } = {}) {
   const opened = await title(t, options);
-  await opened.page.evaluate(async (id, who) => {
+  await opened.page.evaluate(async (id, who, teach) => {
     const { flow, save, choose } = window.__app;
-    save.update({ weapon: id });
+    save.update({ weapon: id, tutorial: teach });
     ['start', 'play'].forEach((action) => flow.send(action));
     if (who !== save.data.character) await choose(who);
     ['choose', 'depart'].forEach((action) => flow.send(action));
-  }, weapon, character);
+  }, weapon, character, tutorial);
   await opened.page.waitForFunction(() => window.__app.game.player.state === 'active', { timeout: 15000 });
   return opened;
 }
