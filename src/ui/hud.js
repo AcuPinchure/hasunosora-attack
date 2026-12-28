@@ -1,6 +1,7 @@
 // 戰鬥中的資訊與按鈕。按鈕蓋在 canvas 上面，點它們不會射擊。
 import { CHARGE, POWERS } from '../config.js';
 import { LAST_STAGE } from '../sim/trial.js';
+import { createGauge } from './gauge.js';
 import { onPress } from './press.js';
 
 // tools 為是否顯示測試按鈕
@@ -13,6 +14,7 @@ export function createHud(root, { i18n, tools = false }) {
     <div class="banner" hidden><b></b><span></span></div>
     <div class="tools">
       <button type="button" class="sign square" data-action="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+      <div class="gauge"></div>
  ${tools ? `
       <button type="button" class="sign small" data-action="hurt" data-text="testHurt"></button>
       <button type="button" class="sign small" data-action="knockOut" data-text="testDown"></button>
@@ -23,6 +25,7 @@ export function createHud(root, { i18n, tools = false }) {
   const [life, power, name, goal, pause] = ['.hp i', '.sp i', '.name', '.goal', '[data-action=pause]'].map((selector) => element.querySelector(selector));
   const banner = element.querySelector('.banner');
   banner.addEventListener('animationend', () => (banner.hidden = true));
+  const gauge = createGauge(element.querySelector('.gauge'), { i18n });
   const listeners = {};
   let shown = '';
 
@@ -41,13 +44,14 @@ export function createHud(root, { i18n, tools = false }) {
 
   return {
     // 每格都會呼叫，內容有變才更新
-    update({ player, progress, cleared, character, charge, power: active }) {
+    update({ player, progress, cleared, character, charge, power: active, held, status }) {
       // 持續型的大招進行中，藍色條顯示還剩多久
       const share = active ? (active.left === null ? 1 : active.left / (POWERS[active.id].seconds ?? 1)) : charge / CHARGE.full;
       const ready = !active && charge >= CHARGE.full && player.state === 'active';
-      const next = `${player.hp} ${progress.done} ${cleared} ${character} ${share.toFixed(3)} ${Boolean(active)} ${ready}`;
+      const next = `${player.hp} ${progress.done} ${cleared} ${character} ${share.toFixed(3)} ${Boolean(active)} ${ready} ${held} ${Math.max(status.heat, status.wait).toFixed(3)} ${status.overheated}`;
       if (next === shown) return;
       shown = next;
+      gauge.update({ weapon: held, character, status });
       life.style.width = `${player.hp}%`;
       name.textContent = i18n.t(`name.${character}`);
       power.style.width = `${share * 100}%`;

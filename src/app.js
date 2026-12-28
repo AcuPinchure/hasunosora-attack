@@ -651,7 +651,7 @@ export function createApp({ canvas, ui, tools = false }) {
   load();
 
   return {
-    flow, i18n, save, stage, input, effects, smoke, audio, step, preview, showcase, choose,
+    flow, i18n, save, stage, input, marker, effects, smoke, audio, step, preview, showcase, choose,
     get character() {
       return character;
     },
