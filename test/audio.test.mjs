@@ -66,7 +66,7 @@ test('每種聲音都算得出來：有聲音、不爆音、結尾歸零', () =>
     assert.ok(Math.abs(data.at(-1)) < 0.02, name);
   }
   const powers = Object.keys(POWERS).map((id) => `power_${id}`);
-  assert.deepEqual(Object.keys(SOUNDS).sort(), ['batHit', 'batSwing', 'button', 'claw', 'clear', 'down', 'finisher', 'hurt', 'overheat', 'poof', 'pump', 'rifleShot', 'saberHit', 'saberSwing', 'shell', 'shot', 'shotgunShot', 'smgShot', 'zombieDie', 'zombieHit', 'charged', 'stage', 'cutin', 'cutinAyumu', 'cutinSetsuna', 'wind', 'heartPop', 'bubblePop', 'slashes', 'zap', ...powers].sort());
+  assert.deepEqual(Object.keys(SOUNDS).sort(), ['batHit', 'batSwing', 'select', 'claw', 'clear', 'down', 'finisher', 'hurt', 'overheat', 'poof', 'pump', 'rifleShot', 'saberHit', 'saberSwing', 'shell', 'shot', 'shotgunShot', 'smgShot', 'zombieDie', 'zombieHit', 'charged', 'stage', 'cutin', 'cutinAyumu', 'cutinSetsuna', 'wind', 'heartPop', 'bubblePop', 'slashes', 'zap', ...powers].sort());
   assert.ok(SOUNDS.shot.seconds <= 0.2);
 });
 
@@ -97,6 +97,39 @@ test('stop 會停掉正在播放的聲音，之後仍可播放', () => {
   audio.play('shot');
   audio.stop();
   assert.equal(context.live.size, 0);
-  audio.play('button');
+  audio.play('select');
   assert.equal(context.live.size, 1);
+});
+
+test('load：解碼後改播檔案的聲音，不論在解鎖之前或之後取得', async () => {
+  for (const early of [true, false]) {
+    const context = fake();
+    const file = { duration: 1 };
+    context.decodeAudioData = async (bytes) => (assert.equal(bytes.byteLength, 4), file);
+    const heard = [];
+    const make = context.createBufferSource;
+    context.createBufferSource = () => { const source = make.call(context); const { start } = source; source.start = function () { heard.push(this.buffer); start.call(this); }; return source; };
+    const audio = createAudio(() => context);
+    if (early) audio.load('select', Promise.resolve(new ArrayBuffer(4)));
+    audio.unlock();
+    if (!early) audio.load('select', Promise.resolve(new ArrayBuffer(4)));
+    audio.play('select');
+    assert.notEqual(heard[0], file, '還沒解碼完，先用合成的');
+    await new Promise(setImmediate);
+    audio.play('select');
+    assert.equal(heard[1], file);
+  }
+});
+
+test('load：下載或解碼失敗時沿用合成的聲音', async () => {
+  for (const [bytes, decode] of [[Promise.reject(new Error('404')), async () => ({})], [Promise.resolve(new ArrayBuffer(4)), () => Promise.reject(new Error('壞掉'))]]) {
+    const context = fake();
+    context.decodeAudioData = decode;
+    const audio = createAudio(() => context);
+    audio.load('select', bytes);
+    audio.unlock();
+    await new Promise(setImmediate);
+    audio.play('select');
+    assert.equal(context.started, 1);
+  }
 });

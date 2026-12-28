@@ -43,7 +43,7 @@ test('第一次點擊後聲音啟用；暫停與繼續的按鈕都有完整的�
   await click(page, 'play');
   await click(page, 'choose');
   await click(page, 'depart');
-  await pause(300); // 等前一個按鈕的聲音播完
+  await pause(1300); // 等前一個按鈕的聲音播完
   await page.evaluate(() => {
     window.__ended = 0;
     window.__stopped = 0;
@@ -58,10 +58,10 @@ test('第一次點擊後聲音啟用；暫停與繼續的按鈕都有完整的�
     };
   });
   await click(page, 'pause');
-  await pause(300);
+  await pause(1300);
   assert.deepEqual(await page.evaluate(() => [window.__ended, window.__stopped]), [1, 0]);
   await click(page, 'resume');
-  await pause(300);
+  await pause(1300);
   assert.deepEqual(await page.evaluate(() => [window.__ended, window.__stopped]), [2, 0]);
   const hide = (hidden) => page.evaluate((value) => {
     Object.defineProperty(document, 'hidden', { configurable: true, value });

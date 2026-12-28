@@ -104,6 +104,8 @@ export function createApp({ canvas, ui, tools = false }) {
   const flow = createFlow();
   const audio = createAudio(() => new AudioContext({ latencyHint: 'interactive' }));
   audio.setVolume(save.data.volume);
+  for (const [name, url] of Object.entries(__SOUNDS__))
+    audio.load(name, fetch(url).then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(response.status)))));
   const touchView = createTouchView(ui);
   const cutinView = createCutinView(ui, { i18n }); // 在 HUD 下面，動畫中仍能按暫停
   const hud = createHud(ui, { i18n, tools });
@@ -116,7 +118,7 @@ export function createApp({ canvas, ui, tools = false }) {
   // 先換畫面再播放：進入暫停會停掉所有聲音，按鈕的音效要留著
   const press = (action) => {
     send(action);
-    audio.play('button');
+    audio.play('select');
   };
   const fullscreen = createFullscreen();
   let picture = '';
@@ -163,21 +165,24 @@ export function createApp({ canvas, ui, tools = false }) {
   input.enabled = false;
 
   function applySetting(key, value) {
+    // 設定裡的選項不發出聲音
     if (key === 'character') {
-      audio.play('button');
+      audio.play('select');
       choose(value);
       return;
     }
     if (key === 'fullscreen') {
-      audio.play('button');
+      if (flow.screen === 'title') audio.play('select');
       fullscreen.set(value === 'on');
       return;
     }
     save.update({ [key]: value });
     if (key === 'language') i18n.set(value);
     if (key === 'volume') audio.setVolume(value);
-    else audio.play('button');
-    if (key === 'weapon') preview.show(value, COLORS[save.data.character]);
+    if (key === 'weapon') {
+      audio.play('select');
+      preview.show(value, COLORS[save.data.character]);
+    }
     if (key === 'shake') stage.shake.scale = SHAKES[value];
     if (key === 'resolution') stage.setResolution(RESOLUTIONS[value]);
     if (key === 'shadow') {

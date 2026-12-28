@@ -10,7 +10,7 @@ game_assets/
 │       └── D-Hasunosora/   蓮之空 10 位（殭屍）
 ├── fonts/
 │   └── Huninn-Regular.ttf
-├── sound/                  音效（目前還沒有接上遊戲）
+├── sound/                  選單的音效（選用）
 └── README.md
 ```
 
@@ -42,6 +42,8 @@ npm run dev
 
 遊戲用的字型已經放在 `src/assets/`，直接玩不需要準備。改了 `src/ui/strings.js` 的文字，才需要把 [Huninn](https://github.com/google/fonts/tree/main/ofl/huninn) 放到 `fonts/Huninn-Regular.ttf`，再執行 `node tools/font.mjs`。
 
-## 還不需要：音效
+## 選用：音效
 
-`sound/` 留給之後匯入的音效。目前的音效由 `src/audio.js` 即時合成，放進這裡的檔案還不會被遊戲讀取。
+把選單的音效放在 `sound/main_menu_select.mp3`，再執行 `npm run build`。沒有這個檔案也能玩，會改用程式合成的聲音。
+
+遊戲只讀取這一個檔案，其他音效都由 `src/audio.js` 即時合成。

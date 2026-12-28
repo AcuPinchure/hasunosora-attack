@@ -1,9 +1,10 @@
 // 打包前端到 dist/。角色檔由 convert.mjs 產生，要先執行。
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
-import { HASU, NIJI } from './convert.mjs';
+import { GAME_ASSETS_DIR, HASU, NIJI } from './convert.mjs';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 export const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -15,6 +16,20 @@ function findModels(assets) {
     const name = names.find((name) => name.startsWith(`${id}.`) && name.endsWith('.bin'));
     return name ? { id, url: `assets/${name}`, size: statSync(join(assets, name)).size } : { id };
   });
+}
+
+// 用檔案的音效：程式用的名稱 → 檔名。檔案不進 git，沒有的由 src/audio.js 合成的代替
+const SOUND_FILES = { select: 'main_menu_select.mp3' };
+export function copySounds(assets, from = join(GAME_ASSETS_DIR, 'sound')) {
+  const urls = {};
+  for (const [key, file] of Object.entries(SOUND_FILES)) {
+    if (!existsSync(join(from, file))) continue;
+    const hash = createHash('sha256').update(readFileSync(join(from, file))).digest('hex').slice(0, 8);
+    const name = file.replace(/(\.\w+)$/, `.${hash}$1`);
+    copyFileSync(join(from, file), join(assets, name));
+    urls[key] = `assets/${name}`;
+  }
+  return urls;
 }
 
 // 開發用的頁面，放在 /debug/ 底下，不會從遊戲連過去
@@ -63,7 +78,7 @@ export async function build({ outDir = DIST } = {}) {
     target: ['es2022'],
     loader: { '.woff2': 'file' },
     assetNames: 'assets/[name].[hash]',
-    define: { __MODELS__: JSON.stringify({ heroes, zombies }) },
+    define: { __MODELS__: JSON.stringify({ heroes, zombies }), __SOUNDS__: JSON.stringify(copySounds(assets)) },
   });
   copyFileSync(join(SRC, 'index.html'), join(outDir, 'index.html'));
   writeDebug(outDir);

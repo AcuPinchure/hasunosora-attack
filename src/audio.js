@@ -1,4 +1,4 @@
-// 音效：全部由程式合成，啟動時先算好，播放時只建立來源節點。
+// 音效：由程式合成，啟動時先算好，播放時只建立來源節點。有檔案的（見 load）解碼後取代合成的。
 import { TIMING } from './render/cutin-ayumu.js';
 import { TIMING as FIRE } from './render/cutin-setsuna.js';
 
@@ -154,7 +154,7 @@ export const SOUNDS = {
   bubblePop: sound(0.2, 0.5, (t, noise) => slide(t, 380, 1500, 0.025) * fall(t, 0.035) + 0.4 * noise * fall(t, 0.008)),
   slashes: sound(0.8, 0.7, (t, noise) => [0, 0.08, 0.16, 0.24].reduce((sum, at) => (t < at ? sum : sum + 0.45 * noise * fall(t - at, 0.02) + 0.35 * slide(t - at, 3000, 900, 0.03) * fall(t - at, 0.07)), 0) + 0.5 * slide(t, 160, 45, 0.08) * fall(t, 0.2)),
   zap: sound(0.16, 0.32, (t, noise) => Math.sign(tone(t, 160 + 900 * fall(t, 0.03))) * noise * fall(t, 0.045)),
-  button: sound(0.09, 0.4, (t) => slide(t, 700, 980, 0.02) * fall(t, 0.022)),
+  select: sound(0.09, 0.4, (t) => slide(t, 700, 980, 0.02) * fall(t, 0.022)),
 };
 const VARY = { shot: 0.06, shotgunShot: 0.05, smgShot: 0.07, rifleShot: 0.05, pump: 0.04, shell: 0.12, zombieHit: 0.08, zombieDie: 0.14, poof: 0.08, claw: 0.12, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06, heartPop: 0.1, bubblePop: 0.2, zap: 0.15 }; // 每次播放的音高隨機變化，連射才不單調
 
@@ -162,6 +162,7 @@ export function createAudio(makeContext) {
   let context = null;
   let master = null;
   let buffers = null;
+  const files = new Map(); // 名稱 → 檔案內容的 Promise
   let volume = 1;
   const playing = [];
 
@@ -170,7 +171,20 @@ export function createAudio(makeContext) {
     if (master) master.gain.value = volume * volume * LOUD; // 平方後，滑桿的感覺比較平均
   };
 
+  async function decode(name) {
+    try {
+      buffers[name] = await context.decodeAudioData((await files.get(name)).slice(0));
+    } catch {} // 沿用合成的
+  }
+
   return {
+    // 改用檔案的聲音，bytes 為 Promise<ArrayBuffer>。失敗時沿用合成的
+    load(name, bytes) {
+      bytes.catch(() => {});
+      files.set(name, bytes);
+      if (buffers) decode(name);
+    },
+
     get state() {
       return context?.state ?? 'locked';
     },
@@ -196,6 +210,7 @@ export function createAudio(makeContext) {
           return [name, buffer];
         }),
       );
+      for (const name of files.keys()) decode(name);
       quietly(context.resume());
     },
 
