@@ -24,3 +24,7 @@ test('長條的長度在 0 到 1 之間，最好的那一把是滿的', () => {
   assert.equal(statsOf('smg').rate.share, 1);
   assert.ok(Math.abs(statsOf('pistol').damage.share - 0.34) < 1e-9);
 });
+
+test('滿格的數值不受這一把影響，0 的也讀得出是 3 裡面的 0', () => {
+  assert.deepEqual(WEAPON_IDS.map((id) => statsOf(id).knock.best), Array(6).fill(3));
+});

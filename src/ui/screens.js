@@ -65,7 +65,7 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
     weapons() {
       const { weapon } = save.data;
       const list = WEAPON_IDS.map((id) => `<button type="button" class="sign ${id === weapon ? 'chosen' : ''}" aria-pressed="${id === weapon}" data-weapon="${id}">${t(`weapon.${id}`)}</button>`);
-      const stats = Object.entries(statsOf(weapon)).map(([key, { value, share }]) => `<span>${t(`stat.${key}`)}</span><div class="bar" role="meter" aria-label="${t(`stat.${key}`)}" aria-valuemin="0" aria-valuemax="${Math.round((value / (share || 1)) * 10) / 10}" aria-valuenow="${Math.round(value * 10) / 10}"><i style="width:${share * 100}%"></i></div>`);
+      const stats = Object.entries(statsOf(weapon)).map(([key, { value, best, share }]) => `<span>${t(`stat.${key}`)}</span><div class="bar" role="meter" aria-label="${t(`stat.${key}`)}" aria-valuemin="0" aria-valuemax="${Math.round(best * 10) / 10}" aria-valuenow="${Math.round(value * 10) / 10}"><i style="width:${share * 100}%"></i></div>`);
       return `<h2>${t('weapons')}</h2><div class="rack">${list.join('')}</div><div class="about" aria-live="polite"><h3>${t(`weapon.${weapon}`)}</h3><div class="stats">${stats.join('')}</div>${NOTED.has(weapon) ? `<p class="note">${t(`weapon.${weapon}.note`)}</p>` : ''}</div><div class="leave">${button('back', 'back')}${button('depart', 'depart', 'primary')}</div>`;
     },
     settings: () => `<div class="wide"><h2>${t('settings')}</h2><div class="panel settings">

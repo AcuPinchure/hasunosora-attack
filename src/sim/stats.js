@@ -26,12 +26,12 @@ function measure(id) {
 }
 
 let table = null;
-// { damage, rate, knock, reach }，每一項為 { value, share }，share 為佔最好的那一把的比例
+// { damage, rate, knock, reach }，每一項為 { value, best, share }，best 為最好的那一把，share 為佔最好的那一把的比例
 export function statsOf(id) {
   if (!table) {
     const all = Object.fromEntries(WEAPON_IDS.map((one) => [one, measure(one)]));
     const best = (key) => Math.max(...Object.values(all).map((one) => one[key]));
-    table = Object.fromEntries(Object.entries(all).map(([one, values]) => [one, Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value, share: value / best(key) }]))]));
+    table = Object.fromEntries(Object.entries(all).map(([one, values]) => [one, Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value, best: best(key), share: value / best(key) }]))]));
   }
   return table[id];
 }

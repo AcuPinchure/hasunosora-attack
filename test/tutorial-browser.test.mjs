@@ -150,7 +150,7 @@ test('途中由鍵盤換成觸控：說明與挖空跟著換，進度保留', { 
 });
 
 test('每一步在各種畫面、三種語言都放得下，不擋住要教的東西與按鈕', { skip }, async (t) => {
-  for (const size of [PHONE, { width: 667, height: 375, touch: true }, { width: 844, height: 390, touch: true }, { width: 1280, height: 720 }]) {
+  for (const size of [PHONE, { width: 667, height: 375, touch: true }, { width: 844, height: 390, touch: true }, { width: 1280, height: 720 }, { width: 960, height: 950 }, { width: 800, height: 900 }, { width: 600, height: 800 }, { width: 1024, height: 768 }, { width: 1280, height: 1024 }]) {
     const { page } = await play(t, { ...size, tutorial: 'on', weapon: 'smg' });
     await page.waitForFunction(() => !document.querySelector('.tutorial').hidden);
     const problems = await page.evaluate(async () => {
@@ -166,6 +166,10 @@ test('每一步在各種畫面、三種語言都放得下，不擋住要教的�
           const [card, foot] = ['.card', '.foot'].map((name) => box(document.querySelector(`.tutorial ${name}`)));
           const where = `${language} ${step}`;
           for (const [name, one] of [['卡片', card], ['底部', foot]]) if (one.left < 0 || one.top < 0 || one.right > innerWidth || one.bottom > innerHeight) found.push(`${where} ${name}超出畫面`);
+          const words = box(document.querySelector('.tutorial .card p'));
+          if (words.left < card.left || words.right > card.right || card.width < 180) found.push(`${where} 說明擠在一起`);
+          const spot = innerHeight / 2 - box(document.querySelector('.tutorial')).top;
+          if (['move', 'aim'].includes(step) && card.bottom > spot - (0.9 / 7.4) * innerHeight) found.push(`${where} 蓋住角色`);
           if (meet(card, foot)) found.push(`${where} 卡片與底部重疊`);
           const holes = [...document.querySelectorAll('.tutorial mask .hole')].map(box).filter(({ width }) => width);
           if (!holes.length) found.push(`${where} 沒有挖空`);
@@ -227,4 +231,24 @@ test('12 位的大招在沒有殭屍時都能完成教學', { skip }, async (t) 
   });
   for (const [id, values] of Object.entries(seen)) assert.deepEqual(values, ['weapon', null, null, false, 100, 0, true, 'pistol'], id);
   assert.deepEqual(errors, []);
+});
+
+test('米雅的巨大球棒在說明武器輪廓之前收起來，輪廓與說明才是同一把', { skip }, async (t) => {
+  const { page } = await play(t, { tutorial: 'on', weapon: 'smg', character: 'mia' });
+  const seen = await page.evaluate(() => {
+    const { step, stage, teachFrom } = __app;
+    stage.renderer.setAnimationLoop(null);
+    const input = { move: { x: 0, z: 0 }, aim: 0, presses: 0, auto: false };
+    teachFrom('power');
+    step(1 / 60, { ...input, power: true });
+    __app.cutin.stop();
+    let big = false;
+    for (let i = 0; i < 240 && __app.tutorial.step === 'power'; i++) {
+      step(1 / 60, input);
+      big ||= __app.game.held === 'bat';
+    }
+    step(1 / 60, input);
+    return [big, __app.tutorial.step, __app.game.held, document.querySelector('.gauge').dataset.held];
+  });
+  assert.deepEqual(seen, [true, 'weapon', 'smg', 'smg']);
 });

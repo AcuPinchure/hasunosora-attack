@@ -26,7 +26,7 @@ export function createTutorialView(root, { i18n, onNext, onSkip, onCheck }) {
   const holes = [...element.querySelectorAll('.hole')];
   let never = true;
   let shown = '';
-  const check = (value) => (box.ariaChecked = String((never = value)));
+  const check = (value) => box.setAttribute('aria-checked', String((never = value)));
 
   onPress(element, (button) => {
     button.blur(); // 之後按空白鍵才不會又按到它

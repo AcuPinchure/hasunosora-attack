@@ -244,11 +244,17 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
       giant?.weapon.holdFire();
     },
 
+    // 大招提早結束
+    endPower,
+
     // 教學結束，正式開始：把教學中用掉的都還原，站在原地等殭屍出現
     begin() {
       if (!game.training) return;
       game.training = false;
       endPower();
+      weapon.reset();
+      attacks.cancel();
+      hot = false;
       charge = 0;
       wanted = false;
       player.hp = PLAYER.hp;

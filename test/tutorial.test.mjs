@@ -118,3 +118,12 @@ test('說明的步驟按下一步；大招要真的放一次；最後一步結�
   go(1);
   assert.equal(tutorial.finished, true);
 });
+
+test('教學中把槍打到過熱，正式開始時是冷的', () => {
+  const game = createGame({ training: true, weapon: 'smg' });
+  run(game, 1);
+  run(game, 3.3, { ...IDLE, auto: true });
+  assert.equal(game.status.overheated, true);
+  game.begin();
+  assert.deepEqual(game.status, { heat: 0, overheated: false, wait: 0 });
+});

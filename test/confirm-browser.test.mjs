@@ -61,3 +61,18 @@ test('換人時直接站著，不擺大招的姿勢', { skip }, async (t) => {
   });
   assert.deepEqual(seen, [2]); // 大招會收起武器；雙槍一直拿著
 });
+
+test('換頁的那一格不會畫出空的展示台', { skip }, async (t) => {
+  const { page } = await title(t);
+  await page.evaluate(() => ['start', 'play'].forEach((action) => __app.flow.send(action)));
+  await page.evaluate(() => {
+    window.__empty = 0;
+    const { showcase } = __app;
+    const { render } = showcase;
+    showcase.render = () => { if (!showcase.character) window.__empty++; render(); };
+  });
+  await page.click('[data-action=choose]');
+  await page.waitForFunction(() => __app.flow.screen === 'weapons');
+  await pause(100);
+  assert.equal(await page.evaluate(() => window.__empty), 0);
+});

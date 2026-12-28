@@ -95,3 +95,27 @@ test('選角與選武器：下一步不必捲就按得到；從按鈕上拖曳�
     assert.equal(await page.evaluate((key) => __app.save.data[key], saved), before, name);
   }
 });
+
+test('很矮的手機：武器的說明可以用手指捲到最後一行', { skip }, async (t) => {
+  const { page } = await title(t, SHORT);
+  await go(page, 'start', 'play', 'choose');
+  await page.click('[data-weapon=smg]');
+  const [x, y, hidden] = await page.$eval('.about', (about) => { const box = about.getBoundingClientRect(); return [box.x + 40, box.bottom - 15, about.scrollHeight - about.clientHeight]; });
+  assert.ok(hidden > 0, '這個大小本來就放不下');
+  const client = await page.createCDPSession();
+  const touch = (type, ...points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([px, py]) => ({ x: px, y: py, id: 1 })) });
+  await touch('touchStart', [x, y]);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', [x, y - i * 9]);
+  await touch('touchEnd');
+  await pause(200);
+  assert.ok(await page.evaluate(() => document.querySelector('.about .note').getBoundingClientRect().bottom <= document.querySelector('.about').getBoundingClientRect().bottom));
+});
+
+test('568×320 的設定頁不必捲就看得到返回', { skip }, async (t) => {
+  const { page } = await title(t, PHONE);
+  await go(page, 'openSettings');
+  for (const language of ['ja', 'en', 'zh-Hant']) {
+    await page.evaluate((id) => __app.i18n.set(id), language);
+    assert.ok(await page.$eval('.screen [data-action=back]', (button) => button.getBoundingClientRect().bottom <= innerHeight), language);
+  }
+});

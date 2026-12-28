@@ -51,7 +51,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 
 /* 選單 */
 /* 放不下時整頁可以捲；safe 讓內容太高時從頂端排起，最上面才捲得到 */
-.screen { position: absolute; inset: 0; display: grid; place-items: safe center; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; padding: var(--edge-y) var(--edge-x); box-sizing: border-box; pointer-events: auto; }
+.screen { position: absolute; inset: 0; display: grid; place-items: center; place-items: safe center; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; padding: var(--edge-y) var(--edge-x); box-sizing: border-box; pointer-events: auto; }
 .screen[data-screen='playing'] { display: none; }
 .screen:is([data-screen='levels'], [data-screen='settings'], [data-screen='credits'], [data-screen='paused']) { background: rgb(38 58 110 / 0.6); }
 .screen:is([data-screen='cleared'], [data-screen='downed']) { background: linear-gradient(90deg, transparent 45%, rgb(38 58 110 / 0.65)); justify-items: end; padding-right: max(7vw, var(--edge-x)); }
@@ -114,7 +114,6 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .rack .sign { text-align: left; }
 .rack .chosen { background: var(--navy); color: #fff; }
 .about { grid-area: 3 / 2; align-self: end; justify-self: start; padding: 0.5em 1em 0.6em; background: rgb(255 255 255 / 0.88); border: 0.13em solid var(--navy); border-radius: 0.6em; }
-.screen[data-screen='weapons'] .about { pointer-events: none; }
 .about h3 { margin: 0; font-size: 1.25em; line-height: 1.2; }
 .stats { display: grid; grid-template-columns: auto minmax(3em, 9em); align-items: center; gap: 0.1em 0.8em; line-height: 1.25; }
 .stats .bar { height: 0.7em; box-sizing: border-box; }
@@ -235,7 +234,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .check::before { content: ''; flex: none; box-sizing: border-box; width: 1.35em; height: 1.35em; background: #fff center / 80% no-repeat; border: 0.13em solid var(--navy); border-radius: 0.3em; }
 .check[aria-checked='true']::before { background-color: var(--orange); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10.5l4 4 8-9'/%3E%3C/svg%3E"); }
 .check:focus-visible { outline: 0.18em solid var(--pink); }
-.settings .check { grid-column: 1 / -1; justify-self: start; padding: 0; }
+.settings .check { grid-column: span 2; justify-self: start; padding: 0; }
 
 /* 操作教學：遮罩用標題文字的深藍 */
 .tutorial { position: absolute; inset: 0; pointer-events: none; }
@@ -251,6 +250,10 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .tutorial .foot { position: absolute; bottom: var(--edge-y); left: 50%; translate: -50%; display: grid; justify-items: center; gap: 0.15em; }
 .tutorial .foot .check { color: #fff; white-space: nowrap; }
 .tutorial .foot .sign { min-height: 2.3em; white-space: nowrap; }
+/* 接近方形或直向的視窗：上面放不下，移到血條下面、武器輪廓左邊 */
+@media (max-aspect-ratio: 5/4) {
+  .tutorial .card { left: var(--edge-x); top: calc(var(--edge-y) + 5.2em); translate: none; width: min(24em, 100% - 2 * var(--edge-x) - 9em); }
+}
 /* 窄的手機：放在左搖桿與 ★ 之間 */
 @media (max-width: 660px) {
   [data-mode='touch'] .tutorial .foot { left: calc((env(safe-area-inset-left) + 56px * 2.7 + 100vw - env(safe-area-inset-right) - 56px * 3.1 - 56px - 9px) / 2); }

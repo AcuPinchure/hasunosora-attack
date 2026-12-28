@@ -455,6 +455,7 @@ export function createApp({ canvas, ui, tools = false }) {
       game.charge = CHARGE.full;
       audio.play('charged');
     }
+    if (tutorial.step === 'weapon') game.endPower(); // 說明的是自己的武器，米雅要先收起巨大球棒
   }
   // 按了教學的按鈕
   function teach(change) {
@@ -607,12 +608,12 @@ export function createApp({ canvas, ui, tools = false }) {
     last = now;
     if (flow.screen === 'weapons') {
       finishPick(preview.update(dt));
-      preview.render();
+      if (flow.screen === 'weapons') preview.render(); // 換頁後展示的東西已經收掉，不再畫
       return;
     }
     if (flow.screen === 'characters') {
       finishPick(showcase.update(dt));
-      showcase.render();
+      if (flow.screen === 'characters') showcase.render();
       return;
     }
     if (inLevel && cutin?.active) return perform(dt);
