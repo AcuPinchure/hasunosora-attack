@@ -84,9 +84,9 @@ test('選角與選武器：下一步不必捲就按得到；從按鈕上拖曳�
     });
     assert.ok(last, `${name} 的最後一項捲不到`);
     // 名單放得下就不必捲，縮短後再試
-    await page.$eval('.rack', (rack) => (rack.style.maxHeight = '70px'));
+    await page.$eval('.rack', (rack) => (rack.style.maxHeight = '90px'));
     const before = await page.evaluate((key) => __app.save.data[key], saved);
-    const [x, y] = await page.$eval('.rack', (rack) => { const box = rack.children[2].getBoundingClientRect(); return [box.x + 30, box.y + box.height / 2]; });
+    const [x, y] = await page.$eval('.rack', (rack) => { const box = rack.children[1].getBoundingClientRect(); return [box.x + 30, box.y + box.height / 2]; });
     await touch('touchStart', [x, y]);
     for (let i = 1; i <= 8; i++) await touch('touchMove', [x, y - i * 8]);
     await touch('touchEnd');
