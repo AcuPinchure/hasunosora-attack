@@ -68,7 +68,7 @@ export function createShowcase({ places: { characters: place }, tint }) {
       time += dt;
       player.aim = yaw;
       player.spin = confirm.angle;
-      player.face = showMorphs(time, glad);
+      player.face = showMorphs(time, glad, shown);
       hero.update(player, dt);
       hero.group.scale.setScalar(0.1 * ease(-0.12, 0.16, time)); // 跳出來
       return done;

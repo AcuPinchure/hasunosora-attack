@@ -57,3 +57,8 @@ test('選角色的表情：平常睜著眼、閉著嘴並會眨眼，選定後�
   const { happy, mouthA, blink } = showMorphs(1, true);
   assert.ok(happy > 0.9 && mouthA > 0.4 && happy + blink <= 1);
 });
+
+test('璃奈選定後也不笑，和平常一樣', () => {
+  for (const clock of [0, 1, 2.5]) assert.deepEqual(showMorphs(clock, true, 'rina'), showMorphs(clock, false, 'rina'));
+  assert.ok(showMorphs(1, true, 'ayumu').happy > 0.9);
+});

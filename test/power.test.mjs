@@ -216,14 +216,14 @@ describe('12 招', () => {
     assert.equal(game.charge, 0);
   });
 
-  test('璃奈：每一發在 5 度的範圍內隨機散開', () => {
+  test('璃奈：每一發在 15 度的範圍內隨機散開', () => {
     const game = playing('rina', []);
     cast(game, 0.62);
     const headings = new Map();
     run(game, 3, () => (game.bullets.forEach(({ id, heading }) => headings.set(id, heading)), { aim: 0, auto: true }));
     const degrees = [...headings.values()].map((heading) => (heading * 180) / Math.PI);
-    assert.ok(degrees.length > 60 && degrees.every((one) => Math.abs(one) <= 2.5 + 1e-9));
-    assert.ok(Math.max(...degrees) > 1.75 && Math.min(...degrees) < -1.75);
+    assert.ok(degrees.length > 60 && degrees.every((one) => Math.abs(one) <= 7.5 + 1e-9));
+    assert.ok(Math.max(...degrees) > 5.25 && Math.min(...degrees) < -5.25);
   });
 
   test('璃奈：機槍一發 34；邊走邊打，打倒的算數', () => {

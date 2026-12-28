@@ -34,9 +34,9 @@ export function faceMorphs({ state, stateTime, firing, hurtTime, clock }) {
   return morphs;
 }
 
-// 選角色的展示台：平常的表情；done 為選定之後，笑瞇了眼
-export function showMorphs(clock, done) {
-  if (done) return { happy: 1, mouthA: 0.75, grin: 0.5, blink: 0 };
+// 選角色的展示台：平常的表情；done 為選定之後，笑瞇了眼。璃奈不擅長做表情，選定了也一樣
+export function showMorphs(clock, done, id) {
+  if (done && id !== 'rina') return { happy: 1, mouthA: 0.75, grin: 0.5, blink: 0 };
   const blink = blinking(clock);
   return { smile: 0.5 * (1 - blink), blink };
 }
