@@ -51,7 +51,8 @@ function standing(clock, body, character, more) {
 }
 
 // 拖著腳走：著地的腳相對身體等速往後，所以在地板上不滑動。rush 越大步伐越長、越往前撲，最快時兩腳會騰空
-function walking(clock, body, character, phase, rush) {
+// beat 為搖晃的進度，衝得越快走得越快
+function walking(beat, body, character, phase, rush) {
   const [cycle, reach] = [lerp(...CYCLE, rush), lerp(...REACH, rush)];
   const duty = (2 * reach) / cycle;
   const step = (side, since) => {
@@ -66,7 +67,7 @@ function walking(clock, body, character, phase, rush) {
       yaw: side * 0.12,
     });
   };
-  const bones = shamble(clock * (1 + 0.6 * rush), character, { energy: 1 + 0.5 * rush, lean: 0.14 + 0.2 * rush, droop: -0.12 * rush });
+  const bones = shamble(beat, character, { energy: 1 + 0.5 * rush, lean: 0.14 + 0.2 * rush, droop: -0.12 * rush });
   const limp = wave(phase, 1);
   bones.上半身[2] += 0.07 * limp;
   return {
@@ -168,6 +169,7 @@ export function createZombieActor(mesh) {
   let character = characterOf(0);
   let clock = 0;
   let phase = 0;
+  let beat = 0; // 走路時搖晃的進度。每格累加，速度改變時才不會跳到別的角度而抖動
   let moving = 0; // 0 為站著，1 為走路
   let pace = 0; // 平順後的速度
   let push = Math.PI; // 受力的方向，相對於身體
@@ -184,7 +186,7 @@ export function createZombieActor(mesh) {
     if (HELD[state]) return HELD[state](t, clock, body, character);
     if (state === 'attack') return clawing(t, clock, body, character);
     if (state === 'stagger') return reeling(t, clock, body, character, push);
-    return blendPose(standing(clock, body, character), walking(clock, body, character, phase, rushOf(pace)), moving);
+    return blendPose(standing(clock, body, character), walking(beat, body, character, phase, rushOf(pace)), moving);
   }
 
   return {
@@ -196,7 +198,7 @@ export function createZombieActor(mesh) {
     // 開始演另一隻，不從上一隻的姿勢接續
     bind(zombie) {
       character = characterOf(zombie.seed);
-      clock = zombie.seed * 40;
+      clock = beat = zombie.seed * 40;
       phase = zombie.seed;
       moving = pace = 0;
       state = from = pose = last = null;
@@ -225,6 +227,7 @@ export function createZombieActor(mesh) {
       const speed = Math.max(0, Math.min(ahead, 1.2 * TOP));
       pace += (speed - pace) * (1 - Math.exp(-8 * dt));
       phase += (speed * dt) / lerp(...CYCLE, rushOf(pace));
+      beat += dt * (1 + 0.6 * rushOf(pace));
       const goal = ahead > 0.3 ? 1 : 0;
       moving += Math.max(-dt / SETTLE, Math.min(dt / SETTLE, goal - moving));
 

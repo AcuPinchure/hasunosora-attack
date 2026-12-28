@@ -182,3 +182,22 @@ test('表情：攻擊張嘴、中彈驚訝、死亡閉眼；加總不超過 1', 
     }
   assert.ok(blinked);
 });
+
+test('擠在人群中忽快忽慢時，頭與手不會抖動', async () => {
+  const mesh = await makeMesh();
+  const actor = createZombieActor(mesh);
+  const zombie = zombieAt({ seed: 0.9 });
+  actor.bind(zombie);
+  let before = null;
+  let worst = 0;
+  for (let i = 0; i < 60 * 30; i++) {
+    const speed = 3 + 1.5 * Math.sin(i / 5); // 被同伴推擠，速度一直在變
+    zombie.stateTime += FRAME;
+    zombie.z += speed * FRAME;
+    actor.update(zombie, FRAME);
+    const now = ['頭', '上半身', '左腕', '右腕'].map((name) => mesh.bones.get(name).quaternion.clone());
+    if (before && i > 60) worst = Math.max(worst, ...now.map((turn, k) => turn.angleTo(before[k])));
+    before = now;
+  }
+  assert.ok(worst < (3 * Math.PI) / 180, `一格最多轉了 ${((worst * 180) / Math.PI).toFixed(1)} 度`);
+});
