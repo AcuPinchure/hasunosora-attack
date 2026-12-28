@@ -47,7 +47,7 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
   const { arm } = POWERS[character];
   const giant = arm && {
     weapon: createWeapon(arm.id, arm.spec),
-    attacks: createAttacks({ id: arm.id, spec: arm.spec, firstId: 1e6, arena, player, enemies: zombies.living, strike: (zombie, blow) => strike(zombie, { ...blow, power: true }), emit }),
+    attacks: createAttacks({ id: arm.id, spec: arm.spec, firstId: 1e6, random, arena, player, enemies: zombies.living, strike: (zombie, blow) => strike(zombie, { ...blow, power: true }), emit }),
   };
   const armed = () => power?.view.armed === true;
 
@@ -97,11 +97,7 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
     const killed = zombie.hp === 0;
     if (!special) gain(hp - zombie.hp);
     if (!quiet) emit('hit', { enemy: zombie.id, x, z, heading, killed, step, power: special });
-    if (killed) defeated();
-  }
-
-  function defeated() {
-    if (game.cleared || player.state !== 'active') return;
+    if (!killed || game.cleared || player.state !== 'active') return;
     done++;
     const { stage } = pace;
     pace = stageOf(done);
@@ -146,13 +142,7 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
       weapon.reset();
       giant?.weapon.reset();
       charge = 0;
-      power = createPower(character, { player, arena, zombies, emit, strike: (zombie, blow) => strike(zombie, { ...blow, power: true }),
-        // 催眠的也算打倒
-        sleep(zombie) {
-          zombies.sleep(zombie);
-          defeated();
-        },
-      });
+      power = createPower(character, { player, arena, zombies, emit, strike: (zombie, blow) => strike(zombie, { ...blow, power: true }) });
       emit('power', { id: character, heading: player.aim });
     }
     wanted = false;
@@ -160,7 +150,7 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
     const active = player.state === 'active' && !player.cast;
     if (active && !attacks.locked) face(input, dt);
     if (active && attacks.locked) player.vx = player.vz = 0;
-    else movePlayer(player, active || player.cast?.moves ? input.move : STILL, dt, arena, zombies.living());
+    else movePlayer(player, active || player.cast?.moves ? input.move : STILL, dt, arena, zombies.awake());
     const ending = armed() && power.view.ending === true;
     if (ending) giant.weapon.holdFire();
     const { presses, auto } = active && !ending ? { ...input, presses: pressed } : { presses: 0, auto: false };

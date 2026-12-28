@@ -1,14 +1,14 @@
 // 12 招的特效。每一招是 (kit, { camera, mesh }) → { update(dt, now), on(event, now) }：
 //   now 為 { view, hero, player, zombies }；view 是規則中的大招（power.js），結束後為 null，特效自己淡出。
 import * as THREE from 'three';
-import { ARENA, POWERS } from '../../config.js';
+import { ARENA, BUBBLE, POWERS } from '../../config.js';
 import { clamp01, lerp } from '../../math.js';
 import { ease } from '../../anim/motion.js';
 import { createWeaponModel } from '../weapons.js';
 import { FAT, createHero } from '../../anim/hero.js';
 import { CARRY } from '../../anim/hold.js';
 import { ARC, createShocks, diskGeometry, wallGeometry } from './kit.js';
-import { board, bun, fan, goat, hammer, heart, wings } from './props.js';
+import { bun, fan, goat, hammer, heart, wings } from './props.js';
 import { SHAPES } from './shapes.js';
 
 const HALF = ARENA.size / 2;
@@ -193,9 +193,9 @@ export const EFFECTS = {
     const { geometry, material } = heart();
     const hearts = kit.crowd(geometry, 8, material, 0);
     const halo = kit.crowd(new THREE.CircleGeometry(1, 24), 8, kit.shader('float r = length(vAt.xy); c = vec4(mix(tint, vec3(1.0, 0.9, 0.45), 0.5), pow(max(0.0, 1.0 - r), 1.6) * 0.75);'), 2);
-    const small = kit.swarm(SHAPES.heart(), 150);
+    const small = kit.swarm(SHAPES.heart(), 220);
     const sparks = kit.swarm(SHAPES.spark(), 60, { depth: false });
-    const shocks = createShocks(kit, 6);
+    const shocks = createShocks(kit, 8);
     const trail = every(26);
     const TINTS = ['#ffd23f', '#f18f3d', '#fff0a8', '#ff9fb0'];
     let clock = 0;
@@ -211,10 +211,11 @@ export const EFFECTS = {
       },
       on({ type, x, z }) {
         if (type !== 'heart') return;
-        shocks.add({ x, z }, 1.25, '#ffb52b', 0.4);
-        small.burst(V(x, 0.6, z), 16, { out: 4.2, up: 3.2, gravity: 5, size: 0.14, life: 0.7, color: '#ffc93c', turn: 0 });
-        small.add({ at: V(x, 0.75, z), size: 0.55, life: 0.24, color: '#ffd95e', turn: 0, grow: 'pop' });
-        sparks.burst(V(x, 0.6, z), 7, { out: 5, up: 3, size: 0.13, life: 0.35, color: '#ffffff' });
+        shocks.add({ x, z }, POWERS.ai.blast * 1.05, '#ffb52b', 0.45);
+        shocks.add({ x, z }, POWERS.ai.blast * 0.6, '#ff9fb0', 0.35);
+        small.burst(V(x, 0.6, z), 26, { out: 9, up: 4.2, gravity: 6, drag: 1.5, size: 0.2, life: 0.8, color: '#ffc93c', turn: 0 });
+        small.add({ at: V(x, 0.75, z), size: 0.85, life: 0.26, color: '#ffd95e', turn: 0, grow: 'pop' });
+        sparks.burst(V(x, 0.6, z), 10, { out: 9, up: 4, size: 0.2, life: 0.4, color: '#ffffff' });
       },
       alive: () => shocks.alive(),
       reset() {
@@ -324,7 +325,7 @@ export const EFFECTS = {
     };
   },
 
-  // 變身成機器人：臉換成螢幕、耳朵裝上天線，腳下是數位方格
+  // 變身成機器人：耳朵裝上天線，腳下是數位方格
   rina(kit) {
     const REACH = 1.5;
     const grid = kit.add(new THREE.Mesh(diskGeometry(), kit.shader(`
@@ -332,8 +333,6 @@ export const EFFECTS = {
       float line = smoothstep(0.4, 0.48, max(f.x, f.y)); float lit = step(0.82, hash(cell + floor(time * 3.0)));
       vec3 neon = mix(vec3(1.0, 0.25, 0.62), vec3(0.2, 0.75, 1.0), 0.5 + 0.5 * sin(r * 3.0 - time * 3.0));
       c = vec4(mix(vec3(0.05, 0.03, 0.2), neon, clamp(line * 0.8 + lit * 0.6, 0.0, 1.0)), smoothstep(${REACH.toFixed(1)}, ${(REACH * 0.55).toFixed(2)}, r) * 0.7 * show);`)), 2);
-    const face = kit.add(board(), 0);
-    face.userData.set('smile');
     const metal = new THREE.MeshToonMaterial({ color: '#f4f2f8' });
     const neon = kit.glow({ color: '#ff5fb4', depthWrite: true });
     const ears = [1, -1].map((side) => {
@@ -359,12 +358,9 @@ export const EFFECTS = {
         grid.position.set(player.x, 0.04, player.z);
         grid.scale.setScalar(REACH);
         const size = Math.max(0.001, ease(0, 1, up.to(Boolean(view), dt)));
-        for (const part of [face, ...ears]) part.visible = size > 0.01;
+        for (const part of ears) part.visible = size > 0.01;
         const head = hero.bone('頭');
         const heading = hero.facing();
-        face.position.copy(head).add(ahead(heading, 0.36)).add(V(0, 0.2, 0));
-        face.rotation.y = heading;
-        face.scale.setScalar(0.95 * size);
         ears.forEach((ear, i) => {
           ear.position.copy(head).add(ahead(heading, 0, i ? -0.37 : 0.37)).add(V(0, 0.24, 0));
           ear.rotation.y = heading;
@@ -381,7 +377,6 @@ export const EFFECTS = {
       },
       alive: () => shocks.alive(),
       reset: () => shocks.reset(),
-      dispose: () => face.userData.dispose(),
     };
   },
 
@@ -424,7 +419,7 @@ export const EFFECTS = {
           const age = (grown.get(id) ?? 0) + dt;
           grown.set(id, age);
           const wobble = 0.03 * Math.sin(clock * 3 + id);
-          const big = 0.86 * ease(-0.05, 0.4, age);
+          const big = BUBBLE * ease(-0.05, 0.4, age);
           snore(dt * 1.1, () => letters.add({ at: V(x + 0.3, 1.5, z), speed: V(0.25, 0.5, -0.1), size: 0.13, life: 1.5, color: '#fff0fb', turn: 0.2, spin: -0.3, grow: 'pop' }));
           return { at: V(x, 1.0 + 0.035 * Math.sin((clock / 2.1) * 6.28 + id), z), scale: V(big * (1 + wobble), big * (1 - wobble), big * (1 + wobble)) };
         }));
@@ -520,7 +515,7 @@ export const EFFECTS = {
     const twin = createHero(mesh.clone(), { color: kit.color });
     const skin = twin.mesh;
     kit.add(twin.group, 0);
-    const pose = { x: 0, z: 0, vx: 0, vz: 0, aim: Math.PI / 4, state: 'active', stateTime: 1, swing: null, air: 0, cast: { id: 'decoy', time: 1 }, face: { smile: 0.6, grin: 0.5 } }; // 永遠面向鏡頭
+    const pose = { x: 0, z: 0, vx: 0, vz: 0, aim: Math.PI / 4, state: 'active', stateTime: 1, swing: null, air: 0, cast: { id: 'decoy', time: 1 }, face: { blink: 1, grin: 1 } }; // 永遠面向鏡頭，閉著眼、自信地揚起嘴角
     twin.update(pose, 1 / 60);
     twin.group.visible = false;
     // 圓形的舞台，外圈就是爆炸的範圍

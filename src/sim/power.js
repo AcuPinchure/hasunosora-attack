@@ -13,7 +13,7 @@ const RAD = Math.PI / 180;
 const headingTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-// world：{ player, arena, zombies, strike(zombie, blow), sleep(zombie), emit }
+// world：{ player, arena, zombies, strike(zombie, blow), emit }
 export function createPower(id, world) {
   const spec = POWERS[id];
   const { player, zombies, emit } = world;
@@ -170,11 +170,11 @@ const RULES = {
     end: () => (world.view.armed = false),
   }),
 
-  kanata({ spec, view, zombies, sleep, passing, release }) {
+  kanata({ spec, view, zombies, passing, release }) {
     return (dt, before) => {
       if (!passing(spec.from, before)) return view.time < spec.from;
       release();
-      for (const zombie of zombies.living()) if (apart(zombie, view) <= spec.reach) sleep(zombie);
+      for (const zombie of zombies.living()) if (apart(zombie, view) <= spec.reach) zombies.sleep(zombie);
       return false;
     };
   },

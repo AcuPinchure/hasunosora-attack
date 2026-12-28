@@ -3,11 +3,12 @@
 // 每隻為 { id, model, seed, x, z, r, heading, hp, state, stateTime, launched, vanishing }
 //   state  appear 淡入 → walk ⇄ attack，被打中 stagger，死亡 dying；沒有人可以追時 idle
 //   hold   大招讓牠動不了：{ kind, left }，此時 state 為 held；kind 為 dizzy、sleep、swirl。平時為 null
-//   asleep 被彼方催眠，永遠不會醒：不擋路、不會被打中，也不算在場上的數量
+//   asleep 被彼方催眠，永遠不會醒：不擋路，但打得倒，也算在場上的數量
+//   reach  多大的範圍算打中：平時和身體的 r 相同，在泡泡裡是整顆泡泡
 //   slow   速度的倍數
 //   vanishing  化煙後過了幾秒，還沒化煙為 null
 // 血量大於 0 而且醒著的才擋路、會攻擊、會被打中。
-import { PLAYER, SLEEPERS, ZOMBIE } from '../config.js';
+import { BUBBLE, PLAYER, ZOMBIE } from '../config.js';
 import { clamp, wrap } from '../math.js';
 import { headingOf } from './iso.js';
 
@@ -25,7 +26,8 @@ export function createZombies({ arena, random, models, emit }) {
   const list = [];
   let nextId = 0;
 
-  const living = () => list.filter(({ hp, asleep }) => hp > 0 && !asleep);
+  const living = () => list.filter(({ hp }) => hp > 0);
+  const awake = () => list.filter(({ hp, asleep }) => hp > 0 && !asleep); // 會擋路的
   const enter = (zombie, state) => Object.assign(zombie, { state, stateTime: 0 });
 
   function pickModel() {
@@ -43,7 +45,7 @@ export function createZombies({ arena, random, models, emit }) {
       state: 'appear', stateTime: 0, launched: false, vanishing: null,
       wait: 0, // 還要多久才能再攻擊
       side: 0, // 正在往哪一側繞：1、-1，沒有在繞為 0
-      hold: null, asleep: false, slow: 1,
+      hold: null, asleep: false, reach: ZOMBIE.radius, slow: 1,
       slide: null, // 被打退或打飛：{ heading, speed, left }
     };
     list.push(zombie);
@@ -59,7 +61,6 @@ export function createZombies({ arena, random, models, emit }) {
 
   // heading 為受力的方向。quiet 的傷害不會讓牠頓一下
   function strike(zombie, { damage, heading = zombie.heading, knock = 0, launch = 0, quiet = false }) {
-    if (zombie.asleep) return;
     zombie.hp = Math.max(0, zombie.hp - damage);
     if (zombie.hp < 1e-6) zombie.hp = 0;
     const killed = zombie.hp === 0;
@@ -67,8 +68,8 @@ export function createZombies({ arena, random, models, emit }) {
     const [distance, seconds] = flying ? [launch, ZOMBIE.flight] : [knock, ZOMBIE.stagger];
     if (!killed && (quiet || zombie.hold)) return;
     if (distance > 0) zombie.slide = { heading, speed: distance / seconds, left: seconds };
-    zombie.wait = 0;
-    zombie.hold = null;
+    if (zombie.asleep) emit('pop', { x: zombie.x, z: zombie.z });
+    Object.assign(zombie, { wait: 0, hold: null, asleep: false, reach: zombie.r });
     enter(zombie, killed ? 'dying' : 'stagger');
     if (!killed) return;
     zombie.launched = flying;
@@ -112,12 +113,7 @@ export function createZombies({ arena, random, models, emit }) {
   function sleep(zombie) {
     hold(zombie, 'sleep', Infinity);
     zombie.asleep = true;
-    const sleepers = list.filter(({ hp, asleep }) => hp > 0 && asleep);
-    for (const old of sleepers.slice(0, Math.max(0, sleepers.length - SLEEPERS))) {
-      old.hp = 0;
-      old.vanishing = 0;
-      emit('pop', { x: old.x, z: old.z });
-    }
+    zombie.reach = BUBBLE;
   }
 
   // prey 為要追的對象：玩家，或果林的分身
@@ -222,6 +218,7 @@ export function createZombies({ arena, random, models, emit }) {
     sleep,
     move: (zombie, x, z) => shift(zombie, x, z, zombie.r),
     living,
+    awake,
 
     // 大招中斷：全部恢復正常
     release() {
@@ -231,7 +228,7 @@ export function createZombies({ arena, random, models, emit }) {
     // hunting 為是否可以追趕；speed 為走路的速度；bite(zombie) 在抓到步夢的那一刻呼叫
     // lure 為引開牠們的分身，有的時候全部改追它
     step(dt, { player, lure = null, hunting, bite, speed = ZOMBIE.speed }) {
-      const crowd = living();
+      const crowd = awake();
       for (const zombie of [...list]) {
         zombie.stateTime += dt;
         zombie.wait = Math.max(0, zombie.wait - dt);
@@ -247,9 +244,9 @@ export function createZombies({ arena, random, models, emit }) {
           if (zombie.stateTime >= ZOMBIE.fall + (zombie.launched ? ZOMBIE.flight : 0)) vanish(zombie);
         } else think(zombie, dt, { player: lure ?? player, crowd, hunting, bite: lure ? () => {} : bite, speed });
       }
-      settle(player, living());
+      settle(player, awake());
       if (!lure) return;
-      for (const zombie of living()) {
+      for (const zombie of awake()) {
         const hit = overlap(lure, zombie, TOUCH, zombie.id);
         if (hit) shift(zombie, hit.nx * hit.depth, hit.nz * hit.depth, zombie.r);
       }

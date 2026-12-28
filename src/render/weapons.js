@@ -2,6 +2,7 @@
 // 握把在原點，槍管或刀身朝 +Z，上方為 +Y，單位為場景單位。
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { emblem, ownerOf, wrapped } from './emblem.js';
 import { merged, toon } from './toon.js';
 
 const [WHITE, DARK, STEEL, BRASS] = ['#f8f5f9', '#4a4358', '#a9a4b8', '#f2c14b'];
@@ -35,10 +36,10 @@ function star(r, inner, depth) {
   return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
 }
 
-// ---- 每種武器：main 為代表色，pale 為淡色，deep 為深色 ----
+// ---- 每種武器：main 為代表色，pale 為淡色，deep 為深色。logo(size, side, x, y, z) 為角色的標誌 ----
 
 const SHAPES = {
-  pistol: ({ main, pale, deep }) => ({
+  pistol: ({ main, pale, deep, logo }) => ({
     body: [
       [box(0.048, 0.042, 0.24, 0, 0.03, 0.09), WHITE],
       [box(0.052, 0.036, 0.25, 0, 0.061, 0.09), main],
@@ -47,7 +48,7 @@ const SHAPES = {
       [box(0.034, 0.004, 0.15, 0, 0.0795, 0.1, { fine: true }), pale],
       [box(0.042, 0.105, 0.058, 0, -0.025, -0.008, { tilt: 0.2 }), main],
       ...both((side) => box(0.006, 0.07, 0.042, side * 0.0205, -0.026, -0.008, { tilt: 0.2, fine: true }), WHITE),
-      ...both((side) => stud(0.007, side, 0.0235, -0.012, -0.004), deep),
+      ...both((side) => logo(0.037, side, 0.0242, -0.026, -0.008, 0.2), main),
       [box(0.046, 0.014, 0.064, 0, -0.079, -0.02, { tilt: 0.2 }), DARK],
       [box(0.01, 0.014, 0.014, 0, 0.085, 0.2, { fine: true }), DARK],
       ...both((side) => box(0.009, 0.013, 0.014, side * 0.012, 0.085, -0.022, { fine: true }), DARK),
@@ -60,7 +61,7 @@ const SHAPES = {
     muzzle: [0, 0.056, 0.24],
   }),
 
-  shotgun: ({ main, pale, deep }) => ({
+  shotgun: ({ main, pale, deep, logo }) => ({
     body: [
       [box(0.056, 0.085, 0.25, 0, 0.055, 0.045), WHITE],
       [box(0.05, 0.016, 0.24, 0, 0.1, 0.045), main],
@@ -82,6 +83,8 @@ const SHAPES = {
       [box(0.008, 0.05, 0.13, 0.031, 0.05, 0.035, { fine: true }), DARK],
       ...row(4, (i) => new THREE.CylinderGeometry(0.0125, 0.0125, 0.044, 10).translate(0.043, 0.06, -0.012 + i * 0.031), deep),
       ...row(4, (i) => new THREE.CylinderGeometry(0.0132, 0.0132, 0.014, 10).translate(0.043, 0.035, -0.012 + i * 0.031), BRASS),
+      [logo(0.056, -1, 0.0288, 0.052, -0.026), main],
+      [logo(0.052, 1, 0.0288, 0.054, 0.134), main], // 這一側的後面裝了備用彈
       [guard(0.03, 0.002, 0.029), DARK],
       [trigger(0.026, 0.002), STEEL],
     ],
@@ -95,7 +98,7 @@ const SHAPES = {
     left: [0, 0.005, 0.25],
   }),
 
-  smg: ({ main, pale, deep }) => ({
+  smg: ({ main, pale, deep, logo }) => ({
     body: [
       [box(0.058, 0.08, 0.27, 0, 0.055, 0.055), WHITE],
       [box(0.05, 0.024, 0.28, 0, 0.099, 0.055), main],
@@ -124,6 +127,7 @@ const SHAPES = {
       [new THREE.CircleGeometry(0.019, 18).translate(0, 0.15, 0.053), pale],
       [new THREE.CircleGeometry(0.019, 18).rotateY(Math.PI).translate(0, 0.15, 0.053), pale],
       ...both((side) => stud(0.009, side, 0.0295, 0.036, 0.005), main),
+      ...both((side) => logo(0.056, side, 0.0298, 0.05, 0.142), main),
       [guard(0.05, 0.002, 0.027), DARK],
       [trigger(0.046, 0.002), STEEL],
     ],
@@ -131,7 +135,7 @@ const SHAPES = {
     left: [0, 0.028, 0.21],
   }),
 
-  rifle: ({ main, pale, deep }) => ({
+  rifle: ({ main, pale, deep, logo }) => ({
     body: [
       [box(0.054, 0.052, 0.25, 0, 0.034, 0.05), WHITE],
       [box(0.052, 0.046, 0.27, 0, 0.078, 0.055), main],
@@ -168,7 +172,7 @@ const SHAPES = {
       [box(0.044, 0.075, 0.13, 0, 0.05, -0.185), WHITE],
       [box(0.046, 0.022, 0.12, 0, 0.087, -0.18), main],
       [box(0.048, 0.115, 0.024, 0, 0.034, -0.255), DARK],
-      ...both((side) => star(0.018, 0.0085, 0.004).rotateY(side * HALF).translate(side * 0.021, 0.045, -0.185), main),
+      ...both((side) => logo(0.054, side, 0.0228, 0.044, -0.182), main),
       ...both((side) => stud(0.008, side, 0.0275, 0.03, -0.02), main),
       [guard(0.035, 0, 0.027), DARK],
       [trigger(0.031, 0), STEEL],
@@ -212,7 +216,7 @@ const SHAPES = {
     left: [0, 0, -0.085],
   }),
 
-  bat: ({ main, pale, deep }) => {
+  bat: ({ main, pale, deep, logo }) => {
     const outline = [[0, -0.165], [0.026, -0.163], [0.031, -0.152], [0.027, -0.14], [0.0165, -0.13], [0.0155, 0.06], [0.019, 0.2], [0.028, 0.36], [0.039, 0.5], [0.0435, 0.6], [0.0435, 0.76]];
     const cap = [[0.0435, 0.755], [0.0425, 0.785], [0.036, 0.803], [0.02, 0.811], [0, 0.812]];
     const lathe = (points) => new THREE.LatheGeometry(points.map(([r, z]) => new THREE.Vector2(r, z)), 28).rotateX(HALF);
@@ -239,7 +243,7 @@ const SHAPES = {
         [band(0.338, 0.346), deep],
         [band(0.7, 0.735), WHITE],
         [band(0.685, 0.693), deep],
-        ...both((side) => star(0.032, 0.015, 0.006).rotateY(side * HALF).translate(side * 0.0405, 0, 0.6), WHITE),
+        ...both((side) => logo.wrapped(0.074, side, 0.612, at), WHITE),
         ...both((side) => star(0.017, 0.008, 0.005).rotateY(side * HALF).translate(side * 0.0385, 0, 0.52), pale),
       ],
       blade: [0.3, 0.81],
@@ -260,8 +264,12 @@ function shapeOf(id, color) {
   if (!made.has(key)) {
     const main = new THREE.Color(color);
     const mix = (other, share) => main.clone().lerp(new THREE.Color(other), share);
-    const { body, slide, barrels, ...rest } = SHAPES[id]({ main, pale: mix('#ffffff', 0.55), deep: mix('#2a2140', 0.35) });
-    made.set(key, { ...rest, body: merged(body), slide: slide && merged(slide), barrels: barrels && merged(barrels) });
+    const owner = ownerOf(color);
+    const none = () => null;
+    const logo = owner ? (size, side, x, y, z, tilt = 0) => emblem(owner, size, side).rotateX(tilt).translate(side * x, y, z) : none;
+    logo.wrapped = owner ? (...where) => wrapped(owner, ...where) : none;
+    const { body, slide, barrels, ...rest } = SHAPES[id]({ logo, main, pale: mix('#ffffff', 0.55), deep: mix('#2a2140', 0.35) });
+    made.set(key, { ...rest, body: merged(body.filter(([piece]) => piece)), slide: slide && merged(slide), barrels: barrels && merged(barrels) });
   }
   return made.get(key);
 }

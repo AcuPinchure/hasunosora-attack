@@ -9,7 +9,7 @@ const MODEL_URL = 'https://www.deviantart.com/mmdblackcat/art/.%3AMMD-x-Love-Liv
 const LEVELS = ['3f', '2f', '1f', 'trial']; // 只有試煉已經做好，排在下面一整排
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>';
 
-const NOTED = new Set(['smg', 'rifle', 'saber', 'bat']); // 有特別之處要說明的武器
+const NOTED = new Set(['pistol', 'smg', 'rifle', 'saber', 'bat']); // 有特別之處要說明的武器
 
 // 射擊途中會突然跳出來的畫面，先不接受按鈕（毫秒）
 const SUDDEN = { cleared: 500, downed: 500 };

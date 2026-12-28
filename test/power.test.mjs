@@ -1,7 +1,7 @@
 // 大招的規則：集氣、發動與 12 招各自的效果。
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTS, CHARACTER_IDS, CHARGE, COLORS, PLAYER, POWERS, SLEEPERS, WEAPONS, ZOMBIE } from '../src/config.js';
+import { ACTS, BUBBLE, CHARACTER_IDS, CHARGE, COLORS, PLAYER, POWERS, WEAPONS, ZOMBIE } from '../src/config.js';
 import { createGame } from '../src/sim/game.js';
 import { seeded } from './seeded.mjs';
 
@@ -142,8 +142,8 @@ describe('12 招', () => {
     assert.deepEqual(hpOf(game), [0, 0, 100]);
   });
 
-  test('愛：8 顆愛心沿著瞄準的方向直飛，碰到殭屍就爆炸，波及旁邊的', () => {
-    const game = playing('ai', [[0, 5], [0.8, 5.2], [5, 0]]);
+  test('愛：8 顆愛心沿著瞄準的方向直飛，碰到殭屍就爆炸，波及半徑 3 內的', () => {
+    const game = playing('ai', [[0, 5], [2.4, 6], [6, 0]]);
     const events = cast(game, 4);
     const hearts = events.filter(({ type }) => type === 'heart');
     assert.equal(hearts.length, 8);
@@ -216,6 +216,16 @@ describe('12 招', () => {
     assert.equal(game.charge, 0);
   });
 
+  test('璃奈：每一發在 2 度的範圍內隨機散開', () => {
+    const game = playing('rina', []);
+    cast(game, 0.62);
+    const headings = new Map();
+    run(game, 3, () => (game.bullets.forEach(({ id, heading }) => headings.set(id, heading)), { aim: 0, auto: true }));
+    const degrees = [...headings.values()].map((heading) => (heading * 180) / Math.PI);
+    assert.ok(degrees.length > 60 && degrees.every((one) => Math.abs(one) <= 1 + 1e-9));
+    assert.ok(Math.max(...degrees) > 0.7 && Math.min(...degrees) < -0.7);
+  });
+
   test('璃奈：機槍一發 34；邊走邊打，打倒的算數', () => {
     const game = playing('rina', [[0, 4]]);
     cast(game, 0.62);
@@ -229,18 +239,15 @@ describe('12 招', () => {
     assert.equal(game.charge, 0);
   });
 
-  test('彼方：6 單位內永遠睡著，不會受傷、不擋路也不擋子彈，算打倒；外面的照常過來', () => {
-    const game = playing('kanata', [[0, 3], [5.8, 0], [0, 9]], { weapon: 'pistol' });
+  test('彼方：6 單位內永遠睡著，算活著的、不擋路；外面的照常過來', () => {
+    const game = playing('kanata', [[0, 3], [5.8, 0], [0, 9]]);
     const events = cast(game, 0.8);
     const [near, , far] = game.zombies;
     const { x, z } = near;
     assert.deepEqual(game.zombies.map(({ hold }) => hold?.kind ?? null), ['sleep', 'sleep', null]);
-    assert.equal(game.progress.done, 2);
+    assert.equal(game.progress.done, 0);
     assert.equal(died(events), 0);
     assert.equal(game.power, null);
-    run(game, 1, (t) => ({ aim: 0, presses: t === 0 ? 1 : 0 }));
-    assert.equal(near.hp, 100);
-    assert.equal(far.hp, 66, '子彈穿過睡著的，打中後面的');
     game.player.safe = true;
     run(game, 20);
     assert.equal(near.hold.kind, 'sleep');
@@ -251,26 +258,46 @@ describe('12 招', () => {
     assert.ok(Math.hypot(near.x - x, near.z - z) < 1e-9, '不會被推開');
   });
 
-  test('彼方：睡著的不佔場上的名額；太多時最早睡的先消失', () => {
+  test('彼方：子彈碰到泡泡的邊緣就算打中，不會醒，打倒時泡泡破掉；醒著的仍以身體判定', () => {
+    const side = BUBBLE - 0.08; // 身體碰不到、泡泡碰得到
+    assert.ok(side > ZOMBIE.radius);
+    const awake = playing('ayumu', [[side, 5]], { weapon: 'rifle' });
+    Object.assign(awake.zombies[0], { hold: { kind: 'dizzy', left: 9 } });
+    assert.ok(!types(run(awake, 1, (t) => ({ aim: 0, presses: t === 0 ? 1 : 0 }))).has('hit'));
+
+    const game = playing('kanata', [[side, 5], [side, 5.9]], { weapon: 'pistol' });
+    cast(game, 0.8);
+    const [near, behind] = game.zombies;
+    const shot = run(game, 0.6, (t) => ({ aim: 0, presses: t === 0 ? 1 : 0 }));
+    assert.ok(types(shot).has('hit'));
+    assert.deepEqual([near.hp, behind.hp, near.hold.kind], [66, 100, 'sleep']);
+    const rest = run(game, 0.8, { aim: 0, auto: true });
+    assert.equal(died(rest), 1);
+    assert.equal(rest.filter(({ type }) => type === 'pop').length, 1);
+    assert.equal(game.progress.done, 1);
+    assert.ok(game.charge > 0);
+  });
+
+  test('彼方：霰彈槍與近戰也打得到泡泡的邊緣', () => {
+    for (const [weapon, reach] of [['shotgun', WEAPONS.shotgun.bands.at(-1)[0]], ['bat', WEAPONS.bat.swings[0].reach]]) {
+      const game = playing('kanata', [[0, reach + 0.3]], { weapon });
+      cast(game, 0.8);
+      assert.ok(types(run(game, 0.5, (t) => ({ aim: 0, presses: t === 0 ? 1 : 0 }))).has('hit'), weapon);
+    }
+  });
+
+  test('彼方：睡著的佔場上的名額，多放幾次可以讓全部睡著', () => {
     const asked = [];
-    let queue = Array.from({ length: 30 }, (_, i) => ({ x: Math.sin(i) * 4, z: Math.cos(i) * 4 }));
+    let queue = Array.from({ length: 40 }, (_, i) => ({ x: Math.sin(i) * 4, z: Math.cos(i) * 4 }));
     const game = createGame({ character: 'kanata', random: seeded(1), wave: { step: (dt, { alive }) => (asked.push(alive), queue.splice(0)), restart() {} } });
     run(game, ACTS.spawn + 0.5);
     cast(game, 0.8);
-    assert.equal(asked.at(-1), 0);
-    queue = Array.from({ length: 30 }, (_, i) => ({ x: Math.sin(i) * 4, z: Math.cos(i) * 4 }));
+    queue = Array.from({ length: 40 }, (_, i) => ({ x: Math.sin(i) * 4, z: Math.cos(i) * 4 }));
     run(game, 0.5);
-    const events = cast(game, 1.5);
-    assert.ok(types(events).has('pop'));
-    assert.equal(game.zombies.length, SLEEPERS);
-    assert.equal(game.progress.done, 60);
-  });
-
-  test('彼方：全部睡著就過關，睡著的也一起消失', () => {
-    const game = playing('kanata', [[0, 3], [2, 0]], { goal: 2 });
-    assert.ok(types(cast(game, 0.8)).has('clear'));
-    run(game, 2);
-    assert.equal(game.zombies.length, 0);
+    cast(game, 0.8);
+    assert.equal(asked.at(-1), 80);
+    assert.ok(game.zombies.length === 80 && game.zombies.every(({ hold }) => hold?.kind === 'sleep'));
+    assert.equal(game.progress.done, 0);
   });
 
   test('艾瑪：草地上每秒回 6，殭屍變慢並持續受傷，不會被打斷；離開後恢復', () => {
@@ -292,12 +319,12 @@ describe('12 招', () => {
     assert.equal(game.player.hp, 100);
   });
 
-  test('果林：分身引開所有殭屍 10 秒，圍上來的打不到本人，最後炸倒 3 單位內的', () => {
-    const game = playing('karin', [[0, 5], [-6, -6], [1, -1]], { weapon: 'pistol' });
+  test('果林：分身引開所有殭屍 5 秒，圍上來的打不到本人，最後炸倒 3 單位內的', () => {
+    const game = playing('karin', [[0, 5], [-3.5, -3.5], [1, -1]], { weapon: 'pistol' });
     cast(game, 0.5);
     const { decoy } = game.power;
     assert.ok(Math.abs(Math.hypot(decoy.x, decoy.z) - POWERS.karin.ahead) < 1e-6 && decoy.z > 0);
-    const events = run(game, 9.7, { move: { x: 0, z: -1 } }); // 走到遠處
+    const events = run(game, 4.7, { move: { x: 0, z: -1 } }); // 走到遠處
     assert.equal(game.player.hp, 100);
     assert.ok(!types(events).has('hurt'));
     assert.equal(died(events), 0);
@@ -314,7 +341,7 @@ describe('12 招', () => {
     cast(game, 0.5);
     assert.ok(game.power.decoy.z <= 15);
     const [zombie] = game.zombies;
-    run(game, 9.6);
+    run(game, 4.6);
     Object.assign(zombie, { x: 0, z: 5 });
     Object.assign(game.player, { x: 0, z: 0 });
     run(game, 0.6);

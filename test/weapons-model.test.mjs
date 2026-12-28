@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { COLORS, WEAPON_IDS } from '../src/config.js';
+import { emblem } from '../src/render/emblem.js';
 import { createWeaponModel } from '../src/render/weapons.js';
 
 const GUNS = ['pistol', 'shotgun', 'smg', 'rifle'];
@@ -67,7 +68,8 @@ for (const id of WEAPON_IDS) {
     // 每一種顏色都有出現的，就是不跟著變的部分
     const common = [...counts[0][1].keys()].filter((key) => counts.every(([, painted]) => painted.has(key)));
     assert.ok(common.length >= 2, '白色與深色的底');
-    for (const key of common) assert.ok(counts.every((entry) => entry[1].get(key) === counts[0][1].get(key)));
+    // 球棒上的標誌是白色的，形狀各不相同
+    for (const key of common.filter((one) => id !== 'bat' || one !== hex('#f8f5f9'))) assert.ok(counts.every((entry) => entry[1].get(key) === counts[0][1].get(key)));
     assert.ok(counts.every((entry) => fixed(entry, counts[0])));
   });
 }
@@ -90,4 +92,20 @@ test('光劍的劍身發光：中心接近白色，外圍為代表色', () => {
 test('同一種武器同一種顏色共用幾何', () => {
   const [a, b] = [createWeaponModel('pistol', COLORS.ayumu), createWeaponModel('pistol', COLORS.ayumu)];
   assert.equal(solids(a)[0].geometry, solids(b)[0].geometry);
+});
+
+test('除了光劍，每種武器都有角色的標誌：兩側各一個，左右不相反', () => {
+  for (const id of WEAPON_IDS.filter((one) => one !== 'saber'))
+    for (const color of Object.values(COLORS)) {
+      const count = (tint) => solids(createWeaponModel(id, tint)).reduce((sum, { geometry }) => sum + geometry.attributes.position.count, 0);
+      assert.ok(count(color) > count('#ffffff') + 60, `${id} ${color}`); // 沒有對應角色的顏色就沒有標誌
+    }
+  // 栞子的書籤，蝴蝶結在右上角：由兩側看都要在右上
+  for (const side of [1, -1]) {
+    const box = new THREE.Box3().setFromBufferAttribute(emblem('shioriko', 1, side).attributes.position);
+    const { position } = emblem('shioriko', 1, side).attributes;
+    const top = Array.from({ length: position.count }, (_, i) => [position.getY(i), position.getZ(i)]).sort(([a], [b]) => b - a)[0];
+    assert.ok(Math.abs(box.max.y - 0.5) < 0.01);
+    assert.ok(top[1] * -side > 0.1, `${side} ${top}`);
+  }
 });

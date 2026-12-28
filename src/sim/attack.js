@@ -1,5 +1,5 @@
 // 攻擊打中誰：直線飛行的子彈、霰彈槍的扇形、近戰的揮擊與前衝。
-// 只需要敵人有 { id, x, z, r, hp }，血量大於 0 的才會被打中。受傷的結果由 strike 決定。
+// 只需要敵人有 { id, x, z, r, hp }，reach 為算打中的半徑，沒有就用 r。血量大於 0 的才會被打中。受傷的結果由 strike 決定。
 import { MELEE, PLAYER, WEAPON, WEAPONS } from '../config.js';
 import { wrap } from '../math.js';
 
@@ -21,7 +21,7 @@ export function sweep(from, to, { x, z, r }) {
 }
 
 // enemies() 回傳目前的敵人，strike(enemy, { damage, heading, knock, launch, step }) 讓牠受傷
-export function createAttacks({ id, spec = WEAPONS[id], arena, player, enemies, strike, emit, firstId = 0 }) {
+export function createAttacks({ id, spec = WEAPONS[id], arena, player, enemies, strike, emit, firstId = 0, random = Math.random }) {
   const bullets = [];
   let mine = null; // 由這把武器揮出的一擊。大招可能換成另一把
   let struck = null; // 這一擊已經打中的
@@ -34,8 +34,11 @@ export function createAttacks({ id, spec = WEAPONS[id], arena, player, enemies, 
   function within(from, heading, reach, arcDeg) {
     return alive().flatMap((enemy) => {
       const [dx, dz] = [enemy.x - from.x, enemy.z - from.z];
-      const distance = Math.hypot(dx, dz);
-      const away = distance > 1e-9 ? Math.abs(wrap(Math.atan2(dx, dz) - heading)) : 0;
+      const center = Math.hypot(dx, dz);
+      const extra = (enemy.reach ?? enemy.r) - enemy.r; // 泡泡比身體大多少
+      const distance = Math.max(0, center - extra);
+      const off = center > 1e-9 ? Math.abs(wrap(Math.atan2(dx, dz) - heading)) : 0;
+      const away = center > extra ? Math.max(0, off - Math.asin(extra / center)) : 0;
       const close = distance <= PLAYER.radius + enemy.r + TOUCHING && away <= 60 * RAD;
       return distance <= reach && (close || away <= (arcDeg / 2) * RAD + 1e-9) ? [[enemy, distance]] : [];
     });
@@ -58,7 +61,7 @@ export function createAttacks({ id, spec = WEAPONS[id], arena, player, enemies, 
     let first = 1;
     let target = null;
     for (const enemy of alive()) {
-      const t = sweep(bullet, to, enemy);
+      const t = sweep(bullet, to, { x: enemy.x, z: enemy.z, r: enemy.reach ?? enemy.r });
       if (t === null || t > first || (t === first && target)) continue;
       first = t;
       target = enemy;
@@ -123,7 +126,7 @@ export function createAttacks({ id, spec = WEAPONS[id], arena, player, enemies, 
       }
       emit('shot', { hand });
       if (spec.kind === 'cone') blast();
-      else bullets.push({ id: nextId++, x: player.x, z: player.z, heading, hand, travelled: 0, ahead: spec.muzzleAhead });
+      else bullets.push({ id: nextId++, x: player.x, z: player.z, heading: heading + (random() - 0.5) * (spec.spread ?? 0) * RAD, hand, travelled: 0, ahead: spec.muzzleAhead });
     },
 
     step(dt) {

@@ -196,7 +196,7 @@ test('選武器：展示的模型、名稱、說明都換掉；重新載入後�
     seen.push(now.join());
   }
   assert.equal(new Set(seen).size, 6);
-  assert.deepEqual(seen.map((text) => text.split(',')[2].replace(/^[\d.]+\/[\d.]+\/[\d.]+\/[\d.]+/, '')), ['', '連続で撃つとオーバーヒート', '三点バースト', '三段攻撃', '三段攻撃', '', '三段攻撃']);
+  assert.deepEqual(seen.map((text) => text.split(',')[2].replace(/^[\d.]+\/[\d.]+\/[\d.]+\/[\d.]+/, '')), ['', '連続で撃つとオーバーヒート', '三点バースト', '三段攻撃', '三段攻撃', '連続で撃つとオーバーヒート', '三段攻撃']);
   await click(page, 'depart');
   assert.equal(await screenOf(page), 'playing');
   await page.reload();
