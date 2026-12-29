@@ -78,8 +78,8 @@ npm run dev
 | `bat_swing` | PX swing-4 |
 | `bat_hit` | PX bonk-1、KI impact_wood_medium_000 |
 | `combo_finisher` | KS low_frequency_explosion_001、explosion_crunch_000、SK impact-deep-hard |
-| `zombie_hit`（未使用） | KI impact_punch_medium_000 |
-| `zombie_attack` | KD pep_sound_2、KR knife_slice |
+| `zombie_hit` | KI impact_punch_medium_000 |
+| `zombie_attack`（未使用） | KD pep_sound_2、KR knife_slice |
 | `zombie_die`（未使用） | KD high_down |
 | `zombie_poof`（未使用） | KS thruster_fire_002 |
 | `player_hurt` | KD phaser_down_3、KI impact_punch_heavy_002 |

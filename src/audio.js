@@ -117,14 +117,14 @@ const VARY = { shot: 0.06, shotgunShot: 0.05, smgShot: 0.07, rifleShot: 0.05, pu
 
 // 檔案的峰值都一樣高，依合成音的響度補正，才會維持原本的輕重。沒列的不變
 export const LEVELS = {
-  pump: 0.55, overheat: 0.7, zombieHit: 2.4, down: 1.5,
+  pump: 0.55, overheat: 0.7, claw: 5.5, down: 1.5,
   shotgunShot: 2, batSwing: 1.8, batHit: 2, finisher: 2, poof: 3, clear: 1.7, heartPop: 2, burst: 2.6, wind: 1.1,
   power_setsuna: 2.6, power_kasumi: 2.6, power_shizuku: 2.4, power_emma: 1.9, power_karin: 2.2, power_shioriko: 2.4, power_mia: 2.2, power_lanzhu: 2.2,
 };
 
 // 檔案只用其中一段（秒）：from 跳過開頭的空白，to 為結束的位置，最後 fade 秒淡出
 export const CUTS = {
-  zombieHit: { from: 0.08 }, poof: { from: 0.51 }, wind: { from: 0.02, to: 2.02, fade: 0.3 },
+  claw: { from: 0.08 }, poof: { from: 0.51 }, wind: { from: 0.02, to: 2.02, fade: 0.3 },
 };
 function cut(context, file, { from, to = file.duration, fade = 0 }) {
   const { numberOfChannels: channels, sampleRate: rate } = file;
