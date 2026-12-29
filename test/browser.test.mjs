@@ -34,6 +34,28 @@ test('按住 W 時切換視窗再繼續，角色會停下', { skip }, async (t) 
   assert.equal(Math.hypot(vx, vz), 0);
 });
 
+test('打開頁面後的第一次點擊，播的就是音效檔', { skip }, async (t) => {
+  const { page, errors } = await title(t);
+  await page.evaluate(() => {
+    window.__heard = [];
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      window.__heard.push(this.buffer.duration);
+      return start.apply(this, args);
+    };
+  });
+  await click(page, 'start');
+  await page.waitForFunction(() => window.__heard.length > 0);
+  const { heard, file } = await page.evaluate(async () => {
+    const url = performance.getEntriesByType('resource').find(({ name }) => name.includes('main_menu_select')).name;
+    const bytes = await (await fetch(url)).arrayBuffer();
+    return { heard: window.__heard, file: (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes)).duration };
+  });
+  assert.equal(heard.length, 1);
+  assert.ok(Math.abs(heard[0] - file) < 0.01, `${heard[0]} ${file}`);
+  assert.deepEqual(errors, []);
+});
+
 test('第一次點擊後聲音啟用；暫停與繼續的按鈕都有完整的音效；切到背景才停止', { skip }, async (t) => {
   const { page, errors } = await title(t);
   const state = () => page.evaluate(() => window.__app.audio.state);

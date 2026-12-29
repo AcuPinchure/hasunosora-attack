@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { POWERS } from '../src/config.js';
-import { createAudio, LEVELS, SOUNDS } from '../src/audio.js';
+import { createAudio, CUTS, LEVELS, SOUNDS } from '../src/audio.js';
 
 // 假的 AudioContext：記錄正在播放的聲音
 function fake() {
@@ -101,34 +101,55 @@ test('stop 會停掉正在播放的聲音，之後仍可播放', () => {
   assert.equal(context.live.size, 1);
 });
 
-test('load：解碼後改播檔案的聲音，不論在解鎖之前或之後取得', async () => {
-  for (const early of [true, false]) {
-    const context = fake();
-    const file = { duration: 1 };
-    context.decodeAudioData = async (bytes) => (assert.equal(bytes.byteLength, 4), file);
-    const heard = [];
-    const make = context.createBufferSource;
-    context.createBufferSource = () => { const source = make.call(context); const { start } = source; source.start = function () { heard.push(this.buffer); start.call(this); }; return source; };
-    const audio = createAudio(() => context);
-    if (early) audio.load('select', Promise.resolve(new ArrayBuffer(4)));
-    audio.unlock();
-    if (!early) audio.load('select', Promise.resolve(new ArrayBuffer(4)));
-    audio.play('select');
-    assert.notEqual(heard[0], file, '還沒解碼完，先用合成的');
-    await new Promise(setImmediate);
-    audio.play('select');
-    assert.equal(heard[1], file);
-  }
+// 解碼用的，不必等玩家操作
+const decoder = (decode) => () => ({ sampleRate: 1000, decodeAudioData: decode, createBuffer: fakeBuffer });
+const fakeBuffer = (channels, length, rate) => {
+  const data = Array.from({ length: channels }, () => new Float32Array(length));
+  return { numberOfChannels: channels, length, sampleRate: rate, duration: length / rate, getChannelData: (channel) => data[channel] };
+};
+const listen = (context) => {
+  const heard = [];
+  const make = context.createBufferSource;
+  context.createBufferSource = () => {
+    const source = make.call(context);
+    const { start } = source;
+    source.start = function () { heard.push(this.buffer); start.call(this); };
+    return source;
+  };
+  return heard;
+};
+
+test('load：啟用聲音之前就先解碼，第一次點擊就是檔案的聲音', async () => {
+  const context = fake();
+  const heard = listen(context);
+  const file = { duration: 1 };
+  const audio = createAudio(() => context, decoder(async (bytes) => (assert.equal(bytes.byteLength, 4), file)));
+  await audio.load('select', Promise.resolve(new ArrayBuffer(4)));
+  audio.unlock();
+  audio.play('select');
+  assert.deepEqual(heard, [file]);
+});
+
+test('load：還沒下載完時先用合成的，完成後改播檔案', async () => {
+  const context = fake();
+  const heard = listen(context);
+  const file = { duration: 1 };
+  const audio = createAudio(() => context, decoder(async () => file));
+  audio.unlock();
+  const ready = audio.load('select', Promise.resolve(new ArrayBuffer(4)));
+  audio.play('select');
+  assert.notEqual(heard[0], file);
+  await ready;
+  audio.play('select');
+  assert.equal(heard[1], file);
 });
 
 test('load：下載或解碼失敗時沿用合成的聲音', async () => {
   for (const [bytes, decode] of [[Promise.reject(new Error('404')), async () => ({})], [Promise.resolve(new ArrayBuffer(4)), () => Promise.reject(new Error('壞掉'))]]) {
     const context = fake();
-    context.decodeAudioData = decode;
-    const audio = createAudio(() => context);
-    audio.load('select', bytes);
+    const audio = createAudio(() => context, decoder(decode));
+    await audio.load('select', bytes);
     audio.unlock();
-    await new Promise(setImmediate);
     audio.play('select');
     assert.equal(context.started, 1);
   }
@@ -136,15 +157,32 @@ test('load：下載或解碼失敗時沿用合成的聲音', async () => {
 
 test('檔案的音量依 LEVELS 補正，合成的不受影響', async () => {
   const context = fake();
-  context.decodeAudioData = async () => ({ duration: 1 });
-  const audio = createAudio(() => context);
+  const audio = createAudio(() => context, decoder(async () => ({ duration: 1 })));
   audio.unlock();
   audio.play('pump');
   assert.equal(context.gains.length, 1, '合成的直接接到主音量');
-  audio.load('pump', Promise.resolve(new ArrayBuffer(4)));
-  await new Promise(setImmediate);
+  await audio.load('pump', Promise.resolve(new ArrayBuffer(4)));
   audio.play('pump');
   assert.equal(context.gains.length, 2);
   assert.equal(context.gains[1].gain.value, LEVELS.pump);
-  for (const name of Object.keys(LEVELS)) assert.ok(name in SOUNDS, name);
+  for (const name of [...Object.keys(LEVELS), ...Object.keys(CUTS)]) assert.ok(name in SOUNDS, name);
+});
+
+test('依 CUTS 裁掉開頭的空白與過長的結尾，兩個聲道都保留', async () => {
+  const context = fake();
+  const heard = listen(context);
+  const file = fakeBuffer(2, 4000, 1000);
+  for (const channel of [0, 1]) file.getChannelData(channel).fill(channel + 1);
+  const audio = createAudio(() => context, decoder(async () => file));
+  for (const name of ['poof', 'wind']) await audio.load(name, Promise.resolve(new ArrayBuffer(4)));
+  audio.unlock();
+  for (const name of ['poof', 'wind']) audio.play(name);
+  const [poof, wind] = heard;
+  assert.equal(poof.length, 4000 - CUTS.poof.from * 1000);
+  assert.equal(wind.duration, 2);
+  for (const channel of [0, 1]) {
+    const data = wind.getChannelData(channel);
+    assert.equal(data[1000], channel + 1);
+    assert.ok(data[1999] < 0.02, '結尾淡出');
+  }
 });

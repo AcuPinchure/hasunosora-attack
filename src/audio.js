@@ -117,17 +117,34 @@ const VARY = { shot: 0.06, shotgunShot: 0.05, smgShot: 0.07, rifleShot: 0.05, pu
 
 // 檔案的峰值都一樣高，依合成音的響度補正，才會維持原本的輕重。沒列的不變
 export const LEVELS = {
-  pump: 0.55, overheat: 0.7,
-  shotgunShot: 2, batSwing: 1.8, batHit: 2, finisher: 2, poof: 2, clear: 1.7, heartPop: 2, burst: 2.6, wind: 1.6,
-  power_setsuna: 2.6, power_kasumi: 3.5, power_shizuku: 2.4, power_emma: 1.9, power_karin: 2.2, power_shioriko: 2.4, power_mia: 2.1, power_lanzhu: 2.2,
+  pump: 0.55, overheat: 0.7, zombieHit: 2.4, down: 1.5,
+  shotgunShot: 2, batSwing: 1.8, batHit: 2, finisher: 2, poof: 3, clear: 1.7, heartPop: 2, burst: 2.6, wind: 1.1,
+  power_setsuna: 2.6, power_kasumi: 2.6, power_shizuku: 2.4, power_emma: 1.9, power_karin: 2.2, power_shioriko: 2.4, power_mia: 2.2, power_lanzhu: 2.2,
 };
 
-export function createAudio(makeContext) {
+// 檔案只用其中一段（秒）：from 跳過開頭的空白，to 為結束的位置，最後 fade 秒淡出
+export const CUTS = {
+  zombieHit: { from: 0.08 }, poof: { from: 0.51 }, wind: { from: 0.02, to: 2.02, fade: 0.3 },
+};
+function cut(context, file, { from, to = file.duration, fade = 0 }) {
+  const { numberOfChannels: channels, sampleRate: rate } = file;
+  const [start, end] = [from, Math.min(to, file.duration)].map((time) => Math.round(time * rate));
+  const part = context.createBuffer(channels, end - start, rate);
+  for (let channel = 0; channel < channels; channel++) {
+    const data = part.getChannelData(channel);
+    data.set(file.getChannelData(channel).subarray(start, end));
+    for (let i = Math.max(0, data.length - Math.round(fade * rate)); i < data.length; i++) data[i] *= (data.length - i) / (fade * rate);
+  }
+  return part;
+}
+
+// makeDecoder 為解碼用的 context，不必等玩家操作就能使用
+export function createAudio(makeContext, makeDecoder = () => new OfflineAudioContext(1, 1, 48000)) {
   let context = null;
   let master = null;
   let buffers = null;
-  const files = new Map(); // 名稱 → 檔案內容的 Promise
-  const decoded = new Set(); // 已經換成檔案的
+  let decoder = null;
+  const files = new Map(); // 名稱 → 解碼後的檔案
   let volume = 1;
   const playing = [];
 
@@ -136,19 +153,15 @@ export function createAudio(makeContext) {
     if (master) master.gain.value = volume * volume * LOUD; // 平方後，滑桿的感覺比較平均
   };
 
-  async function decode(name) {
-    try {
-      buffers[name] = await context.decodeAudioData((await files.get(name)).slice(0));
-      decoded.add(name);
-    } catch {} // 沿用合成的
-  }
-
   return {
-    // 改用檔案的聲音，bytes 為 Promise<ArrayBuffer>。失敗時沿用合成的
-    load(name, bytes) {
-      bytes.catch(() => {});
-      files.set(name, bytes);
-      if (buffers) decode(name);
+    // 改用檔案的聲音，bytes 為 Promise<ArrayBuffer>。先解碼好，第一次點擊才來得及。失敗時沿用合成的
+    async load(name, bytes) {
+      try {
+        const data = await bytes;
+        decoder ??= makeDecoder();
+        const file = await decoder.decodeAudioData(data);
+        files.set(name, CUTS[name] ? cut(decoder, file, CUTS[name]) : file);
+      } catch {}
     },
 
     get state() {
@@ -176,7 +189,6 @@ export function createAudio(makeContext) {
           return [name, buffer];
         }),
       );
-      for (const name of files.keys()) decode(name);
       quietly(context.resume());
     },
 
@@ -184,9 +196,9 @@ export function createAudio(makeContext) {
       if (!buffers || context.state !== 'running') return;
       while (playing.length >= MOST) playing.shift().stop();
       const source = context.createBufferSource();
-      source.buffer = buffers[name];
+      source.buffer = files.get(name) ?? buffers[name];
       source.playbackRate.value = 1 + (VARY[name] ?? 0) * (Math.random() * 2 - 1);
-      const level = decoded.has(name) && LEVELS[name] ? context.createGain() : null;
+      const level = files.has(name) && LEVELS[name] ? context.createGain() : null;
       if (level) {
         level.gain.value = LEVELS[name];
         level.connect(master);

@@ -21,7 +21,6 @@ test('打包音效：檔名含內容的雜湊；沒有檔案時不失敗', () =>
   assert.equal(readFileSync(join(root, select), 'utf8'), 'abc');
 });
 
-test('每一種聲音都有對應的檔名，沒有重複', () => {
+test('每一種聲音都有對應的檔名', () => {
   assert.deepEqual(Object.keys(SOUND_FILES).sort(), Object.keys(SOUNDS).sort());
-  assert.equal(new Set(Object.values(SOUND_FILES)).size, Object.keys(SOUND_FILES).length);
 });

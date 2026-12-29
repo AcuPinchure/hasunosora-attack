@@ -107,8 +107,9 @@ export function createApp({ canvas, ui, tools = false }) {
   const flow = createFlow();
   const audio = createAudio(() => new AudioContext({ latencyHint: 'interactive' }));
   audio.setVolume(save.data.volume);
+  const sounds = {}; // 名稱 → 準備好的 Promise
   for (const [name, url] of Object.entries(__SOUNDS__))
-    audio.load(name, fetch(url).then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(response.status)))));
+    sounds[name] = audio.load(name, fetch(url).then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(response.status)))));
   const touchView = createTouchView(ui);
   const cutinView = createCutinView(ui, { i18n }); // 在 HUD 下面，動畫中仍能按暫停
   const hud = createHud(ui, { i18n, tools });
@@ -647,6 +648,7 @@ export function createApp({ canvas, ui, tools = false }) {
       // 選關畫面的縮圖：殭屍正在靠近
       for (let i = 0; i < 100; i++) step(1 / 30, { move: { x: 0, z: 0 }, aim: Math.PI / 4, presses: 0, auto: false });
       picture = stage.snapshot(480, 270);
+      await Promise.race([sounds.select, new Promise((done) => setTimeout(done, 2000))]); // 按鈕的聲音準備好才能點，網路太慢就不等
       flow.send('loaded');
       stage.renderer.setAnimationLoop(frame);
     } catch (error) {
