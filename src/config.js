@@ -96,10 +96,10 @@ export const WEAPON = {
   muzzleHeight: 0.73, // 由真實的骨架量出來的
 };
 
-// 殭屍，每一隻都相同。舉手 windup 秒後打中 reach 以內、前方 arcDeg 度的步夢，整個動作 claw 秒，每 interval 秒一次。
+// 殭屍，每一隻都相同。舉手到 swipe 秒開始往下揮，windup 秒時打中 reach 以內、前方 arcDeg 度的步夢，整個動作 claw 秒，每 interval 秒一次。
 // 中彈頓 stagger 秒；死亡倒地 fall 秒後化煙，vanish 秒淡出；被打飛的先飛 flight 秒
 export const ZOMBIE = {
-  hp: 100, speed: 1.2, radius: 0.3, damage: 10, reach: 0.9, arcDeg: 120, windup: 0.5, claw: 0.85, interval: 1.2,
+  hp: 100, speed: 1.2, radius: 0.3, damage: 10, reach: 0.9, arcDeg: 120, swipe: 0.35, windup: 0.5, claw: 0.85, interval: 1.2,
   stagger: 0.15, appear: 0.4, fall: 0.6, vanish: 0.3, flight: 0.5,
 };
 // 開場 first 隻、至少離步夢 firstDistance；之後從場邊、至少離 distance，每 every 秒補一隻，同時最多 most 隻。打倒 goal 隻過關

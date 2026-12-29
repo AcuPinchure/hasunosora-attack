@@ -519,7 +519,7 @@ export function createApp({ canvas, ui, tools = false }) {
   }
 
   const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof', 'charged', 'stage', 'burst']);
-  const NAMED = { heart: 'heartPop', pop: 'bubblePop', windup: 'claw' };
+  const NAMED = { heart: 'heartPop', pop: 'bubblePop', swipe: 'claw' };
   const SHOT = { pistol: 'shot', shotgun: 'shotgunShot', smg: 'smgShot', minigun: 'smgShot', rifle: 'rifleShot' };
   const soundsOf = ({ type, step, id, hand, weapon: by }) => {
     if (type === 'shot') return by === 'minigun' && hand === 'L' ? [] : [SHOT[by]]; // 機槍兩手輪流，只響一半

@@ -134,8 +134,10 @@ export function createZombies({ arena, random, models, emit }) {
 
     if (zombie.state === 'attack') {
       const { stateTime } = zombie;
+      const reached = (time) => stateTime >= time - 1e-9 && stateTime - dt < time - 1e-9;
+      if (reached(ZOMBIE.swipe)) emit('swipe', { id: zombie.id });
       const facing = Math.abs(wrap(toward - zombie.heading)) <= (ZOMBIE.arcDeg / 2) * RAD;
-      if (stateTime >= ZOMBIE.windup - 1e-9 && stateTime - dt < ZOMBIE.windup - 1e-9 && distance <= ZOMBIE.reach && facing) bite(zombie);
+      if (reached(ZOMBIE.windup) && distance <= ZOMBIE.reach && facing) bite(zombie);
       if (stateTime < ZOMBIE.claw) return;
     }
     if (zombie.state !== 'walk') enter(zombie, 'walk');
@@ -147,7 +149,6 @@ export function createZombies({ arena, random, models, emit }) {
     else if (zombie.wait <= 1e-9 && Math.abs(wrap(toward - zombie.heading)) < 30 * RAD) {
       enter(zombie, 'attack');
       zombie.wait = ZOMBIE.interval;
-      emit('windup', { id: zombie.id });
     }
   }
 

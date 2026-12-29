@@ -3,7 +3,7 @@
 // step(dt, input) 推進一格，回傳這一格的事件：
 //   ready 可以開始操作　shot {hand}　blast {heading}　swing {step, heading}
 //   hit {enemy, x, z, heading, killed, step}　wall {x, z}　overheat　cooled
-//   appear {id, x, z}　windup {id}　die {id, heading, launched}　poof {x, z}　hurt {from}　down　clear
+//   appear {id, x, z}　swipe {id}　die {id, heading, launched}　poof {x, z}　hurt {from}　down　clear
 //   charged 集滿　power {id, heading} 發動　release {id, x, z, heading} 大招主要命中的那一刻　powerEnd {id}
 //   heart、pop、burst 等各招自己的事件見 power.js
 //   stage {stage} 試煉升到第幾階

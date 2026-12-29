@@ -33,6 +33,11 @@ function world(spots, at = { x: 0, z: 0 }) {
 }
 const ring = (count, radius, from = 0, to = 2 * Math.PI) =>
   Array.from({ length: count }, (_, i) => [Math.sin(from + ((to - from) * i) / count) * radius, Math.cos(from + ((to - from) * i) / count) * radius]);
+// 一次走一格，回傳這一格發生的事
+const stepper = (spots) => {
+  const { run, ...rest } = world(spots);
+  return { ...rest, step: () => run(FRAME) };
+};
 const types = (events) => events.map(({ type }) => type);
 const inside = ({ arena, player, list }) => {
   for (const { x, z, r = PLAYER.radius } of [player, ...list]) {
@@ -58,6 +63,20 @@ test('舉手時跑開就打不到', () => {
   assert.equal(list[0].state, 'attack');
   run(1, { move: { x: 0, z: -1 } });
   assert.equal(bites.length, 0);
+});
+
+test('手開始往下揮時才發出 swipe，揮下之前被打中就沒有', () => {
+  const { step, list, zombies } = stepper([[0, 0.75]]);
+  const raise = () => { while (list[0].state !== 'attack') step(); };
+  raise();
+  let at = null;
+  while (list[0].state === 'attack') if (types(step()).includes('swipe')) { assert.equal(at, null, '只有一次'); at = list[0].stateTime; }
+  assert.ok(Math.abs(at - ZOMBIE.swipe) <= FRAME, `${at}`);
+  assert.ok(ZOMBIE.swipe < ZOMBIE.windup);
+  raise();
+  while (list[0].stateTime < ZOMBIE.swipe - 2 * FRAME) step();
+  zombies.strike(list[0], { damage: 50 });
+  for (let time = 0; time < ZOMBIE.stagger; time += FRAME) assert.ok(!types(step()).includes('swipe'));
 });
 
 test('舉手時繞到背後也打不到', () => {
@@ -158,7 +177,7 @@ test('血量歸零立刻不擋路、不攻擊；0.6 秒後 poof，再 0.3 秒移
   const [zombie] = list;
   assert.deepEqual([zombie.state, zombie.hp], ['dying', 0]);
   const events = run(ZOMBIE.fall - 0.05, { move: { x: 0, z: 1 } });
-  assert.deepEqual(types(events).filter((type) => type !== 'appear' && type !== 'windup'), ['die']);
+  assert.deepEqual(types(events).filter((type) => type !== 'appear' && type !== 'swipe'), ['die']);
   assert.ok(player.z > 1);
   assert.equal(bites.length, 0);
   const after = run(0.1);
