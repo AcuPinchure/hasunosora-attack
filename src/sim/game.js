@@ -91,12 +91,12 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
 
   // power 為大招造成的傷害；quiet 為持續的小傷害，不算一次命中
   function strike(zombie, blow) {
-    const { heading = zombie.heading, step, power: special = false, quiet = false, x = zombie.x - Math.sin(heading) * zombie.r, z = zombie.z - Math.cos(heading) * zombie.r } = blow;
+    const { heading = zombie.heading, step, weapon: by, power: special = false, quiet = false, x = zombie.x - Math.sin(heading) * zombie.r, z = zombie.z - Math.cos(heading) * zombie.r } = blow;
     const { hp } = zombie;
     zombies.strike(zombie, blow);
     const killed = zombie.hp === 0;
     if (!special) gain(hp - zombie.hp);
-    if (!quiet) emit('hit', { enemy: zombie.id, x, z, heading, killed, step, power: special });
+    if (!quiet) emit('hit', { enemy: zombie.id, x, z, heading, killed, step, weapon: by, power: special });
     if (!killed || game.cleared || player.state !== 'active') return;
     done++;
     const { stage } = pace;

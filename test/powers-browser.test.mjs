@@ -57,3 +57,28 @@ describe('12 位角色', { concurrency: 3 }, () => {
       assert.deepEqual(errors, []);
     });
 });
+
+// 畫面更新得慢時，一格裡會連續發生好幾件事：大招結束、換回武器、又出手
+describe('大招期間一直攻擊，直到換回原本的武器，遊戲不會停住', { concurrency: 3 }, () => {
+  for (const [id, weapon] of [...CHARACTER_IDS.map((id) => [id, 'pistol']), ['rina', 'saber'], ['rina', 'bat'], ['mia', 'saber']])
+    test(`${id} ${weapon}`, { skip }, async (t) => {
+      const { page, errors } = await play(t, { character: id, weapon });
+      const held = await page.evaluate(() => {
+        const { stage, step, game } = window.__app;
+        stage.renderer.setAnimationLoop(null);
+        const input = { move: { x: 0, z: 0 }, aim: 0, presses: 0, auto: false };
+        return [60, 47, 20].map((rate) => {
+          game.charge = 1000;
+          step(1 / rate, { ...input, power: true });
+          for (let time = 0; time < 1 || (game.power && time < 15); time += 1 / rate) {
+            game.player.hp = 100;
+            step(1 / rate, { ...input, auto: true });
+          }
+          for (let i = 0; i < 20; i++) step(1 / rate, { ...input, auto: true });
+          return game.power === null && game.held;
+        });
+      });
+      assert.deepEqual(held, [weapon, weapon, weapon]);
+      assert.deepEqual(errors, []);
+    });
+});

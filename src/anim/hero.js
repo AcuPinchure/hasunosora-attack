@@ -222,7 +222,7 @@ export function createHero(mesh, { color = COLORS.ayumu } = {}) {
       // 大招時收起武器，手回到定位後才拿出來
       stowed = cast ? CHANGE / 2 : stowed - dt;
       for (const { group: held } of Object.values(guns)) held.visible = stowed <= 0;
-      if (player.swing && player.swing !== seen) {
+      if (player.swing && player.swing !== seen && guns.R.blade) { // 換武器的那一格手上可能還是槍，下一格再開始揮
         seen = player.swing;
         from = this.pose;
         [change, since] = [STRIKE, player.swing.time];

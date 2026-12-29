@@ -216,6 +216,18 @@ describe('12 招', () => {
     assert.equal(game.charge, 0);
   });
 
+  test('攻擊的事件帶著用哪把武器：大招在同一格結束也不會認錯', () => {
+    const rina = playing('rina', [], { weapon: 'saber' });
+    cast(rina, 0.62);
+    const shots = run(rina, 7, { aim: 0, auto: true }).filter(({ type }) => type === 'shot');
+    assert.equal(rina.held, 'saber');
+    assert.ok(shots.length > 100 && shots.every(({ weapon }) => weapon === 'minigun'));
+    const mia = playing('mia', [[0, 1.2]], { weapon: 'pistol' });
+    cast(mia, POWERS.mia.from + 0.05);
+    const events = run(mia, 0.6, { aim: 0, auto: true });
+    for (const type of ['swing', 'hit']) assert.equal(events.find((one) => one.type === type)?.weapon, 'bat', type);
+  });
+
   test('璃奈：每一發在 30 度的範圍內隨機散開', () => {
     const game = playing('rina', []);
     cast(game, 0.62);

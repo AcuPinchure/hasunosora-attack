@@ -37,7 +37,7 @@ test('每秒 8 發持續 10 秒，同時存在的聲音不超過 24 個', () => 
   audio.unlock();
   let most = 0;
   for (let i = 0; i < 80; i++) {
-    for (const name of ['shot', 'pump', 'zombieHit', 'zombieDie']) audio.play(name);
+    for (const name of ['shot', 'pump', 'zombieHit', 'poof']) audio.play(name);
     most = Math.max(most, context.live.size);
     context.advance(1 / 8);
   }
@@ -51,7 +51,7 @@ test('衝鋒槍每秒 10 發持續 5 秒，每發都打中：聲音不超過 24 
   audio.unlock();
   let most = 0;
   for (let i = 0; i < 50; i++) {
-    for (const name of ['smgShot', 'pump', 'zombieHit', 'zombieDie', 'poof']) audio.play(name);
+    for (const name of ['smgShot', 'pump', 'zombieHit', 'claw', 'poof']) audio.play(name);
     most = Math.max(most, context.live.size);
     context.advance(1 / 10);
   }
@@ -66,7 +66,7 @@ test('每種聲音都算得出來：有聲音、不爆音、結尾歸零', () =>
     assert.ok(Math.abs(data.at(-1)) < 0.02, name);
   }
   const powers = Object.keys(POWERS).map((id) => `power_${id}`);
-  assert.deepEqual(Object.keys(SOUNDS).sort(), ['batHit', 'batSwing', 'select', 'claw', 'clear', 'down', 'finisher', 'hurt', 'overheat', 'poof', 'pump', 'rifleShot', 'saberHit', 'saberSwing', 'shot', 'shotgunShot', 'smgShot', 'zombieDie', 'zombieHit', 'charged', 'stage', 'wind', 'heartPop', 'bubblePop', 'burst', ...powers].sort());
+  assert.deepEqual(Object.keys(SOUNDS).sort(), ['batHit', 'batSwing', 'select', 'claw', 'clear', 'down', 'finisher', 'hurt', 'overheat', 'poof', 'pump', 'rifleShot', 'saberHit', 'saberSwing', 'shot', 'shotgunShot', 'smgShot', 'zombieHit', 'charged', 'stage', 'wind', 'heartPop', 'bubblePop', 'burst', ...powers].sort());
   assert.ok(SOUNDS.shot.seconds <= 0.2);
 });
 
@@ -139,12 +139,12 @@ test('檔案的音量依 LEVELS 補正，合成的不受影響', async () => {
   context.decodeAudioData = async () => ({ duration: 1 });
   const audio = createAudio(() => context);
   audio.unlock();
-  audio.play('zombieDie');
+  audio.play('pump');
   assert.equal(context.gains.length, 1, '合成的直接接到主音量');
-  audio.load('zombieDie', Promise.resolve(new ArrayBuffer(4)));
+  audio.load('pump', Promise.resolve(new ArrayBuffer(4)));
   await new Promise(setImmediate);
-  audio.play('zombieDie');
+  audio.play('pump');
   assert.equal(context.gains.length, 2);
-  assert.equal(context.gains[1].gain.value, LEVELS.zombieDie);
+  assert.equal(context.gains[1].gain.value, LEVELS.pump);
   for (const name of Object.keys(LEVELS)) assert.ok(name in SOUNDS, name);
 });

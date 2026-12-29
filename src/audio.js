@@ -41,9 +41,8 @@ export const SOUNDS = {
     const clack = (at, pitch) => (t < at ? 0 : 0.8 * noise * fall(t - at, 0.012) + 0.5 * tone(t - at, pitch) * fall(t - at, 0.02));
     return clack(0, 620) + clack(0.17, 840);
   }),
-  // 殭屍：中彈的悶響、倒下時往下滑的一聲、化煙的「啵」，以及舉手時的低鳴接著揮抓
+  // 殭屍：中彈的悶響、化煙的「啵」，以及舉手時的低鳴接著揮抓
   zombieHit: sound(0.16, 0.7, (t, noise) => 0.5 * noise * fall(t, 0.01) + 0.9 * slide(t, 420, 130, 0.025) * fall(t, 0.045) + 0.2 * tone(t, 900) * fall(t, 0.015)),
-  zombieDie: sound(0.42, 0.5, (t, noise) => (slide(t, 560, 170, 0.16) + 0.4 * slide(t, 1120, 340, 0.16)) * (0.75 + 0.25 * tone(t, 13)) * fall(t, 0.16) + 0.25 * noise * fall(t, 0.015)),
   poof: sound(0.4, 1, (() => {
     const air = soft();
     return (t, noise) => 2.6 * air(t, noise, 0.16) * Math.min(1, t / 0.02) * fall(t, 0.1) + 0.6 * slide(t, 240, 620, 0.05) * fall(t, 0.05);
@@ -114,11 +113,11 @@ export const SOUNDS = {
   burst: sound(0.9, 0.8, (t, noise) => 0.8 * slide(t, 190, 40, 0.09) * fall(t, 0.24) + 0.5 * noise * fall(t, 0.06) + notes(t, [[0.04, 1568], [0.1, 2093], [0.16, 2637]], 0.12) * Math.min(1, (0.9 - t) / 0.1)),
   select: sound(0.09, 0.4, (t) => slide(t, 700, 980, 0.02) * fall(t, 0.022)),
 };
-const VARY = { shot: 0.06, shotgunShot: 0.05, smgShot: 0.07, rifleShot: 0.05, pump: 0.04, zombieHit: 0.08, zombieDie: 0.14, poof: 0.08, claw: 0.12, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06, heartPop: 0.1, bubblePop: 0.2 }; // 每次播放的音高隨機變化，連射才不單調
+const VARY = { shot: 0.06, shotgunShot: 0.05, smgShot: 0.07, rifleShot: 0.05, pump: 0.04, zombieHit: 0.08, poof: 0.08, claw: 0.12, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06, heartPop: 0.1, bubblePop: 0.2 }; // 每次播放的音高隨機變化，連射才不單調
 
 // 檔案的峰值都一樣高，依合成音的響度補正，才會維持原本的輕重。沒列的不變
 export const LEVELS = {
-  zombieDie: 0.55, pump: 0.55, overheat: 0.7,
+  pump: 0.55, overheat: 0.7,
   shotgunShot: 2, batSwing: 1.8, batHit: 2, finisher: 2, poof: 2, clear: 1.7, heartPop: 2, burst: 2.6, wind: 1.6,
   power_setsuna: 2.6, power_kasumi: 3.5, power_shizuku: 2.4, power_emma: 1.9, power_karin: 2.2, power_shioriko: 2.4, power_mia: 2.1, power_lanzhu: 2.2,
 };

@@ -661,7 +661,7 @@ export const EFFECTS = {
           shocks.add(player, 2.6, '#ffcf5a', 0.45);
           burst(V(player.x, 1.4, player.z), 24);
         }
-        if (type === 'swing' && view) shocks.add(player, spec.bat.single.reach, '#ffe7a6', 0.4);
+        if (type === 'swing' && view) shocks.add(player, spec.arm.spec.single.reach, '#ffe7a6', 0.4);
         if (type === 'hit') {
           flash.add({ at: V(x, 0.7, z), size: 0.36, life: 0.12, color: '#fff3b0' });
           burst(V(x, 0.6, z), 5);

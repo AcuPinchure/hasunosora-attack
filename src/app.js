@@ -315,11 +315,11 @@ export function createApp({ canvas, ui, tools = false }) {
 
   // 規則發生的事 → 畫面。hero 更新之後才呼叫，槍口的位置才是這一格的
   const show = {
-    shot({ hand }) {
-      const { feel } = WEAPONS[game.held];
+    shot({ hand, weapon: by }) {
+      const { feel } = WEAPONS[by];
       hitStop.renew(feel.stop);
       stage.shake.kick(feel.shake);
-      if (game.held === 'shotgun') pumpIn = PUMP.from; // 彈殼等到拉滑套時才彈出
+      if (by === 'shotgun') pumpIn = PUMP.from; // 彈殼等到拉滑套時才彈出
       else effects.shell(hero.muzzle(hand), game.player.aim, feel.shell);
     },
     blast({ heading }) {
@@ -327,19 +327,19 @@ export function createApp({ canvas, ui, tools = false }) {
       effects.blast({ x: game.player.x, y: muzzle.y, z: game.player.z }, heading);
       smoke.cough(muzzle, heading);
     },
-    swing({ step }) {
+    swing({ step, weapon: by }) {
       hitStop.renew(FEEL.meleeStop[step - 1]);
-      trails[game.held].begin();
+      trails[by].begin();
     },
-    hit({ x, z, step, power: special }) {
+    hit({ x, z, step, weapon: by, power: special }) {
       const at = { x, y: WEAPON.muzzleHeight, z };
       if (special && !step && game.held === 'minigun') return effects.spark(at, 0.8); // 打得太密，不停頓
       if (special && !step) return hitStop.hit(0.03); // 特效由大招自己負責
       effects.spark(at, step === 3 ? 1.5 : 1);
       hitStop.hit(step ? FEEL.meleeStop[step - 1] : WEAPONS[weapon].feel.stop);
       if (!step) return;
-      stage.shake.kick(FEEL.shakeMelee[game.held][step - 1]);
-      if (game.held === 'saber') effects.slash(at, step === 3 ? 1.5 : 1);
+      stage.shake.kick(FEEL.shakeMelee[by][step - 1]);
+      if (by === 'saber') effects.slash(at, step === 3 ? 1.5 : 1);
       else effects.ring(at, step === 3 ? '#ffffff' : '#ffd9e2', step === 3 ? 1.7 : 1);
     },
     appear: ({ x, z }) => smoke.hint({ x, y: 0.1, z }),
@@ -518,12 +518,12 @@ export function createApp({ canvas, ui, tools = false }) {
   }
 
   const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof', 'charged', 'stage', 'burst']);
-  const NAMED = { heart: 'heartPop', pop: 'bubblePop', windup: 'claw', die: 'zombieDie' };
+  const NAMED = { heart: 'heartPop', pop: 'bubblePop', windup: 'claw' };
   const SHOT = { pistol: 'shot', shotgun: 'shotgunShot', smg: 'smgShot', minigun: 'smgShot', rifle: 'rifleShot' };
-  const soundsOf = ({ type, step, id, hand }) => {
-    if (type === 'shot') return game.held === 'minigun' && hand === 'L' ? [] : [SHOT[game.held] ?? SHOT[weapon]]; // 機槍兩手輪流，只響一半
-    if (type === 'swing') return step === 3 ? [`${game.held}Swing`, 'finisher'] : [`${game.held}Swing`];
-    if (type === 'hit') return [step ? `${game.held}Hit` : 'zombieHit'];
+  const soundsOf = ({ type, step, id, hand, weapon: by }) => {
+    if (type === 'shot') return by === 'minigun' && hand === 'L' ? [] : [SHOT[by]]; // 機槍兩手輪流，只響一半
+    if (type === 'swing') return step === 3 ? [`${by}Swing`, 'finisher'] : [`${by}Swing`];
+    if (type === 'hit') return [step ? `${by}Hit` : 'zombieHit'];
     if (type === 'release') return [`power_${id}`];
     if (NAMED[type]) return [NAMED[type]];
     return SOUND.has(type) ? [type] : [];

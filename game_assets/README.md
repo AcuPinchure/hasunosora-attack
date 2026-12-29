@@ -78,7 +78,7 @@ npm run dev
 | `combo_finisher` | KS low_frequency_explosion_001、explosion_crunch_000、SK impact-deep-hard |
 | `zombie_hit` | KI impact_punch_medium_000 |
 | `zombie_attack` | KD pep_sound_2、KR knife_slice |
-| `zombie_die` | KD high_down |
+| `zombie_die`（目前靜音，不會打包） | KD high_down |
 | `zombie_poof` | KS thruster_fire_002 |
 | `player_hurt` | KD phaser_down_3、KI impact_punch_heavy_002 |
 | `player_down` | KJ jingles_nes_0 |

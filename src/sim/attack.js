@@ -101,7 +101,7 @@ export function createAttacks({ id, spec = WEAPONS[id], arena, player, enemies, 
         struck.add(enemy.id);
         // 往外推：正前方的往前，旁邊的略往旁邊
         const out = distance > 1e-9 ? wrap(Math.atan2(enemy.x - player.x, enemy.z - player.z) - heading) : 0;
-        strike(enemy, { damage, heading: wrap(heading + out * 0.5), knock, launch, step });
+        strike(enemy, { damage, heading: wrap(heading + out * 0.5), knock, launch, step, weapon: id });
       }
     if (now >= MELEE.shown[step - 1]) player.swing = null;
   }
@@ -121,10 +121,10 @@ export function createAttacks({ id, spec = WEAPONS[id], arena, player, enemies, 
         player.swing = mine = { step, time: 0, heading };
         struck = new Set();
         start = { x: player.x, z: player.z };
-        emit('swing', { step, heading });
+        emit('swing', { step, heading, weapon: id });
         return;
       }
-      emit('shot', { hand });
+      emit('shot', { hand, weapon: id }); // 處理事件時手上可能已經換了武器
       if (spec.kind === 'cone') blast();
       else bullets.push({ id: nextId++, x: player.x, z: player.z, heading: heading + (random() - 0.5) * (spec.spread ?? 0) * RAD, hand, travelled: 0, ahead: spec.muzzleAhead });
     },

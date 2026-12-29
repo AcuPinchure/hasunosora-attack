@@ -24,7 +24,7 @@ export const SOUND_FILES = {
   select: 'main_menu_select.mp3',
   shot: 'pistol_shot.mp3', shotgunShot: 'shotgun_shot.mp3', pump: 'shotgun_pump.mp3', smgShot: 'smg_shot.mp3', rifleShot: 'rifle_shot.mp3',
   overheat: 'overheat.mp3', saberSwing: 'light_saber_swing.mp3', saberHit: 'light_saber_hit.mp3', batSwing: 'bat_swing.mp3', batHit: 'bat_hit.mp3', finisher: 'combo_finisher.mp3',
-  zombieHit: 'zombie_hit.mp3', claw: 'zombie_attack.mp3', zombieDie: 'zombie_die.mp3', poof: 'zombie_poof.mp3',
+  zombieHit: 'zombie_hit.mp3', claw: 'zombie_attack.mp3', poof: 'zombie_poof.mp3',
   hurt: 'player_hurt.mp3', down: 'player_down.mp3', clear: 'level_clear.mp3', stage: 'trial_stage_up.mp3',
   charged: 'superpower_charged.mp3', heartPop: 'heart_explosion.mp3', bubblePop: 'bubble_pop.mp3', burst: 'decoy_explosion.mp3', wind: 'whirlwind.mp3',
   ...Object.fromEntries(Object.keys(POWERS).map((id) => [`power_${id}`, `superpower_${id}.mp3`])),
