@@ -50,7 +50,7 @@ npm run dev
 
 ### 來源
 
-`main_menu_select` 由專案擁有者提供，來源尚未記錄。`zombie_swing`、`poof`、`game_over`、`elemental_spell_impact_wind` 由專案擁有者從 [Pixabay](https://pixabay.com/sound-effects/) 下載，適用 [Pixabay Content License](https://pixabay.com/service/license-summary/)：可以商用，不必標註作者，但不能把音檔單獨散布或販售。
+`main_menu_select`、`zombie_swing`、`poof`、`game_over`、`elemental_spell_impact_wind` 由專案擁有者從 [Pixabay](https://pixabay.com/sound-effects/) 下載，適用 [Pixabay Content License](https://pixabay.com/service/license-summary/)：可以商用，不必標註作者，但不能把音檔單獨散布或販售。
 
 其他都是 2026-12-29 從 GitHub 取得的 CC0 1.0 素材，可以商用，不必標註作者。成品經過剪輯、混音與調整音量，統一為 44.1 kHz 單聲道 MP3。
 
