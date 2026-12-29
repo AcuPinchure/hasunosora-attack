@@ -88,13 +88,17 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .settings input { width: 100%; margin: 0; accent-color: var(--orange); height: 2em; }
 .choices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5em; }
 .hint { grid-column: 1 / -1; font-size: 0.85em; }
-/* 橫放的手機高度不夠，設定改成一排兩項 */
-@media (max-height: 700px) and (min-aspect-ratio: 3/2) {
+/* 橫放的手機與筆電高度不夠，設定改成一排兩項 */
+@media (max-height: 960px) and (min-aspect-ratio: 3/2) {
   .wide:has(.settings) { width: min(98%, 54em); gap: 0.7em; }
   .settings { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); width: 100%; padding: 1em; gap: 0.7em 0.9em; }
   .settings .choices { gap: 0.3em; }
 }
 .choices .sign { padding: 0.35em 0.2em; }
+@media (max-height: 340px) {
+  .settings { padding: 0.6em 0.9em; gap: 0.4em 0.9em; }
+  .settings .sign { min-height: 2.3em; padding-block: 0.2em; }
+}
 .credits { max-width: 34em; }
 .credits a { color: #b9480f; }
 

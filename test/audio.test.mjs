@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { POWERS } from '../src/config.js';
-import { createAudio, CUTS, LEVELS, SOUNDS } from '../src/audio.js';
+import { createAudio, CUTS, LEVELS, SOUNDS, TRACKS } from '../src/audio.js';
 
 // 假的 AudioContext：記錄正在播放的聲音
 function fake() {
@@ -10,7 +10,7 @@ function fake() {
     resume() { this.state = 'running'; return Promise.resolve(); },
     suspend() { this.state = 'suspended'; return Promise.resolve(); },
     createBuffer: (channels, length, rate) => ({ duration: length / rate, data: new Float32Array(length), getChannelData() { return this.data; } }),
-    createGain() { const node = { gain: { value: 1 }, connect() {}, disconnect() {} }; this.gains.push(node); return node; },
+    createGain() { const node = { gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime(value, time) { Object.assign(this, { value, time }); } }, connect() {}, disconnect() {} }; this.gains.push(node); return node; },
     createDynamicsCompressor: () => ({ connect() {} }),
     createBufferSource() {
       const context = this;
@@ -159,12 +159,13 @@ test('檔案的音量依 LEVELS 補正，合成的不受影響', async () => {
   const context = fake();
   const audio = createAudio(() => context, decoder(async () => ({ duration: 1 })));
   audio.unlock();
+  const before = context.gains.length;
   audio.play('pump');
-  assert.equal(context.gains.length, 1, '合成的直接接到主音量');
+  assert.equal(context.gains.length, before, '合成的直接接到主音量');
   await audio.load('pump', Promise.resolve(new ArrayBuffer(4)));
   audio.play('pump');
-  assert.equal(context.gains.length, 2);
-  assert.equal(context.gains[1].gain.value, LEVELS.pump);
+  assert.equal(context.gains.length, before + 1);
+  assert.equal(context.gains.at(-1).gain.value, LEVELS.pump);
   for (const name of [...Object.keys(LEVELS), ...Object.keys(CUTS)]) assert.ok(name in SOUNDS, name);
 });
 
@@ -185,4 +186,54 @@ test('依 CUTS 裁掉開頭的空白與過長的結尾，兩個聲道都保留',
     assert.equal(data[1000], channel + 1);
     assert.ok(data[1999] < 0.02, '結尾淡出');
   }
+});
+
+// 音樂：記錄每一次開始與停止
+function jukebox({ fail = [] } = {}) {
+  const context = fake();
+  const log = [];
+  context.createBufferSource = () => ({ connect() {}, disconnect() {}, start(at, from) { log.push(['start', this.buffer.name, this.loop, this.loopStart, this.loopEnd, from]); }, stop(at) { log.push(['stop', this.buffer.name, at]); } });
+  const audio = createAudio(() => context, decoder(async (bytes) => ({ name: bytes.byteLength === 1 ? 'menu' : 'select' })));
+  for (const [i, name] of ['menu', 'select'].entries()) audio.loadMusic(name, fail.includes(name) ? Promise.reject(new Error('404')) : Promise.resolve(new ArrayBuffer(i + 1)));
+  return { audio, context, log };
+}
+const begun = (name) => ['start', name, true, TRACKS[name].from, TRACKS[name].to, TRACKS[name].from];
+
+test('音樂：啟用聲音之後才開始，跳過頭尾的空白一直循環', async () => {
+  const { audio, log } = jukebox();
+  await audio.music('menu');
+  assert.deepEqual([log, audio.tune], [[], null]);
+  audio.unlock();
+  assert.deepEqual([log, audio.tune], [[begun('menu')], 'menu']);
+  audio.stop(); // 只停音效
+  await audio.music('menu');
+  assert.deepEqual(log, [begun('menu')], '同一首不會從頭來過');
+});
+
+test('音樂：換首時前一首淡出；換回來能再播；快速切換只播最後一首', async () => {
+  const { audio, log } = jukebox();
+  audio.unlock();
+  await audio.music('menu');
+  await audio.music('select');
+  assert.deepEqual(log.splice(0), [begun('menu'), ['stop', 'menu', 0.5], begun('select')]);
+  await audio.music(null, 1);
+  assert.deepEqual([log.splice(0), audio.tune], [[['stop', 'select', 1]], null]);
+  await Promise.all([audio.music('menu'), audio.music('select'), audio.music('menu')]);
+  assert.deepEqual(log, [begun('menu')]);
+});
+
+test('音樂：音量與音效分開；下載失敗時安靜地玩', async () => {
+  const { audio, context, log } = jukebox({ fail: ['menu'] });
+  audio.setMusicVolume(0.5);
+  audio.unlock();
+  const [effects, music] = context.gains;
+  assert.equal(music.gain.value, 0.25);
+  audio.setVolume(0);
+  assert.deepEqual([effects.gain.value, music.gain.value], [0, 0.25]);
+  audio.setMusicVolume(0);
+  assert.equal(music.gain.value, 0);
+  await audio.music('menu');
+  assert.deepEqual(log, []);
+  await audio.music('select');
+  assert.equal(audio.tune, 'select');
 });

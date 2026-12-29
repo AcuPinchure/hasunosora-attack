@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSave } from '../src/save.js';
 
-const DEFAULTS = { version: 1, cleared: [], best: 0, language: null, volume: 0.7, shake: 'normal', resolution: 'high', shadow: 'on', weapon: 'pistol', character: 'ayumu', impact: 'on', tutorial: 'on' };
+const DEFAULTS = { version: 1, cleared: [], best: 0, language: null, volume: 0.7, music: 0.8, shake: 'normal', resolution: 'high', shadow: 'on', weapon: 'pistol', character: 'ayumu', impact: 'on', tutorial: 'on' };
 function memory(text = null) {
   return { text, getItem: () => text, setItem(key, value) { this.key = key; text = this.text = value; } };
 }
@@ -39,6 +39,8 @@ test('只有壞掉的欄位回到預設值', () => {
   const text = JSON.stringify({ version: 1, cleared: ['test', 3], language: 'xx', volume: 'x', shake: 'earthquake' });
   assert.deepEqual(createSave(memory(text)).data, { ...DEFAULTS, cleared: ['test'] });
   assert.equal(createSave(memory(JSON.stringify({ volume: 7, shake: 'off' }))).data.volume, 0.7);
+  for (const music of [-1, 2, 'x']) assert.equal(createSave(memory(JSON.stringify({ music }))).data.music, 0.8);
+  assert.equal(createSave(memory(JSON.stringify({ music: 0 }))).data.music, 0);
   assert.equal(createSave(memory(JSON.stringify({ volume: 7, shake: 'off' }))).data.shake, 'off');
 });
 

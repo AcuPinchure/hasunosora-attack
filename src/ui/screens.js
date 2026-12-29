@@ -16,7 +16,7 @@ const SUDDEN = { cleared: 500, downed: 500 };
 
 const KEYS = ['language', 'shake', 'resolution', 'shadow', 'impact', 'tutorial', 'character', 'weapon']; // 按下就套用的設定
 
-// onSetting(key, value)：KEYS、volume、fullscreen。thumbnail() 為試煉的縮圖網址
+// onSetting(key, value)：KEYS、volume、music、fullscreen。thumbnail() 為試煉的縮圖網址
 export function createScreens(root, { i18n, save, send, onSetting, fullscreen, thumbnail }) {
   const { t } = i18n;
   const element = document.createElement('div');
@@ -71,6 +71,7 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
     settings: () => `<div class="wide"><h2>${t('settings')}</h2><div class="panel settings">
       <span>${t('language')}</span>${choices('language', Object.keys(LANGUAGES), i18n.language, (id) => LANGUAGES[id])}
       <label for="volume">${t('volume')}</label><input id="volume" type="range" min="0" max="1" step="0.05" value="${save.data.volume}">
+      <label for="music">${t('music')}</label><input id="music" type="range" min="0" max="1" step="0.05" value="${save.data.music}">
       <span>${t('shake')}</span>${choices('shake', ['off', 'weak', 'normal'], save.data.shake, t)}
       <span>${t('resolution')}</span>${choices('resolution', Object.keys(RESOLUTIONS), save.data.resolution, t)}
       <span>${t('shadow')}</span>${choices('shadow', ['off', 'on'], save.data.shadow, t)}
@@ -124,7 +125,7 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
     render();
     element.querySelector('[data-fullscreen]')?.focus({ preventScroll: true });
   });
-  element.addEventListener('input', (event) => onSetting('volume', Number(event.target.value)));
+  element.addEventListener('input', (event) => onSetting(event.target.id, Number(event.target.value)));
   i18n.onChange(render);
   render();
 

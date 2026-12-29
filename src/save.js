@@ -11,6 +11,7 @@ const READ = {
   best: (value) => (Number.isSafeInteger(value) && value > 0 ? value : 0), // 試煉中最多打倒幾隻
   language: (value) => (Object.hasOwn(STRINGS, value) ? value : null),
   volume: (value) => (typeof value === 'number' && value >= 0 && value <= 1 ? value : 0.7),
+  music: (value) => (typeof value === 'number' && value >= 0 && value <= 1 ? value : 0.8),
   shake: (value) => (Object.hasOwn(SHAKES, value) ? value : 'normal'),
   resolution: (value) => (Object.hasOwn(RESOLUTIONS, value) ? value : 'high'),
   shadow: (value) => (value === 'off' ? 'off' : 'on'),

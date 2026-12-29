@@ -40,7 +40,7 @@ test('打開頁面後的第一次點擊，播的就是音效檔', { skip }, asyn
     window.__heard = [];
     const { start } = AudioBufferSourceNode.prototype;
     AudioBufferSourceNode.prototype.start = function (...args) {
-      window.__heard.push(this.buffer.duration);
+      if (!this.loop) window.__heard.push(this.buffer.duration); // 不算背景音樂
       return start.apply(this, args);
     };
   });

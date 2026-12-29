@@ -95,7 +95,7 @@ test('觸控選單按鈕有音效，且只響一次', { skip }, async (t) => {
     window.__played = 0;
     const { start } = AudioBufferSourceNode.prototype;
     AudioBufferSourceNode.prototype.start = function (...args) {
-      window.__played++;
+      if (!this.loop) window.__played++; // 不算背景音樂
       return start.apply(this, args);
     };
   });

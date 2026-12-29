@@ -138,6 +138,12 @@ function cut(context, file, { from, to = file.duration, fade = 0 }) {
   return part;
 }
 
+// 背景音樂。level 讓兩首一樣大聲，並且比音效輕；from、to 為循環的範圍（秒），跳過檔案頭尾的空白才不會斷掉
+export const TRACKS = {
+  menu: { level: 0.55, from: 0.42, to: 94.9 },
+  select: { level: 0.74, from: 0.64, to: 104 },
+};
+
 // makeDecoder 為解碼用的 context，不必等玩家操作就能使用
 export function createAudio(makeContext, makeDecoder = () => new OfflineAudioContext(1, 1, 48000)) {
   let context = null;
@@ -147,11 +153,46 @@ export function createAudio(makeContext, makeDecoder = () => new OfflineAudioCon
   const files = new Map(); // 名稱 → 解碼後的檔案
   let volume = 1;
   const playing = [];
+  const songs = new Map(); // 名稱 → 檔案內容的 Promise
+  let band = null; // 音樂的總音量，不經過 limiter，槍聲才不會讓音樂忽大忽小
+  let loudness = 1;
+  let wanted = null; // 現在該播哪一首
+  let ready = null; // 解碼好的那一首：{ name, file }。解碼後有幾十 MB，只留一首
+  let tune = null; // 正在播放的：{ name, source, gain }
 
   const quietly = (promise) => promise?.catch?.(() => {});
   const apply = () => {
-    if (master) master.gain.value = volume * volume * LOUD; // 平方後，滑桿的感覺比較平均
+    if (!context) return;
+    master.gain.value = volume * volume * LOUD; // 平方後，滑桿的感覺比較平均
+    band.gain.value = loudness * loudness;
   };
+
+  // 音樂解碼好、聲音也啟用了才開始，兩者誰先都可以
+  function strikeUp() {
+    if (!context || tune || !wanted || ready?.name !== wanted) return;
+    const { level, from, to } = TRACKS[wanted];
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    Object.assign(source, { buffer: ready.file, loop: true, loopStart: from, loopEnd: to });
+    gain.gain.value = level;
+    source.connect(gain);
+    gain.connect(band);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+    };
+    source.start(0, from);
+    tune = { name: wanted, source, gain };
+  }
+  function fadeOut(seconds) {
+    if (!tune) return;
+    const { source, gain } = tune;
+    const now = context.currentTime;
+    gain.gain.setValueAtTime(gain.gain.value, now);
+    gain.gain.linearRampToValueAtTime(0, now + seconds);
+    source.stop(now + seconds);
+    tune = null;
+  }
 
   return {
     // 改用檔案的聲音，bytes 為 Promise<ArrayBuffer>。先解碼好，第一次點擊才來得及。失敗時沿用合成的
@@ -162,6 +203,36 @@ export function createAudio(makeContext, makeDecoder = () => new OfflineAudioCon
         const file = await decoder.decodeAudioData(data);
         files.set(name, CUTS[name] ? cut(decoder, file, CUTS[name]) : file);
       } catch {}
+    },
+
+    loadMusic(name, bytes) {
+      bytes.catch(() => {});
+      songs.set(name, bytes);
+    },
+    // 換成 name 這一首並一直循環，null 為不播。同一首不會從頭來過。seconds 為前一首淡出的時間
+    async music(name, seconds = 0.5) {
+      if (name === wanted) return;
+      wanted = name;
+      fadeOut(seconds);
+      if (ready?.name !== name) ready = null;
+      if (!name || !songs.has(name)) return;
+      if (!ready) {
+        try {
+          const data = (await songs.get(name)).slice(0); // 解碼會把內容拿走，留著下次用
+          if (wanted !== name) return;
+          decoder ??= makeDecoder();
+          const file = await decoder.decodeAudioData(data);
+          if (wanted !== name) return;
+          ready = { name, file };
+        } catch {
+          return; // 沒有音樂也能玩
+        }
+      }
+      strikeUp();
+    },
+    // 正在播放的音樂，沒有則為 null
+    get tune() {
+      return tune?.name ?? null;
     },
 
     get state() {
@@ -180,6 +251,8 @@ export function createAudio(makeContext, makeDecoder = () => new OfflineAudioCon
       const limiter = context.createDynamicsCompressor(); // 同時很多聲音時不爆音
       master.connect(limiter);
       limiter.connect(context.destination);
+      band = context.createGain();
+      band.connect(context.destination);
       apply();
       buffers = Object.fromEntries(
         Object.entries(SOUNDS).map(([name, { seconds, make }]) => {
@@ -189,6 +262,7 @@ export function createAudio(makeContext, makeDecoder = () => new OfflineAudioCon
           return [name, buffer];
         }),
       );
+      strikeUp();
       quietly(context.resume());
     },
 
@@ -214,13 +288,17 @@ export function createAudio(makeContext, makeDecoder = () => new OfflineAudioCon
       source.start();
     },
 
-    // 停掉還在播放的聲音，之後仍可播放
+    // 停掉還在播放的音效，之後仍可播放
     stop() {
       for (const source of [...playing]) source.stop();
     },
 
     setVolume(value) {
       volume = value;
+      apply();
+    },
+    setMusicVolume(value) {
+      loudness = value;
       apply();
     },
     suspend: () => quietly(context?.suspend()),

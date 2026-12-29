@@ -30,9 +30,11 @@ export const SOUND_FILES = {
   ...Object.fromEntries(Object.keys(POWERS).map((id) => [`power_${id}`, `superpower_${id}.mp3`])),
   power_kasumi: 'decoy_explosion.mp3', power_mia: 'superpower_shioriko.mp3', // 與別的共用
 };
-export function copySounds(assets, from = join(GAME_ASSETS_DIR, 'sound')) {
+// 背景音樂，沒有檔案就不播
+export const MUSIC_FILES = { menu: 'main_menu.mp3', select: 'character_select.mp3' };
+export function copySounds(assets, from = join(GAME_ASSETS_DIR, 'sound'), files = SOUND_FILES) {
   const urls = {};
-  for (const [key, file] of Object.entries(SOUND_FILES)) {
+  for (const [key, file] of Object.entries(files)) {
     if (!existsSync(join(from, file))) continue;
     const hash = createHash('sha256').update(readFileSync(join(from, file))).digest('hex').slice(0, 8);
     const name = file.replace(/(\.\w+)$/, `.${hash}$1`);
@@ -88,7 +90,7 @@ export async function build({ outDir = DIST } = {}) {
     target: ['es2022'],
     loader: { '.woff2': 'file' },
     assetNames: 'assets/[name].[hash]',
-    define: { __MODELS__: JSON.stringify({ heroes, zombies }), __SOUNDS__: JSON.stringify(copySounds(assets)) },
+    define: { __MODELS__: JSON.stringify({ heroes, zombies }), __SOUNDS__: JSON.stringify(copySounds(assets)), __MUSIC__: JSON.stringify(copySounds(assets, join(GAME_ASSETS_DIR, 'bgm'), MUSIC_FILES)) },
   });
   copyFileSync(join(SRC, 'index.html'), join(outDir, 'index.html'));
   writeDebug(outDir);

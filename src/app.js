@@ -107,9 +107,11 @@ export function createApp({ canvas, ui, tools = false }) {
   const flow = createFlow();
   const audio = createAudio(() => new AudioContext({ latencyHint: 'interactive' }));
   audio.setVolume(save.data.volume);
+  audio.setMusicVolume(save.data.music);
+  const download = (url) => fetch(url).then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(response.status))));
   const sounds = {}; // 名稱 → 準備好的 Promise
   for (const [name, url] of Object.entries(__SOUNDS__))
-    sounds[name] = audio.load(name, fetch(url).then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(response.status)))));
+    sounds[name] = audio.load(name, download(url));
   const touchView = createTouchView(ui);
   const cutinView = createCutinView(ui, { i18n }); // 在 HUD 下面，動畫中仍能按暫停
   const hud = createHud(ui, { i18n, tools });
@@ -214,6 +216,7 @@ export function createApp({ canvas, ui, tools = false }) {
     save.update({ [key]: value });
     if (key === 'language') i18n.set(value);
     if (key === 'volume') audio.setVolume(value);
+    if (key === 'music') audio.setMusicVolume(value);
     if (key === 'weapon') {
       audio.play('select');
       preview.show(value, COLORS[save.data.character]);
@@ -620,6 +623,7 @@ export function createApp({ canvas, ui, tools = false }) {
     if (choosing(flow.screen)) {
       const done = [showcase.update(dt), preview.update(dt)];
       darken(preview.shade);
+      if (preview.shade > 0) audio.music(null, 1); // 跟著畫面一起淡出
       finishPick(done.includes(true));
       if (!choosing(flow.screen)) return; // 進入戰鬥，下一格再畫
       set.update(dt);
@@ -649,6 +653,7 @@ export function createApp({ canvas, ui, tools = false }) {
       for (let i = 0; i < 100; i++) step(1 / 30, { move: { x: 0, z: 0 }, aim: Math.PI / 4, presses: 0, auto: false });
       picture = stage.snapshot(480, 270);
       await Promise.race([sounds.select, new Promise((done) => setTimeout(done, 2000))]); // 按鈕的聲音準備好才能點，網路太慢就不等
+      for (const [name, url] of Object.entries(__MUSIC__)) audio.loadMusic(name, download(url)); // 角色下載完才開始，不拖慢載入
       flow.send('loaded');
       stage.renderer.setAnimationLoop(frame);
     } catch (error) {
@@ -664,8 +669,10 @@ export function createApp({ canvas, ui, tools = false }) {
   const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
   const pause = () => flow.send('pause');
 
+  const MUSIC = { title: 'menu', levels: 'menu', credits: 'menu', characters: 'select', weapons: 'select' }; // 其他畫面沒有音樂
   flow.onChange(({ screen, from, action, payload }) => {
     if (action === 'retryLoad') load();
+    if (screen !== 'settings') audio.music(MUSIC[screen] ?? null); // 設定沿用開啟它的畫面
     // 中途離開或重來也算成績
     if (inLevel && ((from === 'paused' && ['restart', 'toLevels'].includes(action)) || action === 'depart')) record();
     if (from === 'characters') forget();

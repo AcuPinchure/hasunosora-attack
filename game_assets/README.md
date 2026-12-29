@@ -11,6 +11,7 @@ game_assets/
 ├── fonts/
 │   └── Huninn-Regular.ttf
 ├── sound/                  音效（選用）
+├── bgm/                    背景音樂（選用）
 └── README.md
 ```
 
@@ -103,3 +104,14 @@ npm run dev
 | `superpower_shioriko` | SK whoosh-medium-hard、swish-hard、tone-ding-low |
 | `superpower_mia`（未使用） | SK zip-in-hard、sting-bright-short、KD power_up_12 |
 | `superpower_lanzhu` | SK whoosh-slow-medium、foley-fabric-slide、shimmer-long-sparkle |
+
+## 選用：背景音樂
+
+把音樂放進 `bgm/`，再執行 `npm run build`。檔名的對應在 `tools/build.mjs` 的 `MUSIC_FILES`，音量與循環的範圍在 `src/audio.js` 的 `TRACKS`。缺少的就不播。
+
+| 檔案 | 播放的畫面 |
+|---|---|
+| `main_menu` | 標題、選關、設定、製作名單 |
+| `character_select` | 選角色、選武器，到畫面淡出為止 |
+
+由專案擁有者提供，來源與授權尚未記錄。
