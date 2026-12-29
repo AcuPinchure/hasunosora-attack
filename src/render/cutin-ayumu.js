@@ -6,7 +6,7 @@ import { createArm, throwBack as back } from './cutin-arm.js';
 import { star } from './powers/shapes.js';
 
 // 閉眼、睜眼、伸手、髮髻散開、招式名出現、結束
-export const TIMING = { shut: 0.4, open: 0.95, hand: 1.42, row: 1.84, pose: 2.24, seconds: 3, burst: 1.42, sound: 'cutinAyumu' };
+export const TIMING = { shut: 0.4, open: 0.95, hand: 1.42, row: 1.84, pose: 2.24, seconds: 3, burst: 1.42 };
 const COUNT = 5;
 const REACH = 0.13; // 手掌推到鏡頭前要多久
 const GROW = [2.1, 2.5]; // 推出去時、鏡頭拉遠之後，手臂各放大幾倍，手才一直很大

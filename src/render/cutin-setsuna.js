@@ -6,7 +6,7 @@ import { createArm, throwBack } from './cutin-arm.js';
 import { SHAPES } from './powers/shapes.js';
 
 // 火點燃（同時轉成彩色）、往右揮、轉一圈揮回左邊（火浪同時開始撲向鏡頭，到快結束才停）、招式名出現、結束
-export const TIMING = { open: 0.55, push: 1, sweep: 1.5, pose: 2.25, seconds: 3, sound: 'cutinSetsuna' };
+export const TIMING = { open: 0.55, push: 1, sweep: 1.5, pose: 2.25, seconds: 3 };
 const { open, push, sweep, seconds } = TIMING;
 const GROW = 1.9; // 手臂放大幾倍
 const SWING = 0.24; // 往右揮要多久

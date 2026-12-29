@@ -47,7 +47,7 @@ test('角色下載失敗：說明原因、留在原本的角色，重試後成�
   const { page } = await title(t, {
     async prepare(page) {
       await page.setRequestInterception(true);
-      page.on('request', (request) => (/mia\./.test(request.url()) && failures-- > 0 ? request.respond({ status: 503, body: '' }) : request.continue()));
+      page.on('request', (request) => (/\/mia\./.test(request.url()) && failures-- > 0 ? request.respond({ status: 503, body: '' }) : request.continue()));
     },
   });
   await click(page, 'start');

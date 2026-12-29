@@ -15,7 +15,7 @@ import { MOTIFS, SHAPES } from './powers/shapes.js';
 export const CUTIN = { open: 0.62, pose: 0.98, seconds: 2.25, skip: 0.5 }; // 睜眼、換到全身、結束、多久之後可以跳過
 // 有自己分鏡的角色
 const SCRIPTS = { ayumu: { timing: ayumu.TIMING, create: ayumu.createAyumu }, setsuna: { timing: setsuna.TIMING, create: setsuna.createSetsuna } };
-export const timingOf = (id) => ({ ...CUTIN, sound: 'cutin', ...SCRIPTS[id]?.timing });
+export const timingOf = (id) => ({ ...CUTIN, ...SCRIPTS[id]?.timing });
 const UP = new THREE.Vector3(0, 1, 0);
 
 // 每位的姿勢停在施放動作的第幾秒，身體轉的角度（弧度），以及道具

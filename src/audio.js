@@ -1,6 +1,4 @@
 // 音效：由程式合成，啟動時先算好，播放時只建立來源節點。有檔案的（見 load）解碼後取代合成的。
-import { TIMING } from './render/cutin-ayumu.js';
-import { TIMING as FIRE } from './render/cutin-setsuna.js';
 
 const TAU = Math.PI * 2;
 const MOST = 24; // 同時存在的聲音上限，超過時停掉最舊的
@@ -43,7 +41,6 @@ export const SOUNDS = {
     const clack = (at, pitch) => (t < at ? 0 : 0.8 * noise * fall(t - at, 0.012) + 0.5 * tone(t - at, pitch) * fall(t - at, 0.02));
     return clack(0, 620) + clack(0.17, 840);
   }),
-  shell: sound(0.16, 0.16, (t) => (tone(t, 4300) + 0.6 * tone(t, 6100)) * (t < 0.07 ? fall(t, 0.02) : 0.6 * fall(t - 0.07, 0.018))),
   // 殭屍：中彈的悶響、倒下時往下滑的一聲、化煙的「啵」，以及舉手時的低鳴接著揮抓
   zombieHit: sound(0.16, 0.7, (t, noise) => 0.5 * noise * fall(t, 0.01) + 0.9 * slide(t, 420, 130, 0.025) * fall(t, 0.045) + 0.2 * tone(t, 900) * fall(t, 0.015)),
   zombieDie: sound(0.42, 0.5, (t, noise) => (slide(t, 560, 170, 0.16) + 0.4 * slide(t, 1120, 340, 0.16)) * (0.75 + 0.25 * tone(t, 13)) * fall(t, 0.16) + 0.25 * noise * fall(t, 0.015)),
@@ -81,47 +78,9 @@ export const SOUNDS = {
   // 第三擊：低音往下重重一沉
   finisher: sound(0.6, 0.85, (t, noise) => 0.9 * slide(t, 190, 38, 0.07) * fall(t, 0.2) + 0.45 * noise * fall(t, 0.03) + 0.3 * slide(t, 1500, 300, 0.09) * fall(t, 0.12)),
   overheat: sound(0.55, 0.45, (t, noise) => 0.5 * noise * fall(t, 0.16) + (t % 0.16 < 0.09 && t < 0.42 ? 0.4 * tone(t, 880) : 0)),
-  // 大招：集滿、動畫（吸氣般的上升 → 睜眼的一擊），以及每一招放出的那一刻
+  // 大招：集滿，以及每一招放出的那一刻。動畫沒有聲音
   stage: sound(1.3, 0.5, (t, noise) => 0.8 * slide(t, 150, 42, 0.12) * fall(t, 0.3) + 0.2 * noise * fall(t, 0.03) + 0.4 * notes(t, [[0.1, 392], [0.22, 466], [0.34, 587], [0.48, 784]], 0.3)), // 試煉升階
   charged: sound(0.7, 0.34, (t) => notes(t, [[0, 784], [0.07, 988], [0.14, 1175], [0.21, 1568]], 0.2)),
-  cutin: sound(1.7, 0.8, (() => {
-    const air = soft();
-    return (t, noise) => {
-      const rise = t < 0.62 ? (t / 0.62) ** 2 * (0.35 * slide(t, 130, 900, 0.6) + 1.1 * air(t, noise, 0.25)) : 0;
-      const hit = t < 0.62 ? 0 : 0.8 * slide(t - 0.62, 260, 46, 0.05) * fall(t - 0.62, 0.22) + 0.5 * noise * fall(t - 0.62, 0.04);
-      const pose = t < 0.98 ? 0 : 0.3 * notes(t - 0.98, [[0, 659], [0, 988], [0.06, 1319], [0.12, 1976]], 0.22);
-      return rise + hit + pose;
-    };
-  })()),
-  // 雪菜：點火 → 往右一揮 → 轉一圈拖出火焰 → 火浪轟然湧上
-  cutinSetsuna: sound(3, 0.8, (() => {
-    const [air, low] = [soft(), soft()];
-    const { open, push, sweep } = FIRE;
-    const whoosh = (t, from, length) => (t < from || t > from + length ? 0 : Math.max(0, Math.sin((Math.PI * (t - from)) / length)) ** 1.5);
-    return (t, noise) => {
-      const [wind, rumble] = [air(t, noise, 0.25), low(t, noise, 0.05)];
-      const light = t < open ? 0 : 0.6 * slide(t - open, 130, 330, 0.09) * fall(t - open, 0.13) + 1.2 * wind * fall(t - open, 0.12);
-      const crackle = t > open && Math.abs(noise) > 0.985 ? 0.35 * noise : 0;
-      const swings = 1.2 * wind * whoosh(t, push - 0.04, 0.32) + 1.6 * wind * whoosh(t, sweep - 0.04, 0.7);
-      const wave = t < sweep ? 0 : Math.min(1, (t - sweep) / 0.8) * (2.6 * rumble + 0.7 * wind) + 0.7 * slide(t - sweep, 170, 40, 0.1) * fall(t - sweep, 0.35);
-      return light + crackle + swings + wave;
-    };
-  })()),
-  // 步夢：吸氣 → 眼角「叮」的一閃 → 伸手的一擊 → 髮髻散開，和弦依序響起
-  cutinAyumu: sound(3, 0.75, (() => {
-    const air = soft();
-    const { shut, open, hand, row } = TIMING;
-    const ting = [[open + 0.1, 2093], [open + 0.14, 3136]];
-    const chord = [698, 880, 1047, 1319, 1760].map((pitch, i) => [row + 0.24 + i * 0.035, pitch]);
-    return (t, noise) => {
-      const breath = air(t, noise, 0.2);
-      const inhale = t > shut && t < open ? 1.3 * breath * Math.sin((Math.PI / 2) * ((t - shut) / (open - shut))) ** 2 : 0;
-      const wake = t < open ? 0 : 0.45 * slide(t - open, 180, 60, 0.05) * fall(t - open, 0.14);
-      const hit = t < hand ? 0 : 0.85 * slide(t - hand, 280, 44, 0.055) * fall(t - hand, 0.26) + 0.5 * noise * fall(t - hand, 0.045) + 0.9 * breath * fall(t - hand, 0.2);
-      const fly = t < row ? 0 : 1.1 * breath * Math.sin(Math.PI * Math.min(1, (t - row) / 0.4));
-      return inhale + wake + hit + fly + 0.22 * notes(t, ting, 0.22) + 0.17 * notes(t, chord, 0.3);
-    };
-  })()),
   power_ayumu: sound(0.7, 0.55, (t, noise) => Math.min(1, t / 0.03) * Math.min(1, (0.65 - t) / 0.15) * (0.35 * Math.sign(tone(t, 110)) * 0.5 + 0.4 * tone(t, 440 + 12 * tone(t, 9)) + 0.3 * tone(t, 662) + 0.18 * noise) + 0.8 * slide(t, 700, 60, 0.06) * fall(t, 0.14)),
   power_setsuna: sound(1, 1, (() => {
     const air = soft();
@@ -155,13 +114,21 @@ export const SOUNDS = {
   burst: sound(0.9, 0.8, (t, noise) => 0.8 * slide(t, 190, 40, 0.09) * fall(t, 0.24) + 0.5 * noise * fall(t, 0.06) + notes(t, [[0.04, 1568], [0.1, 2093], [0.16, 2637]], 0.12) * Math.min(1, (0.9 - t) / 0.1)),
   select: sound(0.09, 0.4, (t) => slide(t, 700, 980, 0.02) * fall(t, 0.022)),
 };
-const VARY = { shot: 0.06, shotgunShot: 0.05, smgShot: 0.07, rifleShot: 0.05, pump: 0.04, shell: 0.12, zombieHit: 0.08, zombieDie: 0.14, poof: 0.08, claw: 0.12, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06, heartPop: 0.1, bubblePop: 0.2 }; // 每次播放的音高隨機變化，連射才不單調
+const VARY = { shot: 0.06, shotgunShot: 0.05, smgShot: 0.07, rifleShot: 0.05, pump: 0.04, zombieHit: 0.08, zombieDie: 0.14, poof: 0.08, claw: 0.12, saberSwing: 0.08, saberHit: 0.07, batSwing: 0.08, batHit: 0.06, heartPop: 0.1, bubblePop: 0.2 }; // 每次播放的音高隨機變化，連射才不單調
+
+// 檔案的峰值都一樣高，依合成音的響度補正，才會維持原本的輕重。沒列的不變
+export const LEVELS = {
+  zombieDie: 0.55, pump: 0.55, overheat: 0.7,
+  shotgunShot: 2, batSwing: 1.8, batHit: 2, finisher: 2, poof: 2, clear: 1.7, heartPop: 2, burst: 2.6, wind: 1.6,
+  power_setsuna: 2.6, power_kasumi: 3.5, power_shizuku: 2.4, power_emma: 1.9, power_karin: 2.2, power_shioriko: 2.4, power_mia: 2.1, power_lanzhu: 2.2,
+};
 
 export function createAudio(makeContext) {
   let context = null;
   let master = null;
   let buffers = null;
   const files = new Map(); // 名稱 → 檔案內容的 Promise
+  const decoded = new Set(); // 已經換成檔案的
   let volume = 1;
   const playing = [];
 
@@ -173,6 +140,7 @@ export function createAudio(makeContext) {
   async function decode(name) {
     try {
       buffers[name] = await context.decodeAudioData((await files.get(name)).slice(0));
+      decoded.add(name);
     } catch {} // 沿用合成的
   }
 
@@ -219,9 +187,15 @@ export function createAudio(makeContext) {
       const source = context.createBufferSource();
       source.buffer = buffers[name];
       source.playbackRate.value = 1 + (VARY[name] ?? 0) * (Math.random() * 2 - 1);
-      source.connect(master);
+      const level = decoded.has(name) && LEVELS[name] ? context.createGain() : null;
+      if (level) {
+        level.gain.value = LEVELS[name];
+        level.connect(master);
+      }
+      source.connect(level ?? master);
       source.onended = () => {
         source.disconnect();
+        level?.disconnect();
         const at = playing.indexOf(source);
         if (at >= 0) playing.splice(at, 1);
       };

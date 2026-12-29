@@ -1,6 +1,5 @@
 // 大招動畫的示範頁，網址為 /debug/cutin。網址的 #ayumu@1.40 為角色與停住的秒數，可以直接分享某一格。
 import * as THREE from 'three';
-import { createAudio } from '../audio.js';
 import { decodeChar } from '../char-format.js';
 import { COLORS } from '../config.js';
 import { createCharacterMesh } from '../render/character.js';
@@ -21,7 +20,7 @@ document.body.innerHTML = `<div class="player">
     <div class="track"><input type="range" min="0" max="1" step="0.001" value="0" aria-label="時間"><span></span></div>
     <div class="row"><button data-do="play">暫停</button><button data-do="again">重播</button><button data-do="prev" aria-label="前一格">−1 格</button><button data-do="next" aria-label="後一格">+1 格</button><output></output>
       ${SPEEDS.map((speed) => `<button data-speed="${speed}">${speed}×</button>`).join('')}
-      <span class="gap"></span><button data-do="loop">循環</button><button data-do="sound">聲音</button><button data-do="overlay">招式名</button>
+      <span class="gap"></span><button data-do="loop">循環</button><button data-do="overlay">招式名</button>
       <select aria-label="畫面比例">${Object.entries(SHAPES).map(([value, name]) => `<option value="${value}">${name}</option>`).join('')}</select></div>
   </footer></div>`;
 const $ = (selector) => document.querySelector(selector);
@@ -29,8 +28,7 @@ const [canvas, stage, note, slider, marks, clock] = ['canvas', '.frame', '.note'
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 const view = createCutinView($('#ui'), { i18n: createI18n('zh-Hant') });
-const audio = createAudio(() => new AudioContext());
-const state = { id: null, playing: true, speed: 1, loop: true, sound: false, overlay: true };
+const state = { id: null, playing: true, speed: 1, loop: true, overlay: true };
 let cutin = null;
 let wanted = null;
 
@@ -54,13 +52,6 @@ function seek(to, again = false) {
   if (again || goal < cutin.time) begin();
   while (goal - cutin.time > 1e-5) cutin.update(Math.min(FRAME, goal - cutin.time));
 }
-function hush() {
-  audio.stop();
-}
-function voice() {
-  hush();
-  if (state.sound && state.playing && state.speed === 1) audio.play(cutin.timing.sound);
-}
 
 function show() {
   if (!cutin) return;
@@ -75,7 +66,7 @@ function buttons() {
   $('[data-do=play]').textContent = state.playing ? '暫停' : '播放';
   for (const button of document.querySelectorAll('button')) {
     const { who, speed, do: action } = button.dataset;
-    button.classList.toggle('on', who ? who === state.id : speed ? Number(speed) === state.speed : ['loop', 'sound', 'overlay'].includes(action) && state[action]);
+    button.classList.toggle('on', who ? who === state.id : speed ? Number(speed) === state.speed : ['loop', 'overlay'].includes(action) && state[action]);
   }
 }
 const remember = () => history.replaceState(null, '', `${location.pathname}#${state.id}${state.playing ? '' : `@${cutin.time.toFixed(2)}`}`);
@@ -87,7 +78,6 @@ async function choose(id, at = null) {
   state.playing = at === null;
   buttons();
   note.textContent = '載入中…';
-  hush();
   try {
     meshes[id] ??= fetch(__MODELS__.heroes[id].url).then((answer) => answer.arrayBuffer()).then((bytes) => createCharacterMesh(decodeChar(bytes)));
     const mesh = await meshes[id];
@@ -101,7 +91,6 @@ async function choose(id, at = null) {
     view.show(id, COLORS[id]);
     begin();
     if (at !== null) seek(at, true);
-    voice();
     remember();
     show();
   } catch (error) {
@@ -112,42 +101,31 @@ async function choose(id, at = null) {
 
 function pauseAt(time) {
   state.playing = false;
-  hush();
   seek(time, true);
   remember();
 }
 const ACTIONS = {
   play() {
     state.playing = !state.playing;
-    if (!state.playing) hush();
-    else if (cutin.time >= last() - 1e-4) ACTIONS.again();
+    if (state.playing && cutin.time >= last() - 1e-4) ACTIONS.again();
     remember();
   },
   again() {
     state.playing = true;
     begin();
-    voice();
     remember();
   },
   prev: () => pauseAt(cutin.time - FRAME),
   next: () => pauseAt(cutin.time + FRAME),
   loop: () => (state.loop = !state.loop),
-  sound() {
-    state.sound = !state.sound;
-    audio.unlock();
-    if (state.sound) ACTIONS.again(); // 聲音只能從頭放
-    else hush();
-  },
   overlay: () => (state.overlay = !state.overlay),
 };
 document.addEventListener('click', ({ target }) => {
   const { who, speed, at, do: action } = target.closest('button')?.dataset ?? {};
   if (who) return void choose(who);
   if (!cutin) return;
-  if (speed) {
-    state.speed = Number(speed);
-    if (state.speed !== 1) hush();
-  } else if (at) pauseAt(Number(at));
+  if (speed) state.speed = Number(speed);
+  else if (at) pauseAt(Number(at));
   else if (action) ACTIONS[action]();
   else return;
   buttons();

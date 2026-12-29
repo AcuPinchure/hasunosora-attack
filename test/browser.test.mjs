@@ -257,7 +257,7 @@ test('衝鋒槍過熱時槍口冒白煙，冷卻完停止；霰彈槍開火後�
   assert.ok(seen.hot[0] && seen.hot[1] > 2, JSON.stringify(seen));
   assert.deepEqual(seen.cool, [false, 0]);
   assert.deepEqual(seen.first, ['shotgunShot']);
-  assert.deepEqual(seen.later.sort(), ['pump', 'shell']);
+  assert.deepEqual(seen.later, ['pump']);
   assert.deepEqual(errors, []);
 });
 

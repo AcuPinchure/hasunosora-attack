@@ -519,12 +519,11 @@ export function createApp({ canvas, ui, tools = false }) {
 
   const SOUND = new Set(['hurt', 'down', 'clear', 'overheat', 'poof', 'charged', 'stage', 'burst']);
   const NAMED = { heart: 'heartPop', pop: 'bubblePop', windup: 'claw', die: 'zombieDie' };
-  const SHOT = { pistol: ['shot', 'shell'], shotgun: ['shotgunShot'], smg: ['smgShot', 'shell'], minigun: ['smgShot', 'shell'], rifle: ['rifleShot', 'shell'] };
+  const SHOT = { pistol: 'shot', shotgun: 'shotgunShot', smg: 'smgShot', minigun: 'smgShot', rifle: 'rifleShot' };
   const soundsOf = ({ type, step, id, hand }) => {
-    if (type === 'shot') return game.held === 'minigun' && hand === 'L' ? [] : SHOT[SHOT[game.held] ? game.held : weapon] ?? []; // 機槍兩手輪流，只響一半
+    if (type === 'shot') return game.held === 'minigun' && hand === 'L' ? [] : [SHOT[game.held] ?? SHOT[weapon]]; // 機槍兩手輪流，只響一半
     if (type === 'swing') return step === 3 ? [`${game.held}Swing`, 'finisher'] : [`${game.held}Swing`];
     if (type === 'hit') return [step ? `${game.held}Hit` : 'zombieHit'];
-    if (type === 'power') return [cutin.timing.sound];
     if (type === 'release') return [`power_${id}`];
     if (NAMED[type]) return [NAMED[type]];
     return SOUND.has(type) ? [type] : [];
@@ -551,7 +550,6 @@ export function createApp({ canvas, ui, tools = false }) {
     if (pumpIn <= 0) {
       pumpIn = Infinity;
       audio.play('pump');
-      audio.play('shell');
       effects.shell(hero.muzzle('R'), game.player.aim, WEAPONS.shotgun.feel.shell);
     }
     sinceWisp += dt;
@@ -602,7 +600,7 @@ export function createApp({ canvas, ui, tools = false }) {
     lesson.hide();
     if (flow.screen === 'playing') {
       cutin.update(dt);
-      if (input.sample().power && cutin.skip()) audio.stop();
+      if (input.sample().power) cutin.skip();
     }
     if (!cutin.active) {
       endCutin();
