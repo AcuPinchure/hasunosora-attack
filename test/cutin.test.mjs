@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NIJI } from '../tools/convert.mjs';
 import { CUTIN, createCutin, timingOf } from '../src/render/cutin.js';
+import { faceAt as aiFace, handsAt, heartAt, smallAt, tipAt } from '../src/render/cutin-ai.js';
 import { faceAt, pluckBun, slotOf } from '../src/render/cutin-ayumu.js';
 import { GAZE } from '../src/render/cutin-gaze.js';
 import { faceAt as kasumiFace, propAt } from '../src/render/cutin-kasumi.js';
@@ -9,7 +10,7 @@ import { faceAt as setsunaFace } from '../src/render/cutin-setsuna.js';
 import { faceAt as shizukuFace, waveAt, yawAt } from '../src/render/cutin-shizuku.js';
 import { load } from './real-mesh.mjs';
 
-test('步夢、雪菜、霞與雫的動畫 2.5–3 秒，各段依分鏡的順序；其他人維持原本的長度', () => {
+test('步夢、雪菜、愛、霞與雫的動畫 2.5–3 秒，各段依分鏡的順序；其他人維持原本的長度', () => {
   const { shut, open, row, pose, seconds } = timingOf('ayumu');
   assert.ok(seconds >= 2.5 && seconds <= 3, `${seconds}`);
   const order = [0, shut, open, row, pose, seconds];
@@ -22,7 +23,9 @@ test('步夢、雪菜、霞與雫的動畫 2.5–3 秒，各段依分鏡的順�
   assert.deepEqual([water.reach, water.open, water.back, water.spread, water.pose, water.seconds], [0.75, 1.25, 1.42, 1.95, 2.25, 3]); // 使用者確認過的分鏡
   const sweet = timingOf('kasumi');
   assert.deepEqual([sweet.raise, sweet.open, sweet.pop, sweet.grow, sweet.lift, sweet.pose, sweet.seconds], [0.45, 0.85, 1.2, 1.55, 2, 2.3, 3]); // 使用者確認過的分鏡
-  for (const { id } of NIJI) if (!['ayumu', 'setsuna', 'kasumi', 'shizuku'].includes(id)) assert.equal(timingOf(id).seconds, CUTIN.seconds, id);
+  const love = timingOf('ai');
+  assert.deepEqual([love.open, love.half, love.done, love.love, love.send, love.pose, love.gone, love.seconds], [0.3, 1, 1.35, 1.7, 1.82, 2.3, 2.45, 3]); // 使用者確認過的分鏡
+  for (const { id } of NIJI) if (!['ayumu', 'setsuna', 'ai', 'kasumi', 'shizuku'].includes(id)) assert.equal(timingOf(id).seconds, CUTIN.seconds, id);
 });
 
 test('步夢的表情：平靜 → 閉眼吸氣 → 自信的微笑，嘴巴閉著，維持到最後', () => {
@@ -101,7 +104,7 @@ async function playThrough(id, [width, height], each) {
 }
 
 test('有分鏡的動畫裡沒有圓圈與三角形，只有角色自己的圖案', { skip: !load && '沒有角色檔' }, async () => {
-  for (const id of ['ayumu', 'setsuna', 'kasumi', 'shizuku']) {
+  for (const id of ['ayumu', 'setsuna', 'ai', 'kasumi', 'shizuku']) {
     let seen = 0;
     await playThrough(id, [1280, 720], (cutin) => cutin.scene.traverse((node) => {
       if (!node.visible || !node.isMesh) return;
@@ -297,5 +300,56 @@ test('霞：手的動作連續，不會跳；最後雙手一上一下握著棒�
     }
     assert.ok(ball.position.z < head.z - 0.05 && ball.position.y > head.y + 0.15);
     assert.ok(top.y < 0.77, `${size} ${top.y.toFixed(2)}`);
+  }
+});
+
+test('愛：由下面的尖端開始，先畫畫面左邊再畫右邊，最後回到尖端；雙手比好、往前推之後才開始變大，一路變大到消失', () => {
+  const { open, half, done, love, send, gone, seconds } = timingOf('ai');
+  assert.equal(heartAt(open).drawn, 0);
+  assert.ok(tipAt(heartAt(0.55).drawn).x < -0.4 && tipAt(heartAt(half).drawn).x > 0.4);
+  assert.equal(heartAt(done).drawn, 1);
+  assert.ok(Math.hypot(tipAt(1).x - tipAt(0).x, tipAt(1).y - tipAt(0).y) < 1e-6);
+  assert.deepEqual({ ...heartAt(send), shown: 0 }, { ...heartAt(done), shown: 0 }); // 比愛心時停在原地
+  for (let t = send + 0.06; t < gone - 0.03; t += 0.02) assert.ok(heartAt(t + 0.02).size > heartAt(t).size, `${t}`);
+  assert.ok(handsAt(send).z < handsAt(love).z && handsAt(send + 0.16).z > handsAt(love).z + 0.08); // 往後收，再往前推
+  assert.ok(heartAt(gone - 0.01).shown && !heartAt(gone).shown && !heartAt(seconds).shown);
+  for (let t = 0; t <= done; t += 0.05) assert.ok(aiFace(t).happy === 0 && aiFace(t).mouthA > 0.3, `${t}`);
+  for (let t = love; t <= seconds; t += 0.05) assert.ok(aiFace(t).happy === 1 && aiFace(t).mouthA > 0.8, `${t}`);
+});
+
+test('愛：小愛心在往前推時才出現，散開後不擋到臉', () => {
+  const { send, seconds } = timingOf('ai');
+  for (let i = 0; i < 10; i++) {
+    assert.equal(smallAt(i, send), null);
+    for (let t = send + 0.4; t <= seconds; t += 0.1) assert.ok(Math.abs(smallAt(i, t).at.x) > 0.39, `${i} ${t}`);
+  }
+});
+
+test('愛：畫的時候食指指尖一直在線的末端；比愛心時雙手相碰；手的動作連續；推出去之前愛心都在黑邊以內，消失時整條線已經在畫面外', { skip: !load && '沒有角色檔' }, async () => {
+  const { open, done, love, send, gone } = timingOf('ai');
+  for (const size of [[1280, 720], [844, 390], [1024, 768]]) {
+    const last = {};
+    await playThrough('ai', size, (cutin) => {
+      const { time, camera, scene } = cutin;
+      const where = (name) => scene.getObjectByName(name).getWorldPosition(camera.position.clone());
+      const heart = scene.getObjectByName('發光的愛心');
+      const place = (drawn) => heart.localToWorld(camera.position.clone().set(tipAt(drawn).x, tipAt(drawn).y, 0));
+      assert.equal(heart.visible, time > open && time < gone);
+      heart.updateWorldMatrix(true, false);
+      if (time > open && time < done) assert.ok(where('右人指３先').distanceTo(place(heartAt(time).drawn)) < 0.012, `${time.toFixed(2)}：${where('右人指３先').distanceTo(place(heartAt(time).drawn)).toFixed(3)}`);
+      if (time > love) assert.ok(where('右中指３先').distanceTo(where('左中指３先')) < 0.02 && where('右親指２先').distanceTo(where('左親指２先')) < 0.03, `${time.toFixed(2)}`);
+      for (let n = 0; n <= 1; n += 0.05) {
+        const at = place(n).project(camera);
+        const far = Math.max(Math.abs(at.x), Math.abs(at.y));
+        if (time > gone - 0.02 && time < gone) assert.ok(far > 1.05, `${size} ${time.toFixed(2)}：${far.toFixed(2)}`);
+        if (time > open && time < send) assert.ok(Math.abs(at.y) < 0.77 && Math.abs(at.x) < 0.95, `${size} ${time.toFixed(2)}：${at.y.toFixed(2)}`);
+      }
+      for (const side of ['右', '左']) {
+        assert.ok(Math.abs(scene.getObjectByName(`${side}腕`).scale.x - 1) < 1e-9);
+        const at = where(`${side}手首`);
+        if (last[side]) assert.ok(at.distanceTo(last[side]) < 0.05, `${side} ${time.toFixed(2)}：${at.distanceTo(last[side]).toFixed(3)}`);
+        last[side] = at;
+      }
+    });
   }
 });
