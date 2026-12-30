@@ -4,11 +4,12 @@ import { NIJI } from '../tools/convert.mjs';
 import { CUTIN, createCutin, timingOf } from '../src/render/cutin.js';
 import { faceAt, pluckBun, slotOf } from '../src/render/cutin-ayumu.js';
 import { GAZE } from '../src/render/cutin-gaze.js';
+import { faceAt as kasumiFace, propAt } from '../src/render/cutin-kasumi.js';
 import { faceAt as setsunaFace } from '../src/render/cutin-setsuna.js';
 import { faceAt as shizukuFace, waveAt, yawAt } from '../src/render/cutin-shizuku.js';
 import { load } from './real-mesh.mjs';
 
-test('步夢、雪菜與雫的動畫 2.5–3 秒，各段依分鏡的順序；其他人維持原本的長度', () => {
+test('步夢、雪菜、霞與雫的動畫 2.5–3 秒，各段依分鏡的順序；其他人維持原本的長度', () => {
   const { shut, open, row, pose, seconds } = timingOf('ayumu');
   assert.ok(seconds >= 2.5 && seconds <= 3, `${seconds}`);
   const order = [0, shut, open, row, pose, seconds];
@@ -19,7 +20,9 @@ test('步夢、雪菜與雫的動畫 2.5–3 秒，各段依分鏡的順序；�
   assert.ok(fire.seconds >= 2.5 && fire.seconds <= 3);
   const water = timingOf('shizuku');
   assert.deepEqual([water.reach, water.open, water.back, water.spread, water.pose, water.seconds], [0.75, 1.25, 1.42, 1.95, 2.25, 3]); // 使用者確認過的分鏡
-  for (const { id } of NIJI) if (!['ayumu', 'setsuna', 'shizuku'].includes(id)) assert.equal(timingOf(id).seconds, CUTIN.seconds, id);
+  const sweet = timingOf('kasumi');
+  assert.deepEqual([sweet.raise, sweet.open, sweet.pop, sweet.grow, sweet.lift, sweet.pose, sweet.seconds], [0.45, 0.85, 1.2, 1.55, 2, 2.3, 3]); // 使用者確認過的分鏡
+  for (const { id } of NIJI) if (!['ayumu', 'setsuna', 'kasumi', 'shizuku'].includes(id)) assert.equal(timingOf(id).seconds, CUTIN.seconds, id);
 });
 
 test('步夢的表情：平靜 → 閉眼吸氣 → 自信的微笑，嘴巴閉著，維持到最後', () => {
@@ -98,7 +101,7 @@ async function playThrough(id, [width, height], each) {
 }
 
 test('有分鏡的動畫裡沒有圓圈與三角形，只有角色自己的圖案', { skip: !load && '沒有角色檔' }, async () => {
-  for (const id of ['ayumu', 'setsuna', 'shizuku']) {
+  for (const id of ['ayumu', 'setsuna', 'kasumi', 'shizuku']) {
     let seen = 0;
     await playThrough(id, [1280, 720], (cutin) => cutin.scene.traverse((node) => {
       if (!node.visible || !node.isMesh) return;
@@ -249,5 +252,50 @@ test('雫：手臂維持模型原本的大小；手的動作連續，不會跳�
     const [right, left] = end;
     assert.ok(right.x < -0.15 && right.x > -0.9 && left.x > 0.15 && left.x < 0.9, `${size}`);
     assert.ok(Math.abs(right.y) < 0.75 && Math.abs(left.y) < 0.75);
+  }
+});
+
+test('霞：先變出棒子，再冒出糖球，然後變大；舉起手到變大之間和步夢最後同一個表情，最後張嘴大喊', () => {
+  const { raise, open, pop, grow, lift, seconds } = timingOf('kasumi');
+  assert.ok(propAt(open - 0.06).ahead === 0 && propAt(open + 0.07).ahead > 0.2);
+  assert.ok(propAt(pop - 0.11).ball === 0 && propAt(pop).ball > 0.05 && propAt(grow).ball > 0.18);
+  assert.ok(propAt(grow).swing === 0 && Math.abs(propAt(lift + 0.1).swing - 1) < 1e-6);
+  const ayumu = faceAt(timingOf('ayumu').seconds);
+  for (let t = raise; t <= grow; t += 0.05) for (const [key, value] of Object.entries(kasumiFace(t))) assert.ok(Math.abs(value - (ayumu[key] ?? 0)) < 1e-9, `${key} ${t}`);
+  for (let t = lift; t <= seconds; t += 0.05) assert.ok(kasumiFace(t).mouthA > 0.8 && kasumiFace(t).grin === 0, `${t}`);
+});
+
+test('霞：手的動作連續，不會跳；最後雙手一上一下握著棒子，手腕沒有折到；糖球在頭後面、黑邊以內', { skip: !load && '沒有角色檔' }, async () => {
+  for (const size of [[1280, 720], [844, 390], [1024, 768]]) {
+    const last = {};
+    let end;
+    await playThrough('kasumi', size, (cutin) => {
+      const at = (name) => cutin.scene.getObjectByName(name).getWorldPosition(cutin.camera.position.clone());
+      for (const name of ['右手首', '左手首', '右中指１', '左中指１']) {
+        const now = at(name);
+        if (last[name]) assert.ok(now.distanceTo(last[name]) < 0.09, `${name} ${cutin.time.toFixed(2)}：${now.distanceTo(last[name]).toFixed(3)}`);
+        last[name] = now;
+      }
+      if (cutin.time < cutin.timing.pose) return;
+      const bend = (side) => at(`${side}手首`).sub(at(`${side}ひじ`)).angleTo(at(`${side}中指１`).sub(at(`${side}手首`)));
+      let [ball, rod] = [];
+      cutin.scene.traverse((node) => {
+        if (!node.isMesh || node.isInstancedMesh || !node.geometry.attributes.color || !node.visible) return;
+        node.geometry.computeBoundingSphere();
+        if (node.scale.x === 1) rod = node;
+        else ball = node;
+      });
+      end = { bends: [bend('右'), bend('左')], hands: [at('右中指１'), at('左中指１')], head: at('頭'), ball, rod, top: ball.position.clone().setY(ball.position.y + ball.scale.x).project(cutin.camera) };
+    });
+    const { bends, hands: [right, left], head, ball, rod, top } = end;
+    assert.ok(bends.every((angle) => angle < 0.5), `${bends}`);
+    assert.ok(right.y > left.y + 0.03);
+    const along = ball.position.clone().sub(rod.position).normalize();
+    for (const hand of [right, left]) {
+      const from = hand.clone().sub(rod.position);
+      assert.ok(from.addScaledVector(along, -from.dot(along)).length() < 0.05); // 握在棒子上
+    }
+    assert.ok(ball.position.z < head.z - 0.05 && ball.position.y > head.y + 0.15);
+    assert.ok(top.y < 0.77, `${size} ${top.y.toFixed(2)}`);
   }
 });

@@ -1,7 +1,7 @@
 // 大招用到的立體道具。遊戲中與發動動畫共用，單位為 world unit。
 import * as THREE from 'three';
 import { merged, toon } from '../toon.js';
-import { heartShape, star } from './shapes.js';
+import { heartShape } from './shapes.js';
 
 const colored = (parts, options) => new THREE.Mesh(merged(parts), toon({ vertexColors: true, side: THREE.DoubleSide, ...options }));
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -14,20 +14,50 @@ export function bun() {
   return colored(parts, { emissive: '#ff9fb0', emissiveIntensity: 0.25 });
 }
 
-// 霞的棒棒糖槌：握把沿 +Y，糖果面朝 ±X
-export function hammer() {
-  const candy = (r, w, color) => [new THREE.CylinderGeometry(r, r, w, 40).rotateZ(Math.PI / 2).translate(0, 1.15, 0), color];
-  const face = (side) => star(5, 0.48).scale(0.34, 0.34, 1).rotateY((side * Math.PI) / 2).translate(side * 0.262, 1.15, 0);
-  const swirl = (side, from) => new THREE.RingGeometry(0.4, 0.47, 20, 1, from, 1.1).rotateY((side * Math.PI) / 2).translate(side * 0.258, 1.15, 0);
-  return colored([
-    [new THREE.CylinderGeometry(0.035, 0.035, 0.95, 10).translate(0, 0.32, 0), '#ffffff'],
-    ...[0, 1, 2, 3].map((i) => [new THREE.CylinderGeometry(0.0375, 0.0375, 0.07, 10).translate(0, 0.02 + i * 0.18, 0), '#ff8fb0']),
-    candy(0.52, 0.42, '#ffe41c'), candy(0.5, 0.5, '#ffd400'), candy(0.55, 0.12, '#fff6b0'),
-    ...[1, -1].flatMap((side) => [[face(side), '#ffffff'], ...[0, 2.1, 4.2].map((from) => [swirl(side, from), '#ff8fb0'])]),
-    // 糖果紙的蝴蝶結
-    ...[1, -1].map((side) => [new THREE.ConeGeometry(0.13, 0.24, 8).rotateX((side * Math.PI) / 2).translate(0, 0.62, side * 0.13), '#ff6f9c']),
-  ], { emissive: '#ffd000', emissiveIntensity: 0.18 });
+// 霞的棒棒糖：半徑 1 的黃色糖球加一圈白帶，粉紅色的圓頂朝 +Y、上面有星星，棒子從 -Y 接上
+const CANDY = { yellow: '#ffd400', pink: '#ff8fb0', white: '#ffffff', line: '#e8588a' };
+function candyParts() {
+  const zone = (from, to, color) => [new THREE.SphereGeometry(1, 48, Math.max(1, Math.ceil((to - from) * 14)), 0, Math.PI * 2, from, to - from), color];
+  const line = 0.02;
+  // 由圓頂往棒子的角度：圓頂、白帶的兩邊，交界是深粉紅的細線
+  const zones = [[0, 0.6, CANDY.pink], [0.6, 1.3, CANDY.yellow], [1.3, 1.7, CANDY.white], [1.7, Math.PI, CANDY.yellow]];
+  return [
+    ...zones.map(([from, to, color]) => zone(from + (from ? line : 0), to - (to < Math.PI ? line : 0), color)),
+    ...zones.slice(0, -1).map(([, edge]) => zone(edge - line, edge + line, CANDY.line)),
+    [domeStar(0.46, 0.21), CANDY.white],
+  ];
 }
+// 貼在球頂上的五角星
+function domeStar(tip, dent) {
+  const corner = (i) => [Math.sin((i * Math.PI) / 5) * (i % 2 ? dent : tip), Math.cos((i * Math.PI) / 5) * (i % 2 ? dent : tip)];
+  const steps = 6;
+  const at = [];
+  for (let i = 0; i < 10; i++) for (let j = 0; j < steps; j++) for (let k = 0; k < steps; k++) {
+    const [a, b] = [corner(i), corner(i + 1)];
+    const point = (out, along) => {
+      const [x, z] = [0, 1].map((n) => (a[n] + (b[n] - a[n]) * along) * out);
+      return V(x, Math.sqrt(1 - x * x - z * z), z).multiplyScalar(1.004).toArray();
+    };
+    const [p, q, r, s] = [point(j / steps, k / steps), point((j + 1) / steps, k / steps), point((j + 1) / steps, (k + 1) / steps), point(j / steps, (k + 1) / steps)];
+    at.push(...p, ...q, ...r, ...p, ...r, ...s);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(at, 3)); // 與球面同方向
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+  return geometry;
+}
+// 粉紅條紋的棒子，沿 +Y
+const stickParts = (radius, from, length, stripes) => [
+  [new THREE.CylinderGeometry(radius, radius, length, 12).translate(0, from + length / 2, 0), '#ffffff'],
+  ...Array.from({ length: stripes }, (_, i) => [new THREE.CylinderGeometry(radius * 1.07, radius * 1.07, (0.4 * length) / stripes, 12).translate(0, from + (length * (i + 0.5)) / stripes, 0), CANDY.pink]),
+];
+const SHEEN = { emissive: '#ffe000', emissiveIntensity: 0.14 };
+export const candy = () => colored(candyParts(), SHEEN);
+export const candyStick = () => colored(stickParts(0.018, 0, 1, 5), SHEEN); // 長度 1
+
+// 遊戲中握著的槌子：握把沿 +Y，和動畫裡同一顆棒棒糖
+export const hammer = () => colored([...stickParts(0.035, -0.155, 0.9, 5), ...candyParts().map(([geometry, color]) => [geometry.scale(0.52, 0.52, 0.52).translate(0, 1.2, 0), color])], SHEEN);
 
 // 栞子的扇子：展開的扇面在 XY 平面，握把在原點
 export function fan() {

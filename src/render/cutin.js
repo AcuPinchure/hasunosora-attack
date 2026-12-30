@@ -6,29 +6,32 @@ import { createHero } from '../anim/hero.js';
 import { ease } from '../anim/motion.js';
 import { clamp01, lerp } from '../math.js';
 import * as ayumu from './cutin-ayumu.js';
+import * as kasumi from './cutin-kasumi.js';
 import * as setsuna from './cutin-setsuna.js';
 import * as shizuku from './cutin-shizuku.js';
 import { createWeaponModel } from './weapons.js';
 import { createKit } from './powers/kit.js';
-import { board, fan, goat, hammer, wings } from './powers/props.js';
+import { board, fan, goat, wings } from './powers/props.js';
 import { MOTIFS, SHAPES } from './powers/shapes.js';
 
 export const CUTIN = { open: 0.62, pose: 0.98, seconds: 2.25, skip: 0.5 }; // 睜眼、換到全身、結束、多久之後可以跳過
 // 有自己分鏡的角色
-const SCRIPTS = { ayumu: { timing: ayumu.TIMING, create: ayumu.createAyumu }, setsuna: { timing: setsuna.TIMING, create: setsuna.createSetsuna }, shizuku: { timing: shizuku.TIMING, create: shizuku.createShizuku } };
+const SCRIPTS = {
+  ayumu: { timing: ayumu.TIMING, create: ayumu.createAyumu }, setsuna: { timing: setsuna.TIMING, create: setsuna.createSetsuna },
+  kasumi: { timing: kasumi.TIMING, create: kasumi.createKasumi }, shizuku: { timing: shizuku.TIMING, create: shizuku.createShizuku },
+};
 export const timingOf = (id) => ({ ...CUTIN, ...SCRIPTS[id]?.timing });
 const UP = new THREE.Vector3(0, 1, 0);
 
 // 每位的姿勢停在施放動作的第幾秒，身體轉的角度（弧度），以及道具
 const SHOTS = {
-  ai: { at: 0.32, yaw: 0.4 }, kasumi: { at: 0.6, yaw: 0.5 },
+  ai: { at: 0.32, yaw: 0.4 },
   rina: { at: 0.27, yaw: 0.15 }, kanata: { at: 0.3, yaw: -0.2 }, emma: { at: 0.6, yaw: 0.2 },
   karin: { at: 0.55, yaw: 0.4 }, shioriko: { at: 2.37, yaw: -0.3 }, mia: { at: 0.44, yaw: -0.45 }, lanzhu: { at: 0.4, yaw: 0.2 },
 };
 
 // 握在右手的道具
 const HELD = {
-  kasumi: () => ({ object: hammer(), size: 0.8, spin: Math.PI / 2 }), // 星星朝鏡頭
   shioriko: () => ({ object: fan(), size: 1.05 }),
   mia() {
     const bat = createWeaponModel('bat', '#969788');
@@ -98,7 +101,6 @@ export function createCutin(renderer, mesh, { id, color }) {
   const head = () => hero.bone('頭');
   const forward = () => new THREE.Vector3(Math.sin(hero.group.rotation.y), 0, Math.cos(hero.group.rotation.y));
   const grip = new THREE.Quaternion();
-  const twist = new THREE.Quaternion();
   // 各自的演出：t 為動畫的秒數，pose 為姿勢進行了多少（0..1）
   const EXTRA = {
     rina() {
@@ -256,7 +258,7 @@ export function createCutin(renderer, mesh, { id, color }) {
         const along = held.along?.clone() ?? wrist.clone().sub(elbow).normalize();
         held.object.visible = wide;
         held.object.position.copy(wrist).addScaledVector(along, 0.04);
-        held.object.quaternion.copy(grip.setFromUnitVectors(UP, along)).multiply(twist.setFromAxisAngle(UP, held.spin ?? 0));
+        held.object.quaternion.copy(grip.setFromUnitVectors(UP, along));
         held.object.scale.setScalar(held.size * Math.max(0.001, pose));
       }
       extra?.(time, pose);
