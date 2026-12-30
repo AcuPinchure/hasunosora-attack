@@ -1,19 +1,17 @@
 // 雪菜的發動動畫，依照分鏡：舉手召喚小火 → 往畫面右邊揮，火跟著手 → 全身轉一圈揮回左邊，火繞成火環、拖成一道火焰波 → 火浪撲向鏡頭。
 import * as THREE from 'three';
 import { ease } from '../anim/motion.js';
-import { clamp, clamp01, lerp } from '../math.js';
+import { clamp01, lerp } from '../math.js';
 import { createArm, throwBack } from './cutin-arm.js';
+import { createGaze } from './cutin-gaze.js';
 import { SHAPES } from './powers/shapes.js';
 
 // 火點燃（同時轉成彩色）、往右揮、轉一圈揮回左邊（火浪同時開始撲向鏡頭，到快結束才停）、招式名出現、結束
 export const TIMING = { open: 0.55, push: 1, sweep: 1.5, pose: 2.25, seconds: 3 };
 const { open, push, sweep, seconds } = TIMING;
-const GROW = 1.9; // 手臂放大幾倍
 const SWING = 0.24; // 往右揮要多久
 const SPIN = 0.6; // 轉一圈揮回來要多久
 const ROUND = 2 * Math.PI;
-// 眼睛的骨頭以頭的中心為軸，轉一點瞳孔就移動很多：實際只要轉視線角度的這個比例，再多瞳孔會跑出眼眶
-export const GAZE = { share: 0.28, most: 0.2 };
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const HOT = ['#ff5a2b', '#ffb02e', '#e94c53', '#ffe08a'];
@@ -33,7 +31,7 @@ export const faceAt = (t) => ({
 });
 
 // 手腕的位置，由三個定點之間的弧線揮過去。揮動時經過身體前方
-const HANDS = { up: V(-0.4, 1.0, 0.2), right: V(0.36, 0.78, 0.34), left: V(-0.5, 0.79, 0.24) };
+const HANDS = { up: V(-0.5, 0.98, 0.14), right: V(0.46, 0.78, 0.24), left: V(-0.5, 0.79, 0.24) };
 const arc = (from, by, to, x) => V().addScaledVector(from, (1 - x) ** 2).addScaledVector(by, 2 * x * (1 - x)).addScaledVector(to, x * x);
 export function handAt(t) {
   if (t < push) return arc(V(-0.2, 0.55, 0.25), V(-0.42, 0.75, 0.35), HANDS.up, throwBack(span(0.08, 0.3, t)));
@@ -92,16 +90,7 @@ export function createSetsuna({ scene, camera, mesh, kit, shapesOut }) {
   const sparks = kit.swarm(SHAPES.spark(), 90, { order: 7, depth: false });
   const light = new THREE.PointLight('#ff7a2e', 0, 3, 1.2);
   scene.add(light);
-  // 眼睛轉向鏡頭。原始姿勢的眼睛朝正前方
-  const gaze = V();
-  function watch() {
-    for (const name of ['右目', '左目']) {
-      const eye = bone(name);
-      eye.parent.worldToLocal(gaze.copy(camera.position)).sub(eye.position);
-      eye.rotation.set(clamp(-Math.atan2(gaze.y, Math.hypot(gaze.x, gaze.z)) * GAZE.share, GAZE.most / 2), clamp(Math.atan2(gaze.x, gaze.z) * GAZE.share, GAZE.most), 0, 'YXZ');
-      eye.updateWorldMatrix(false, true);
-    }
-  }
+  const watch = createGaze(mesh, camera);
   let stage = 0;
   let owed = 0;
   const last = V();
@@ -113,7 +102,6 @@ export function createSetsuna({ scene, camera, mesh, kit, shapesOut }) {
     reset() {
       stage = 0;
       owed = 0;
-      bone('右腕').scale.setScalar(1);
       handAt(0).toArray().forEach((n, i) => last.setComponent(i, n));
     },
 
@@ -143,7 +131,7 @@ export function createSetsuna({ scene, camera, mesh, kit, shapesOut }) {
         up.set(long * Math.sin(out), lerp(0.8, 0.55, left), long * Math.cos(out));
       }
       up.addScaledVector(palm, -up.dot(palm));
-      arm.reach(handAt(t), { up, side: up.clone().cross(palm), grow: lerp(1.2, GROW, ease(0.05, 0.35, t)), spread: throwBack(span(0.24, 0.16, t)), out: spinAt(t) });
+      arm.reach(handAt(t), { up, side: up.clone().cross(palm), spread: throwBack(span(0.24, 0.16, t)), out: spinAt(t) });
 
       // 小火：在手的上方點燃，跟著手揮，揮回來時化成火焰波
       const at = fireAt(clamp01(right * (1 - left)), clamp01(left * 3));
@@ -187,7 +175,7 @@ export function createSetsuna({ scene, camera, mesh, kit, shapesOut }) {
       const { drawn, near } = waveAt(t);
       const fov = 34;
       const x = lerp(lerp(-0.12, 0.24, right), -0.07, left);
-      const y = lerp(lerp(1.13, 1.0, right), 0.97, left);
+      const y = lerp(lerp(1.04, 1.0, right), 0.97, left);
       const z = lerp(lerp(1.85 - 0.1 * t, 1.55, right), 1.62 - 0.14 * near, left) + 0.5 * middle(left);
       const shake = t < push ? 0.012 * Math.exp(-Math.abs(t - open - 0.03) * 16) : 0; // 只在點火的瞬間震一下
       camera.position.set(x + shake * Math.sin(t * 83), y - 0.03 + shake * Math.cos(t * 71), z);

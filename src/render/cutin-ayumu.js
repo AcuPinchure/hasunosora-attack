@@ -1,17 +1,16 @@
-// 步夢的發動動畫，依照分鏡：平靜 → 閉眼吸氣 → 睜眼，自信地微笑，眼角一閃 → 手掌推到鏡頭前，表情不變 → 五顆髮髻從頭後面散開，排成一排。
+// 步夢的發動動畫，依照分鏡：平靜 → 閉眼吸氣 → 睜眼的同時手掌伸向鏡頭，自信地微笑，眼角一閃 → 五顆髮髻從頭後面散開，排成一排。
 import * as THREE from 'three';
 import { ease } from '../anim/motion.js';
 import { clamp01, lerp } from '../math.js';
 import { createArm, throwBack as back } from './cutin-arm.js';
 import { star } from './powers/shapes.js';
 
-// 閉眼、睜眼、伸手、髮髻散開、招式名出現、結束
-export const TIMING = { shut: 0.4, open: 0.95, hand: 1.42, row: 1.84, pose: 2.24, seconds: 3, burst: 1.42 };
+// 閉眼、睜眼（同時伸手、轉成彩色）、髮髻散開、招式名出現、結束
+export const TIMING = { shut: 0.4, open: 0.95, row: 1.37, pose: 1.77, seconds: 3, burst: 0.95 };
 const COUNT = 5;
 const REACH = 0.13; // 手掌推到鏡頭前要多久
-const GROW = [2.1, 2.5]; // 推出去時、鏡頭拉遠之後，手臂各放大幾倍，手才一直很大
 const YAW = 0.5; // 臉朝畫面右邊轉多少
-const { shut, open, hand, row } = TIMING;
+const { shut, open, row } = TIMING;
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const span = (from, seconds, t) => clamp01((t - from) / seconds);
@@ -111,7 +110,6 @@ export function createAyumu({ scene, camera, hero, mesh, kit, front, shapesOut, 
   return {
     reset() {
       thrown = landed = false;
-      bone('右腕').scale.setScalar(1);
     },
 
     act(player, t) {
@@ -124,7 +122,7 @@ export function createAyumu({ scene, camera, hero, mesh, kit, front, shapesOut, 
     move(t) {
       const breath = ease(shut, open - 0.15, t) * (1 - ease(open - 0.06, open + 0.08, t));
       const awake = ease(open - 0.02, open + 0.1, t);
-      const push = back(span(hand, REACH, t));
+      const push = back(span(open, REACH, t));
       const far = ease(row - 0.12, row + 0.3, t);
       // 吸氣時胸口挺起、臉微微抬高；睜眼時收下巴，眼睛看向鏡頭
       bone('上半身').rotateX(-0.07 * breath + 0.1 * push);
@@ -132,27 +130,27 @@ export function createAyumu({ scene, camera, hero, mesh, kit, front, shapesOut, 
       head.rotateZ(0.05 * awake);
       for (const eye of ['右目', '左目']) bone(eye).rotateY(-0.14 * awake);
       bone('上半身').updateWorldMatrix(true, true);
-      if (t > hand - 0.06) {
-        const wrist = V(-0.12, 0.6, 0.25).lerp(V(-0.225, 0.8, 0.56).lerp(V(-0.27, 0.86, 0.68), far), push);
+      if (t > open - 0.06) {
+        const wrist = V(-0.12, 0.6, 0.2).lerp(V(-0.2, 0.84, 0.28), push);
         // 掌心正對鏡頭
         const lens = V(-0.07, 1, lerp(0.97, 1.21, far)).sub(wrist).normalize();
         const up = V(-0.2, 1, lerp(-0.8, 0, clamp01(push)));
         up.addScaledVector(lens, -0.9 * up.dot(lens) * clamp01(push));
-        arm.reach(wrist, { up, side: up.clone().cross(lens), grow: lerp(1, lerp(...GROW, far), clamp01(push)), spread: back(span(hand + REACH * 0.45, 0.12, t)) });
+        arm.reach(wrist, { up, side: up.clone().cross(lens), spread: back(span(open + REACH * 0.45, 0.12, t)) });
       }
 
       const glint = span(open + 0.1, 0.36, t);
       shine.visible = glint > 0 && glint < 1;
       if (shine.visible) {
-        const [right, up, near] = [V(), V(), V()];
-        camera.matrixWorld.extractBasis(right, up, near);
-        shine.position.copy(bone('左目').getWorldPosition(V())).addScaledVector(right, 0.17).addScaledVector(up, 0.012).addScaledVector(near, 0.3);
+        const [right, up] = [V(), V()];
+        camera.matrixWorld.extractBasis(right, up, V());
+        shine.position.copy(bone('左目').getWorldPosition(V())).addScaledVector(right, 0.21).addScaledVector(up, 0.05); // 不受深度遮擋，不必往鏡頭移，廣角時才不會偏掉
         shine.quaternion.copy(camera.quaternion);
         shine.rotateZ(0.5 * (1 - glint));
-        shine.scale.setScalar(0.08 * Math.sin(Math.PI * glint ** 0.6));
+        shine.scale.setScalar(0.11 * Math.sin(Math.PI * glint ** 0.6));
       }
 
-      if (!thrown && t > hand + REACH * 0.7) {
+      if (!thrown && t > open + REACH * 0.7) {
         thrown = true;
         shapesOut(20, 1.5);
       }
@@ -175,13 +173,12 @@ export function createAyumu({ scene, camera, hero, mesh, kit, front, shapesOut, 
       material.emissiveIntensity = 0.12 + 0.2 * ease(TIMING.pose, TIMING.seconds, t);
     },
 
-    // 前三格是同一個平靜的特寫；伸手的瞬間換成貼近的廣角，手掌就在鏡頭前。髮髻散開時往後、往上讓出空間
+    // 睜眼之前是平靜的特寫；睜眼、伸手的瞬間換成貼近的廣角。髮髻散開時往後、往上讓出空間
     look(t, aspect) {
-      const wide = t >= hand;
+      const wide = t >= open;
       const lift = ease(row - 0.12, row + 0.3, t);
-      const kick = wide && t > hand + REACH * 0.6 ? 0.014 * Math.exp(-(t - hand - REACH) * 14) : 0;
-      const near = 0.06 * ease(open, open + 0.12, t); // 睜眼時推近一步
-      const z = wide ? lerp(0.97 - 0.04 * (t - hand), 1.21, lift) : 1.6 - 0.12 * t - near;
+      const kick = wide && t > open + REACH * 0.6 ? 0.014 * Math.exp(-(t - open - REACH) * 14) : 0;
+      const z = wide ? lerp(0.97 - 0.04 * (t - open), 1.21, lift) : 1.6 - 0.12 * t;
       const y = wide ? lerp(1.0, 1.12, lift) : 1.0;
       const x = wide ? lerp(-0.07, 0, lift) : 0.02;
       camera.position.set(x + kick * Math.sin(t * 90), y - (wide ? 0.05 : 0) + kick * Math.cos(t * 77), z);

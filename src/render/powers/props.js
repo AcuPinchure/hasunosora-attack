@@ -195,28 +195,3 @@ export function board() {
   };
   return mesh;
 }
-
-// 雫的白色面具，分成左右兩半，裂開後各自飛走。面向 +Z
-export function mask() {
-  const half = (side) => {
-    const shape = new THREE.Shape();
-    shape.moveTo(0, 0.42);
-    shape.bezierCurveTo(0.3, 0.46, 0.44, 0.25, 0.42, 0.02);
-    shape.bezierCurveTo(0.4, -0.25, 0.18, -0.42, 0, -0.44);
-    for (const [x, y] of [[0.03, -0.3], [-0.03, -0.16], [0.04, -0.02], [-0.03, 0.14], [0.03, 0.28]]) shape.lineTo(side * x, y); // 兩半的裂縫剛好相合
-    const eye = new THREE.Path();
-    eye.moveTo(0.1, 0.02);
-    eye.quadraticCurveTo(0.21, 0.12, 0.33, 0.02);
-    eye.quadraticCurveTo(0.21, -0.02, 0.1, 0.02);
-    shape.holes.push(eye);
-    const geometry = new THREE.ShapeGeometry(shape, 12);
-    const { position } = geometry.attributes;
-    for (let i = 0; i < position.count; i++) position.setZ(i, -0.55 * position.getX(i) ** 2 - 0.2 * position.getY(i) ** 2);
-    if (side < 0) geometry.scale(-1, 1, 1);
-    geometry.computeVertexNormals();
-    return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: '#f7fbff', side: THREE.DoubleSide, transparent: true, toneMapped: false }));
-  };
-  const group = new THREE.Group();
-  group.add(half(1), half(-1));
-  return group;
-}

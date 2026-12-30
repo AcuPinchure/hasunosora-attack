@@ -3,19 +3,23 @@ import assert from 'node:assert/strict';
 import { NIJI } from '../tools/convert.mjs';
 import { CUTIN, createCutin, timingOf } from '../src/render/cutin.js';
 import { faceAt, pluckBun, slotOf } from '../src/render/cutin-ayumu.js';
-import { GAZE, faceAt as setsunaFace } from '../src/render/cutin-setsuna.js';
+import { GAZE } from '../src/render/cutin-gaze.js';
+import { faceAt as setsunaFace } from '../src/render/cutin-setsuna.js';
+import { faceAt as shizukuFace, waveAt, yawAt } from '../src/render/cutin-shizuku.js';
 import { load } from './real-mesh.mjs';
 
-test('步夢與雪菜的動畫 2.5–3 秒，各段依分鏡的順序；其他人維持原本的長度', () => {
-  const { shut, open, hand, row, pose, seconds } = timingOf('ayumu');
+test('步夢、雪菜與雫的動畫 2.5–3 秒，各段依分鏡的順序；其他人維持原本的長度', () => {
+  const { shut, open, row, pose, seconds } = timingOf('ayumu');
   assert.ok(seconds >= 2.5 && seconds <= 3, `${seconds}`);
-  const order = [0, shut, open, hand, row, pose, seconds];
+  const order = [0, shut, open, row, pose, seconds];
   assert.deepEqual(order, order.toSorted((a, b) => a - b));
   const fire = timingOf('setsuna');
   const beats = [0, fire.open, fire.push, fire.sweep, fire.pose, fire.seconds];
   assert.deepEqual(beats, beats.toSorted((a, b) => a - b));
   assert.ok(fire.seconds >= 2.5 && fire.seconds <= 3);
-  for (const { id } of NIJI) if (!['ayumu', 'setsuna'].includes(id)) assert.equal(timingOf(id).seconds, CUTIN.seconds, id);
+  const water = timingOf('shizuku');
+  assert.deepEqual([water.reach, water.open, water.back, water.spread, water.pose, water.seconds], [0.75, 1.25, 1.42, 1.95, 2.25, 3]); // 使用者確認過的分鏡
+  for (const { id } of NIJI) if (!['ayumu', 'setsuna', 'shizuku'].includes(id)) assert.equal(timingOf(id).seconds, CUTIN.seconds, id);
 });
 
 test('步夢的表情：平靜 → 閉眼吸氣 → 自信的微笑，嘴巴閉著，維持到最後', () => {
@@ -48,26 +52,25 @@ test('髮髻取自步夢自己的模型：髮髻、一圈辮子與垂下的兩�
   assert.ok(max.y - min.y > 3.5); // 含垂下的頭髮
 });
 
-test('手掌推到鏡頭前之後，一直佔畫面高度的四成以上（較窄的螢幕依比例）；手指張開；五顆髮髻都在黑邊以內', { skip: !load && '沒有角色檔' }, async () => {
+test('手掌伸出去之後一直在黑邊以內；手臂維持原本的大小，手指張開；五顆髮髻都在黑邊以內', { skip: !load && '沒有角色檔' }, async () => {
   for (const [width, height] of [[1280, 720], [844, 390], [1024, 768]]) {
     const mesh = await load('ayumu');
     const cutin = createCutin({ domElement: { clientWidth: width, clientHeight: height } }, mesh, { id: 'ayumu', color: '#ed7d95' });
-    const { hand, row, seconds } = cutin.timing;
+    const { open, row, seconds } = cutin.timing;
     const group = (node) => node.isGroup && node.visible && node.children.length === 2 && node.children.every(({ isMesh }) => isMesh);
     const on = (at) => at.clone().project(cutin.camera);
     cutin.start();
     while (cutin.time < seconds - 0.05) {
       cutin.update(1 / 60);
-      if (cutin.time < hand + 0.3) continue;
+      if (cutin.time < open + 0.3) continue;
       if (Math.abs(cutin.time - row - 0.03) < 0.02) for (const bun of cutin.scene.children.filter(group)) assert.ok(bun.position.z < -0.2 && Math.abs(bun.position.x) < 0.3 && bun.position.y < 1.35); // 從頭後面出來
       const bones = {};
       cutin.scene.traverse((node) => node.isBone && (bones[node.name] = node));
       const where = (name) => on(bones[name].getWorldPosition(cutin.camera.position.clone()));
       const [wrist, tip] = [where('右手首'), where('右中指３先')];
-      const long = Math.hypot((tip.x - wrist.x) * (width / height), tip.y - wrist.y) / 2;
-      assert.ok(long > 0.4 * Math.min(1, width / height / 1.7), `${width}×${height} ${cutin.time.toFixed(2)} 秒：${long.toFixed(2)}`);
-      assert.ok(where('右小指３先').x < tip.x - 0.1 && where('右親指２先').x > tip.x + 0.1);
-      assert.ok(tip.x > -1 && tip.y < 0.77);
+      assert.ok(wrist.y > -0.77 && tip.y < 0.77 && tip.x > -1, `${width}×${height} ${cutin.time.toFixed(2)} 秒：${wrist.y.toFixed(2)}`);
+      assert.deepEqual(bones.右腕.scale.toArray(), [1, 1, 1]);
+      assert.ok(where('右小指３先').x < tip.x - 0.03 && where('右親指２先').x > tip.x + 0.05);
     }
     const buns = cutin.scene.children.filter(group);
     assert.equal(buns.length, 5);
@@ -95,7 +98,7 @@ async function playThrough(id, [width, height], each) {
 }
 
 test('有分鏡的動畫裡沒有圓圈與三角形，只有角色自己的圖案', { skip: !load && '沒有角色檔' }, async () => {
-  for (const id of ['ayumu', 'setsuna']) {
+  for (const id of ['ayumu', 'setsuna', 'shizuku']) {
     let seen = 0;
     await playThrough(id, [1280, 720], (cutin) => cutin.scene.traverse((node) => {
       if (!node.visible || !node.isMesh) return;
@@ -123,8 +126,8 @@ test('雪菜：舉手在臉的左上方，揮到右邊，再揮回左邊；火�
     });
     assert.ok(open < push);
     const { up, right, left, end } = seen;
-    assert.ok(up.hand.x < up.head.x - 0.2 && up.hand.y > up.head.y + 0.4 && up.hand.y < 0.77);
-    assert.ok(right.hand.x > right.head.x + 0.2 && right.hand.x < 0.9);
+    assert.ok(up.hand.x < up.head.x - 0.2 && up.hand.y > up.head.y + 0.12 && up.hand.y < 0.77);
+    assert.ok(right.hand.x > right.head.x + 0.12 && right.hand.x < 0.9);
     assert.ok(left.hand.x < left.head.x - 0.3 && left.hand.x > -0.95);
     assert.deepEqual([up.waves.length, right.waves.length, end.waves.length], [0, 0, 3]);
     assert.ok(Math.max(...end.waves) < Math.min(...left.waves) * 0.65); // 越來越靠近鏡頭
@@ -194,4 +197,56 @@ test('雪菜：轉圈之前閉著嘴微笑，轉圈時才張嘴，一直到最�
   const { sweep, seconds } = timingOf('setsuna');
   for (let t = 0; t <= sweep; t += 0.05) assert.equal(setsunaFace(t).mouthA, 0, `${t}`);
   for (let t = sweep + 0.15; t <= seconds; t += 0.05) assert.ok(setsunaFace(t).mouthA > 0.8, `${t}`);
+});
+
+test('雫：先往反方向蓄力，再往同一邊轉剛好一圈，轉完就不動', () => {
+  const { reach, open, back, spread, seconds } = timingOf('shizuku');
+  assert.equal(yawAt(0), 0);
+  assert.ok(yawAt(reach) < -0.4);
+  assert.ok(Math.abs(yawAt(back) - Math.PI) < 0.05);
+  // 慢起、中間快、慢停；一路加速到最快再減速，經過側面時不停頓
+  const pace = (t) => (yawAt(t + 0.01) - yawAt(t - 0.01)) / 0.02;
+  const from = reach + 0.1;
+  const middle = (from + spread) / 2;
+  for (let t = from + 0.02; t < middle - 0.02; t += 0.01) assert.ok(pace(t + 0.01) > pace(t), `${t.toFixed(2)}`);
+  for (let t = middle + 0.02; t < spread - 0.03; t += 0.01) assert.ok(pace(t + 0.01) < pace(t), `${t.toFixed(2)}`);
+  assert.ok(pace(open) > 0.7 * pace(middle));
+  for (let t = reach + 0.12; t < seconds; t += 0.01) assert.ok(yawAt(t + 0.01) >= yawAt(t) - 1e-9, `${t}`);
+  for (let t = spread; t <= seconds; t += 0.05) assert.ok(Math.abs(yawAt(t) - 2 * Math.PI) < 1e-6);
+});
+
+test('雫：水浪和彩色同時出現，背對鏡頭時最高，最後橫過整個畫面；轉完張嘴笑著喊，不皺眉', () => {
+  const { reach, open, back, spread, seconds } = timingOf('shizuku');
+  assert.equal(waveAt(reach).shown, false);
+  assert.equal(waveAt(open).shown, true);
+  assert.ok(waveAt(back).high > waveAt(open).high && waveAt(back).high > waveAt(spread).high);
+  for (let t = spread; t <= seconds; t += 0.05) {
+    const { from, to } = waveAt(t);
+    assert.ok(from < 0 && to > 1);
+    const { angry, serious, grin, mouthA } = shizukuFace(t);
+    assert.ok(angry === 0 && serious === 0 && grin === setsunaFace(t).grin && mouthA > 0.7);
+  }
+});
+
+test('雫：手臂維持模型原本的大小；手的動作連續，不會跳；最後雙手都在畫面內、左右張開', { skip: !load && '沒有角色檔' }, async () => {
+  for (const size of [[1280, 720], [844, 390], [1024, 768]]) {
+    const last = {};
+    let end;
+    await playThrough('shizuku', size, (cutin, on) => {
+      for (const side of ['右', '左']) {
+        const bone = cutin.scene.getObjectByName(`${side}腕`);
+        assert.ok(Math.abs(bone.scale.x - 1) < 1e-9);
+        for (const part of ['手首', '中指３先']) {
+          const at = cutin.scene.getObjectByName(side + part).getWorldPosition(cutin.camera.position.clone());
+          const from = last[side + part];
+          if (from) assert.ok(at.distanceTo(from) < 0.15, `${side}${part} ${cutin.time.toFixed(2)}：${at.distanceTo(from).toFixed(3)}`);
+          last[side + part] = at;
+        }
+      }
+      end = [on('右手首'), on('左手首')];
+    });
+    const [right, left] = end;
+    assert.ok(right.x < -0.15 && right.x > -0.9 && left.x > 0.15 && left.x < 0.9, `${size}`);
+    assert.ok(Math.abs(right.y) < 0.75 && Math.abs(left.y) < 0.75);
+  }
 });
