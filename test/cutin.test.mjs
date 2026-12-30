@@ -215,7 +215,7 @@ test('雫：先往反方向蓄力，再往同一邊轉剛好一圈，轉完就�
   for (let t = spread; t <= seconds; t += 0.05) assert.ok(Math.abs(yawAt(t) - 2 * Math.PI) < 1e-6);
 });
 
-test('雫：水浪和彩色同時出現，背對鏡頭時最高，最後橫過整個畫面；轉完張嘴笑著喊，不皺眉', () => {
+test('雫：水浪和彩色同時出現，背對鏡頭時最高，最後橫過整個畫面；轉完和步夢最後同一個表情', () => {
   const { reach, open, back, spread, seconds } = timingOf('shizuku');
   assert.equal(waveAt(reach).shown, false);
   assert.equal(waveAt(open).shown, true);
@@ -223,8 +223,9 @@ test('雫：水浪和彩色同時出現，背對鏡頭時最高，最後橫過�
   for (let t = spread; t <= seconds; t += 0.05) {
     const { from, to } = waveAt(t);
     assert.ok(from < 0 && to > 1);
-    const { angry, serious, grin, mouthA } = shizukuFace(t);
-    assert.ok(angry === 0 && serious === 0 && grin === setsunaFace(t).grin && mouthA > 0.7);
+    const ayumu = faceAt(timingOf('ayumu').seconds);
+    const face = shizukuFace(t);
+    for (const key of new Set([...Object.keys(ayumu), ...Object.keys(face)])) assert.ok(Math.abs((face[key] ?? 0) - (ayumu[key] ?? 0)) < 1e-9, `${key} ${t}`);
   }
 });
 
