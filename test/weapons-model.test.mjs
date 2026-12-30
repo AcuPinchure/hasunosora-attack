@@ -34,6 +34,44 @@ function paint(model) {
 }
 const hex = (color) => new THREE.Color(color).getHexString();
 
+// 同一平面、同一朝向、顏色不同又互相重疊的三角形：畫面上會閃爍。回傳重疊處的中心
+function clashes(model) {
+  const planes = new Map();
+  model.group.updateMatrixWorld(true);
+  for (const { geometry, matrixWorld } of solids(model)) {
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    const { position, color } = flat.attributes;
+    if (!color) continue;
+    for (let i = 0; i < position.count; i += 3) {
+      const points = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(position, i + k).applyMatrix4(matrixWorld));
+      const normal = points[1].clone().sub(points[0]).cross(points[2].clone().sub(points[0]));
+      if (normal.length() < 1e-7) continue;
+      normal.normalize();
+      const key = [...normal.toArray().map((n) => Math.round(n * 200)), Math.round(normal.dot(points[0]) * 1e4)].map((n) => n || 0).join();
+      if (!planes.has(key)) planes.set(key, { normal, list: [] });
+      planes.get(key).list.push({ points, tint: new THREE.Color().fromBufferAttribute(color, i).getHexString() });
+    }
+  }
+  const found = [];
+  for (const { normal, list } of planes.values()) {
+    if (new Set(list.map(({ tint }) => tint)).size < 2) continue;
+    const u = new THREE.Vector3(...(Math.abs(normal.x) > 0.7 ? [0, 1, 0] : [1, 0, 0])).cross(normal).normalize();
+    const v = normal.clone().cross(u);
+    const flat = list.map(({ points, tint }) => ({ tint, at: points.map((p) => [p.dot(u), p.dot(v)]), points }));
+    const apart = (a, b) => a.some(([x, y], i) => { // 有一條邊能把兩個三角形分開
+      const [nx, ny] = [a[(i + 1) % 3][1] - y, x - a[(i + 1) % 3][0]];
+      const size = Math.hypot(nx, ny);
+      const side = (list) => list.map(([px, py]) => ((px - x) * nx + (py - y) * ny) / size);
+      const [own, other] = [side(a), side(b)];
+      return Math.min(...other) > Math.max(...own) - 3e-4 || Math.max(...other) < Math.min(...own) + 3e-4;
+    });
+    flat.forEach((a, i) => flat.slice(i + 1).forEach((b) => {
+      if (a.tint !== b.tint && !apart(a.at, b.at) && !apart(b.at, a.at)) found.push([...a.points, ...b.points].reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(6).toArray().map((n) => n.toFixed(3)).join());
+    }));
+  }
+  return found;
+}
+
 test('十二個代表色都不同，步夢是 #EE879D', () => {
   assert.equal(Object.keys(COLORS).length, 12);
   assert.equal(new Set(Object.values(COLORS)).size, 12);
@@ -53,6 +91,10 @@ for (const id of WEAPON_IDS) {
     assert.equal(Boolean(model.muzzle && model.flash), GUNS.includes(id));
     assert.equal(Boolean(model.blade), !GUNS.includes(id));
     assert.ok(box.containsPoint(model.grip.right.position));
+  });
+
+  test(`${id}：不同顏色的零件沒有重疊在同一個平面上，不會閃爍`, () => {
+    for (const color of [COLORS.ayumu, COLORS.rina]) assert.deepEqual(clashes(createWeaponModel(id, color)), []);
   });
 
   test(`${id}：換成任何代表色，主色跟著變，其他顏色不變`, () => {
