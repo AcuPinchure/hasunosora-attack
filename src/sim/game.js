@@ -153,7 +153,7 @@ export function createGame({ goal = Infinity, character = CHARACTER_IDS[0], weap
     else movePlayer(player, active || player.cast?.moves ? input.move : STILL, dt, arena, zombies.awake());
     const ending = armed() && power.view.ending === true;
     if (ending) giant.weapon.holdFire();
-    const { presses, auto } = active && !ending ? { ...input, presses: pressed } : { presses: 0, auto: false };
+    const { presses, auto } = active && !ending && !power?.view.busy ? { ...input, presses: pressed } : { presses: 0, auto: false };
     pressed = 0;
     const using = armed() ? giant : { weapon, attacks };
     for (const action of using.weapon.step(dt, { presses, auto })) {

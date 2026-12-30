@@ -1,7 +1,7 @@
 // 大招的規則：集氣、發動與 12 招各自的效果。
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTS, BUBBLE, CHARACTER_IDS, CHARGE, COLORS, PLAYER, POWERS, WEAPONS, ZOMBIE } from '../src/config.js';
+import { ACTS, BUBBLE, CHARACTER_IDS, CHARGE, COLORS, PLAYER, POWERS, WEAPONS, WEAPON_IDS, ZOMBIE } from '../src/config.js';
 import { createGame } from '../src/sim/game.js';
 import { seeded } from './seeded.mjs';
 
@@ -159,6 +159,20 @@ describe('12 招', () => {
     assert.equal(died(run(game, 1.5, { aim: Math.PI / 2 })), 1);
   });
 
+  test('愛：愛心射完之前任何武器都不能攻擊，射完就可以；按著或連點都一樣', () => {
+    const { from, hearts, every } = POWERS.ai;
+    const last = from + (hearts - 1) * every;
+    for (const weapon of WEAPON_IDS)
+      for (const attack of [{ auto: true }, { presses: 1 }]) {
+        const game = playing('ai', [], { weapon });
+        const during = cast(game, last - 0.05, 0, attack);
+        assert.ok(!['shot', 'swing'].some((type) => types(during).has(type)), weapon);
+        assert.equal(game.power.busy, true);
+        const after = run(game, 0.3, { aim: 0, ...attack });
+        assert.ok(['shot', 'swing'].some((type) => types(after).has(type)), weapon);
+      }
+  });
+
   test('愛：場上沒有殭屍時愛心自己爆開並結束', () => {
     const game = playing('ai');
     cast(game, 7);
@@ -228,22 +242,36 @@ describe('12 招', () => {
     for (const type of ['swing', 'hit']) assert.equal(events.find((one) => one.type === type)?.weapon, 'bat', type);
   });
 
-  test('璃奈：每一發在 30 度的範圍內隨機散開', () => {
+  test('璃奈：變身的 0.6 秒可以走動、不會受傷，在她走到的地方完成', () => {
+    const game = playing('rina');
+    const from = game.player.x;
+    const events = cast(game, 0.5, 0, { move: { x: 1, z: 0 } });
+    assert.ok(game.player.cast);
+    assert.ok(game.player.x - from > 1, `${game.player.x - from}`);
+    game.hurt(20);
+    assert.equal(game.player.hp, PLAYER.hp);
+    assert.ok(events.find(({ type }) => type === 'release').x - from > 0.6);
+  });
+
+  test('璃奈：每一發在 20 度的範圍內隨機散開', () => {
     const game = playing('rina', []);
     cast(game, 0.62);
     const headings = new Map();
     run(game, 3, () => (game.bullets.forEach(({ id, heading }) => headings.set(id, heading)), { aim: 0, auto: true }));
     const degrees = [...headings.values()].map((heading) => (heading * 180) / Math.PI);
-    assert.ok(degrees.length > 60 && degrees.every((one) => Math.abs(one) <= 15 + 1e-9));
-    assert.ok(Math.max(...degrees) > 10.5 && Math.min(...degrees) < -10.5);
+    assert.ok(degrees.length > 60 && degrees.every((one) => Math.abs(one) <= 10 + 1e-9));
+    assert.ok(Math.max(...degrees) > 7 && Math.min(...degrees) < -7);
   });
 
-  test('璃奈：機槍一發 100，打中一次就倒；邊走邊打，打倒的算數', () => {
+  test('璃奈：機槍一發 50，打中兩次就倒；邊走邊打，打倒的算數', () => {
     const game = playing('rina', [[0, 4]]);
     cast(game, 0.62);
     const [zombie] = game.zombies;
     const events = [];
-    while (!events.some(({ type }) => type === 'hit')) events.push(...run(game, FRAME, { aim: 0, auto: true }));
+    const hits = () => events.filter(({ type }) => type === 'hit').length;
+    while (hits() < 1) events.push(...run(game, FRAME, { aim: 0, auto: true }));
+    assert.equal(zombie.hp, 50);
+    while (hits() < 2) events.push(...run(game, FRAME, { aim: 0, auto: true }));
     assert.equal(zombie.hp, 0);
     run(game, 0.5, { aim: 0, auto: true, move: { x: 1, z: 0 } });
     assert.ok(game.player.x > 0.5);

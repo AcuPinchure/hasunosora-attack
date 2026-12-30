@@ -2,7 +2,7 @@
 //
 // view 給畫面讀取：{ id, time, x, z, heading } 與各招自己的內容：
 //   front  衝擊波或光束目前到多遠（步夢、雪菜、雫）
-//   hearts [{ id, x, z, heading, age }]（愛）　armed 正在用大招的武器（璃奈、米雅），攻擊由 game.js 處理
+//   hearts [{ id, x, z, heading, age }]（愛）　busy 正在用大招攻擊，不能用武器（愛）　armed 正在用大招的武器（璃奈、米雅），攻擊由 game.js 處理
 //   decoy { x, z, heading } 引開殭屍的分身（果林）
 //   landing { x, z }（霞）　left 持續效果剩下的秒數，還沒開始為 null
 import { PLAYER, POWERS } from '../config.js';
@@ -108,6 +108,7 @@ const RULES = {
 
   ai({ spec, view, player, arena, zombies, strike, emit, release }) {
     view.hearts = [];
+    view.busy = true;
     let shot = 0;
     function burst(heart) {
       view.hearts.splice(view.hearts.indexOf(heart), 1);
@@ -129,6 +130,7 @@ const RULES = {
         if (shot === 0) release();
         view.hearts.push({ id: shot++, x: player.x, z: player.z, heading: player.aim, age: 0 });
       }
+      view.busy = shot < spec.hearts;
       for (const heart of [...view.hearts]) {
         heart.age += dt;
         fly(heart, dt);
@@ -165,10 +167,14 @@ const RULES = {
     };
   },
 
-  rina: (world) => lasting(world, {
-    begin: () => (world.view.armed = true),
-    end: () => (world.view.armed = false),
-  }),
+  rina(world) {
+    const { view, player } = world;
+    const rule = lasting(world, { begin: () => (view.armed = true), end: () => (view.armed = false) });
+    return (dt, before) => {
+      if (view.left === null) Object.assign(view, { x: player.x, z: player.z }); // 變身時可以走動，在她所在的地方完成
+      return rule(dt, before);
+    };
+  },
 
   kanata({ spec, view, zombies, passing, release }) {
     return (dt, before) => {

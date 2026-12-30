@@ -63,7 +63,7 @@ export const WEAPONS = {
   smg: { kind: 'gun', rate: 10, damage: 34, heat: { limit: 3.125, cooling: 1.25 }, muzzleAhead: 0.5, feel: { shake: 0.02, flash: 0.85, stop: 0.02, tracer: 1.19, shell: 0.85, recoil: { back: 0.022, rise: 0.05, seconds: 0.08 } } }, // 連射幾秒過熱；不射時每秒冷卻幾秒份的熱度
   rifle: { kind: 'gun', rate: 9.6, damage: 50, burst: 3, rest: 0.5, muzzleAhead: 0.66, feel: { shake: 0.045, flash: 1.25, stop: 0.045, tracer: 2.38, shell: 1.25, recoil: { back: 0.04, rise: 0.1, seconds: 0.1 } } }, // 三連發，打完停 rest 秒
   // 璃奈大招專用的雙手機槍：左右輪流，各每秒 15 發，打中一次就倒。spread 為隨機散開的總角度（度）
-  minigun: { kind: 'gun', rate: 30, damage: 100, spread: 30, hands: ['L', 'R'], muzzleAhead: 0.62, feel: { shake: 0.012, flash: 0.9, stop: 0.01, tracer: 1.4, shell: 0.85, recoil: { back: 0, rise: 0.05, seconds: 0.06 } } },
+  minigun: { kind: 'gun', rate: 30, damage: 50, spread: 20, hands: ['L', 'R'], muzzleAhead: 0.62, feel: { shake: 0.012, flash: 0.9, stop: 0.01, tracer: 1.4, shell: 0.85, recoil: { back: 0, rise: 0.05, seconds: 0.06 } } },
   // 近戰三擊。hitAt 為按下後幾秒命中（到 until 為止都算），reach 為距離；knock 為擊退、launch 為打飛的距離
   saber: {
     kind: 'melee',
@@ -112,14 +112,14 @@ export const TRIAL = { kills: 100, steps: 10, speed: 1.5, crowd: 5 };
 // 集氣：full 為集滿需要的點數。造成 1 點傷害算 1 點，失去 1 HP 算 perHurt 點
 export const CHARGE = { full: 1000, perHurt: 5 };
 
-// 12 招大招。cast 為施放動作的秒數，期間站在原地、不會受傷；時間都從施放開始算起，角度為度
+// 12 招大招。cast 為施放動作的秒數，期間不會受傷，站在原地（moves 為可以走動）；時間都從施放開始算起，角度為度
 export const POWERS = {
   ayumu: { cast: 0.8, from: 0.2, to: 0.7, sweep: 0.15, width: 5, damage: 100 }, // 光束由身邊伸到牆邊需要 sweep 秒
   setsuna: { cast: 0.7, from: 0.3, spread: 0.25, reach: 4, damage: 100, launch: 2 },
   ai: { cast: 0.5, from: 0.2, hearts: 8, every: 0.375, speed: 14, touch: 0.25, blast: 3, damage: 100 }, // touch 為愛心的半徑
   kasumi: { cast: 0.95, leap: [0.3, 0.75], distance: 4, reach: 3, damage: 100, launch: 2.5, shock: { reach: 6, damage: 80, knock: 3, dizzy: 2 } }, // reach 以內倒下，shock.reach 以內擊退並暈 dizzy 秒
   shizuku: { cast: 0.7, from: 0.3, spread: 0.35, reach: 6, arcDeg: 90, damage: 100, launch: 2 },
-  rina: { cast: 0.6, from: 0.35, seconds: 7, arm: { id: 'minigun', spec: WEAPONS.minigun } },
+  rina: { cast: 0.6, moves: true, from: 0.35, seconds: 7, arm: { id: 'minigun', spec: WEAPONS.minigun } },
   kanata: { cast: 0.7, from: 0.4, reach: 6 }, // 睡著的不會再醒，但打得倒
   emma: { cast: 0.8, from: 0.4, seconds: 8, reach: 3.5, heal: 6, slow: 0.4, tick: 0.5, damage: 7.5 }, // 每 tick 秒 damage
   karin: { cast: 0.8, from: 0.4, seconds: 5, ahead: 2.5, blast: 3, damage: 100, launch: 2.2 }, // 分身站在前方 ahead 的地方
