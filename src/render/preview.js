@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp } from '../math.js';
 import { createConfirm } from './confirm.js';
 import { createWeaponModel } from './weapons.js';
+import { toLocal } from '../turn.js';
 
 const MIDDLE = 0.93; // 武器的中心離圓台多高
 const SIZE = 0.98; // 武器放進這個半徑的球裡：小的放大，長的縮小
@@ -138,15 +139,15 @@ export function createOrbitInput(element, preview) {
     return { x, y, spread: all.reduce((sum, at) => sum + Math.hypot(at.x - x, at.y - y), 0) / all.length };
   }
 
-  element.addEventListener('pointerdown', ({ pointerId, clientX, clientY }) => {
+  element.addEventListener('pointerdown', (event) => {
     if (!enabled) return;
-    fingers.set(pointerId, { x: clientX, y: clientY });
-    element.setPointerCapture?.(pointerId); // 拖到按鈕上面也不中斷
+    fingers.set(event.pointerId, toLocal(event));
+    element.setPointerCapture?.(event.pointerId); // 拖到按鈕上面也不中斷
   });
-  element.addEventListener('pointermove', ({ pointerId, clientX, clientY }) => {
-    if (!fingers.has(pointerId)) return;
+  element.addEventListener('pointermove', (event) => {
+    if (!fingers.has(event.pointerId)) return;
     const before = gather();
-    fingers.set(pointerId, { x: clientX, y: clientY });
+    fingers.set(event.pointerId, toLocal(event));
     const after = gather();
     preview.rotate(after.x - before.x, after.y - before.y);
     if (before.spread > 1 && after.spread > 1) preview.zoom(after.spread / before.spread);

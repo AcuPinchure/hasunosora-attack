@@ -1,6 +1,7 @@
 // 把瀏覽器的事件交給目前的操作方式，每格取一次輸入。
 // 用鍵盤或滑鼠就是 desktop，碰螢幕就是 touch，隨時可以換。
 import { TOUCH } from '../config.js';
+import { rectOf, screenWidth, toLocal } from '../turn.js';
 import { createDesktop } from './desktop.js';
 import { createSticks } from './sticks.js';
 
@@ -29,9 +30,10 @@ export function createInput({ canvas, getView, getPlayer }) {
     mode = next;
     for (const listener of listeners.mode) listener(mode);
   }
-  const place = ({ clientX, clientY }) => {
-    const { left, top, width, height } = canvas.getBoundingClientRect();
-    desktop.pointer({ x: ((clientX - left) / width) * 2 - 1, y: 1 - ((clientY - top) / height) * 2 });
+  const place = (event) => {
+    const { x, y } = toLocal(event);
+    const { left, top, width, height } = rectOf(canvas);
+    desktop.pointer({ x: ((x - left) / width) * 2 - 1, y: 1 - ((y - top) / height) * 2 });
   };
   const byMouse = ({ pointerType }) => pointerType === 'mouse';
 
@@ -55,7 +57,8 @@ export function createInput({ canvas, getView, getPlayer }) {
     if (!enabled) return;
     event.preventDefault();
     use('touch');
-    sticks.down(event.pointerId, event.clientX < innerWidth / 2 ? 'move' : 'aim', event.clientX, event.clientY);
+    const { x, y } = toLocal(event);
+    sticks.down(event.pointerId, x < screenWidth() / 2 ? 'move' : 'aim', x, y);
   });
   addEventListener('pointermove', (event) => {
     if (byMouse(event)) {
@@ -68,7 +71,10 @@ export function createInput({ canvas, getView, getPlayer }) {
       // 放開的通知可能遺失（例如在視窗外放開），每次移動都確認
       if (!(event.buttons & 1)) desktop.release();
     }
-    else sticks.move(event.pointerId, event.clientX, event.clientY);
+    else {
+      const { x, y } = toLocal(event);
+      sticks.move(event.pointerId, x, y);
+    }
   });
   addEventListener('pointerup', (event) => {
     if (byMouse(event)) desktop.release();

@@ -17,6 +17,7 @@ const READ = {
   shadow: (value) => (value === 'off' ? 'off' : 'on'),
   impact: (value) => (value === 'off' ? 'off' : 'on'), // 大招命中時的黑白畫面
   tutorial: (value) => (value === 'off' ? 'off' : 'on'), // 出擊時是否先教操作
+  turn: (value) => (value === 'on' ? 'on' : 'off'), // 手機直向時把畫面轉 90 度
   character: (value) => (CHARACTER_IDS.includes(value) ? value : CHARACTER_IDS[0]),
   weapon: (value) => (WEAPON_IDS.includes(value) ? value : WEAPON_IDS[0]),
 };

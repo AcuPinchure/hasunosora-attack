@@ -4,6 +4,17 @@
   --pink: #e8506f;
 }
 html, body { height: 100%; margin: 0; overflow: hidden; background: #a9c4e2; overscroll-behavior: none; }
+/* 版面一律以遊戲畫面（body）為準：用 cqw、cqh 與 @container，不用 vw、vh 與 @media，畫面轉 90 度時才會跟著對 */
+html {
+  --safe-top: env(safe-area-inset-top); --safe-right: env(safe-area-inset-right); --safe-bottom: env(safe-area-inset-bottom); --safe-left: env(safe-area-inset-left);
+}
+body { container-type: size; }
+/* 手機直向又鎖定方向：整個畫面順時針轉 90 度，上緣在實體螢幕的右邊。座標的換算在 turn.js */
+[data-turned] {
+  --safe-top: env(safe-area-inset-right); --safe-right: env(safe-area-inset-bottom); --safe-bottom: env(safe-area-inset-left); --safe-left: env(safe-area-inset-top);
+}
+[data-turned] body { position: fixed; top: 0; left: 100%; width: 100dvh; height: 100dvw; transform: rotate(90deg); transform-origin: 0 0; }
+[data-turned] * { touch-action: none !important; }
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; }
@@ -21,19 +32,19 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .stick i { inset: calc(var(--radius) * -0.46); background: #fff; border: 3px solid var(--navy); }
 .stick[data-side='aim'] i { background: var(--orange); }
 .stick.held { opacity: 0.95; }
-.stick[data-side='move'] { translate: calc(env(safe-area-inset-left) + var(--radius) * 1.7) calc(100dvh - env(safe-area-inset-bottom) - var(--radius) * 1.6); }
-.stick[data-side='aim'] { translate: calc(100vw - env(safe-area-inset-right) - var(--radius) * 1.7) calc(100dvh - env(safe-area-inset-bottom) - var(--radius) * 1.6); }
+.stick[data-side='move'] { translate: calc(var(--safe-left) + var(--radius) * 1.7) calc(100cqh - var(--safe-bottom) - var(--radius) * 1.6); }
+.stick[data-side='aim'] { translate: calc(100cqw - var(--safe-right) - var(--radius) * 1.7) calc(100cqh - var(--safe-bottom) - var(--radius) * 1.6); }
 .super {
-  position: absolute; right: calc(env(safe-area-inset-right) + var(--radius) * 3.1); bottom: calc(env(safe-area-inset-bottom) + var(--radius) * 0.35);
+  position: absolute; right: calc(var(--safe-right) + var(--radius) * 3.1); bottom: calc(var(--safe-bottom) + var(--radius) * 0.35);
   width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 3px solid var(--navy); background: #dfe5f2; color: #8b97b4; font-size: 26px; line-height: 1; opacity: 0.6; pointer-events: auto;
 }
 
 @font-face { font-family: 'Huninn'; src: url('./assets/huninn-subset.woff2') format('woff2'); font-display: swap; }
 #ui {
-  font: 700 clamp(13px, 3.3vmin, 28px)/1.35 'Huninn', 'Hiragino Maru Gothic ProN', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  font: 700 clamp(13px, 3.3cqmin, 28px)/1.35 'Huninn', 'Hiragino Maru Gothic ProN', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
   color: var(--navy);
-  --edge-x: max(2.2vmin, env(safe-area-inset-left), env(safe-area-inset-right));
-  --edge-y: max(2.2vmin, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  --edge-x: max(2.2cqmin, var(--safe-left), var(--safe-right));
+  --edge-y: max(2.2cqmin, var(--safe-top), var(--safe-bottom));
 }
 h1, h2, p { margin: 0; }
 
@@ -54,18 +65,18 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .screen { position: absolute; inset: 0; display: grid; place-items: center; place-items: safe center; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; padding: var(--edge-y) var(--edge-x); box-sizing: border-box; pointer-events: auto; }
 .screen[data-screen='playing'] { display: none; }
 .screen:is([data-screen='levels'], [data-screen='settings'], [data-screen='credits'], [data-screen='paused']) { background: rgb(38 58 110 / 0.6); }
-.screen:is([data-screen='cleared'], [data-screen='downed']) { background: linear-gradient(90deg, transparent 45%, rgb(38 58 110 / 0.65)); justify-items: end; padding-right: max(7vw, var(--edge-x)); }
+.screen:is([data-screen='cleared'], [data-screen='downed']) { background: linear-gradient(90deg, transparent 45%, rgb(38 58 110 / 0.65)); justify-items: end; padding-right: max(7cqw, var(--edge-x)); }
 .screen h1 { font-size: 3.1em; line-height: 1.1; -webkit-text-stroke: 0.16em #fff; paint-order: stroke fill; }
 .screen h2 { font-size: 1.7em; line-height: 1.2; color: #fff; text-align: center; }
 .lost [data-action]:is([data-action='depart'], [data-action='restart'], [data-action='resume'], [data-action='keepPlaying']) { opacity: 0.5; } /* 等 WebGL 恢復 */
 .panel { display: grid; gap: 0.7em; }
 .menu { width: 14em; }
-.screen[data-screen='error'] .menu { width: min(24em, 90vw); justify-items: center; text-align: center; }
+.screen[data-screen='error'] .menu { width: min(24em, 90cqw); justify-items: center; text-align: center; }
 .screen[data-screen='error'] h2 { color: inherit; }
 .menu h2 { margin-bottom: 0.2em; }
 .plain { width: 22em; text-align: center; }
 .progress i { background: var(--orange); }
-.titles { justify-self: start; margin-left: 5vw; }
+.titles { justify-self: start; margin-left: 5cqw; }
 .titles p { font-size: 1.15em; margin-top: 0.3em; -webkit-text-stroke: 0.22em #fff; paint-order: stroke fill; }
 .stack { display: grid; gap: 0.6em; width: 13em; margin-top: 1.6em; }
 .wide { display: grid; gap: 1em; justify-items: center; width: min(94%, 46em); }
@@ -89,13 +100,13 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .choices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5em; }
 .hint { grid-column: 1 / -1; font-size: 0.85em; }
 /* 橫放的手機與筆電高度不夠，設定改成一排兩項 */
-@media (max-height: 960px) and (min-aspect-ratio: 3/2) {
+@container (max-height: 960px) and (min-aspect-ratio: 3/2) {
   .wide:has(.settings) { width: min(98%, 54em); gap: 0.7em; }
   .settings { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); width: 100%; padding: 1em; gap: 0.7em 0.9em; }
   .settings .choices { gap: 0.3em; }
 }
 .choices .sign { padding: 0.35em 0.2em; }
-@media (max-height: 340px) {
+@container (max-height: 340px) {
   .settings { padding: 0.6em 0.9em; gap: 0.4em 0.9em; }
   .settings .sign { min-height: 2.3em; padding-block: 0.2em; }
 }
@@ -153,10 +164,11 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .square svg { width: 62%; fill: currentColor; }
 .small { font-size: 0.78em; opacity: 0.9; white-space: nowrap; }
 
-.rotate { position: absolute; inset: 0; display: none; place-items: center; text-align: center; font-size: 1.5em; color: #fff; background: var(--navy); pointer-events: auto; }
-@media (orientation: portrait) and (pointer: coarse) { .rotate { display: grid; } }
+.rotate { position: absolute; inset: 0; display: none; place-content: center; justify-items: center; gap: 0.5em; padding: var(--edge-y) var(--edge-x); text-align: center; font-size: 1.5em; color: #fff; background: var(--navy); pointer-events: auto; }
+.rotate small { margin-top: 1.6em; font-size: 0.75em; opacity: 0.85; }
+@media (orientation: portrait) and (pointer: coarse) { :root:not([data-turned]) .rotate { display: grid; } }
 /* 比 3:2 更窄的視窗，上方放不下一整排，目標改到血條下面 */
-@media (max-aspect-ratio: 3/2) { .hud .goal { left: var(--edge-x); top: calc(var(--edge-y) + 5.2em); translate: none; } }
+@container (max-aspect-ratio: 3/2) { .hud .goal { left: var(--edge-x); top: calc(var(--edge-y) + 5.2em); translate: none; } }
 
 /* 選角色：12 位排一欄，用手指操作時按鈕大一點、可以捲 */
 .cast { gap: 0.25em; }
@@ -171,10 +183,10 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .leave .sign:disabled { opacity: 0.45; cursor: default; }
 
 /* 接近方形的視窗：兩側縮小，中間才放得下 */
-@media (max-aspect-ratio: 3/2) { .screen:is([data-screen='characters'], [data-screen='weapons']) { font-size: 0.8em; } }
+@container (max-aspect-ratio: 3/2) { .screen:is([data-screen='characters'], [data-screen='weapons']) { font-size: 0.8em; } }
 
 /* 很矮的手機：排緊一點，返回與下一步並排 */
-@media (max-height: 340px) {
+@container (max-height: 340px) {
   .screen:is([data-screen='characters'], [data-screen='weapons']) { gap: 0.35em 1em; }
   .leave { grid-template-columns: 1fr 1fr; }
   .leave .sign { padding-inline: 0.3em; }
@@ -202,19 +214,19 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .cutin::before { top: 0; --from: -100%; }
 .cutin::after { bottom: 0; --from: 100%; }
 @keyframes bar { from { transform: translateY(var(--from)); } }
-.shout { position: absolute; left: 0; right: 0; bottom: 15%; padding-left: max(4vw, env(safe-area-inset-left)); transform: rotate(-3deg); transform-origin: left bottom; visibility: hidden; }
-.shout p { font-size: min(13vh, calc(88vw / var(--letters))); line-height: 1.1; white-space: nowrap; color: var(--tint); -webkit-text-stroke: 0.2em #fff; paint-order: stroke fill; filter: drop-shadow(0.06em 0.07em 0 #1a0b4a); }
+.shout { position: absolute; left: 0; right: 0; bottom: 15%; padding-left: max(4cqw, var(--safe-left)); transform: rotate(-3deg); transform-origin: left bottom; visibility: hidden; }
+.shout p { font-size: min(13cqh, calc(88cqw / var(--letters))); line-height: 1.1; white-space: nowrap; color: var(--tint); -webkit-text-stroke: 0.2em #fff; paint-order: stroke fill; filter: drop-shadow(0.06em 0.07em 0 #1a0b4a); }
 .shout small { display: inline-block; padding: 0.05em 0.8em; font-size: 1.15em; color: #fff; background: #1a0b4a; }
 .named .shout { visibility: visible; animation: shout 0.2s cubic-bezier(0.2, 1.6, 0.5, 1) both; }
 @keyframes shout { from { opacity: 0; transform: rotate(-3deg) translateX(12%) scale(1.5); } }
 .shout p span { display: block; }
 .shout .comma::after { content: '、'; display: inline-block; translate: -0.28em 0.26em; } /* 字型的頓號在正中間，移到日文的左下 */
-.cutin[data-who='ayumu'] .shout p { font-size: min(11.5vh, 7vw); line-height: 1.05; }
-.cutin[data-who='ayumu'] .shout { left: auto; right: max(4vw, env(safe-area-inset-right)); padding: 0; } /* 左下是她的手 */
+.cutin[data-who='ayumu'] .shout p { font-size: min(11.5cqh, 7cqw); line-height: 1.05; }
+.cutin[data-who='ayumu'] .shout { left: auto; right: max(4cqw, var(--safe-right)); padding: 0; } /* 左下是她的手 */
 /* 火浪、水浪與名字在下面，不碰到嘴巴 */
 .cutin:is([data-who='setsuna'], [data-who='shizuku']) .shout { bottom: 13%; }
-.cutin:is([data-who='setsuna'], [data-who='shizuku']) .shout p { font-size: min(9.5vh, calc(88vw / var(--letters))); }
-.cutin .skip { position: absolute; z-index: 1; right: max(3vw, env(safe-area-inset-right)); bottom: 3.5%; font-style: normal; font-size: 0.85em; color: rgb(255 255 255 / 0.7); }
+.cutin:is([data-who='setsuna'], [data-who='shizuku']) .shout p { font-size: min(9.5cqh, calc(88cqw / var(--letters))); }
+.cutin .skip { position: absolute; z-index: 1; right: max(3cqw, var(--safe-right)); bottom: 3.5%; font-style: normal; font-size: 0.85em; color: rgb(255 255 255 / 0.7); }
 [data-cutin='grey'] canvas { filter: grayscale(1); }
 [data-cutin] :is(.status, .goal, .stick, .gauge, .hud .small) { visibility: hidden; }
 [data-cutin] .super { opacity: 0.25; animation: none; }
@@ -259,18 +271,18 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .tutorial .foot .check { color: #fff; white-space: nowrap; }
 .tutorial .foot .sign { min-height: 2.3em; white-space: nowrap; }
 /* 接近方形或直向的視窗：上面放不下，移到血條下面、武器輪廓左邊 */
-@media (max-aspect-ratio: 5/4) {
+@container (max-aspect-ratio: 5/4) {
   .tutorial .card { left: var(--edge-x); top: calc(var(--edge-y) + 5.2em); translate: none; width: min(24em, 100% - 2 * var(--edge-x) - 9em); }
 }
 /* 大招的說明最長：步數移到按鈕旁邊，字稍小 */
 .tutorial[data-step='effect'] .card small { position: absolute; right: 0.9em; bottom: 1.3em; }
 .tutorial[data-step='effect'] .card p { font-size: 0.94em; }
 /* 大招的說明最長，4:3 左右的畫面上方太窄，放到底部按鈕的上面 */
-@media (min-aspect-ratio: 5/4) and (max-aspect-ratio: 3/2) {
+@container (min-aspect-ratio: 5/4) and (max-aspect-ratio: 3/2) {
   .tutorial[data-step='effect'] .card { left: 50%; top: auto; bottom: calc(var(--edge-y) + 4.95em); translate: -50%; width: 24em; }
 }
 /* 窄的手機：放在左搖桿與 ★ 之間 */
-@media (max-width: 660px) {
-  [data-mode='touch'] .tutorial .foot { left: calc((env(safe-area-inset-left) + 56px * 2.7 + 100vw - env(safe-area-inset-right) - 56px * 3.1 - 56px - 9px) / 2); }
+@container (max-width: 660px) {
+  [data-mode='touch'] .tutorial .foot { left: calc((var(--safe-left) + 56px * 2.7 + 100cqw - var(--safe-right) - 56px * 3.1 - 56px - 9px) / 2); }
 }
 [data-teaching] .goal { visibility: hidden; }

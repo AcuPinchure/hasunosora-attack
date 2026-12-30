@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSave } from '../src/save.js';
 
-const DEFAULTS = { version: 1, cleared: [], best: 0, language: null, volume: 0.7, music: 0.8, shake: 'normal', resolution: 'high', shadow: 'on', weapon: 'pistol', character: 'ayumu', impact: 'on', tutorial: 'on' };
+const DEFAULTS = { version: 1, cleared: [], best: 0, language: null, volume: 0.7, music: 0.8, shake: 'normal', resolution: 'high', shadow: 'on', weapon: 'pistol', character: 'ayumu', impact: 'on', tutorial: 'on', turn: 'off' };
 function memory(text = null) {
   return { text, getItem: () => text, setItem(key, value) { this.key = key; text = this.text = value; } };
 }
@@ -66,4 +66,11 @@ test('教學預設開啟，關掉會記住；不認得的回到預設', () => {
   createSave(storage).update({ tutorial: 'off' });
   assert.equal(createSave(storage).data.tutorial, 'off');
   assert.equal(createSave(memory(JSON.stringify({ tutorial: false }))).data.tutorial, 'on');
+});
+
+test('記住把畫面轉 90 度；不認得的回到不轉', () => {
+  const storage = memory();
+  createSave(storage).update({ turn: 'on' });
+  assert.equal(createSave(storage).data.turn, 'on');
+  assert.equal(createSave(memory(JSON.stringify({ turn: 90 }))).data.turn, 'off');
 });

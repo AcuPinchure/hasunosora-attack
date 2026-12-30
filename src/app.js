@@ -27,6 +27,7 @@ import { createTutorial } from './tutorial.js';
 import { createHud } from './ui/hud.js';
 import { createI18n, pickLanguage } from './ui/i18n.js';
 import { createScreens } from './ui/screens.js';
+import { createTurn, rectOf } from './turn.js';
 import { createTouchView } from './ui/touch-view.js';
 import { createTutorialView } from './ui/tutorial-view.js';
 
@@ -156,7 +157,12 @@ export function createApp({ canvas, ui, tools = false }) {
   darken(0);
   const fullscreen = createFullscreen();
   let picture = '';
-  const screens = createScreens(ui, { i18n, save, send: press, onSetting: applySetting, fullscreen, thumbnail: () => picture });
+  const turn = createTurn({ wanted: save.data.turn === 'on', onPortrait: () => flow.send('pause') });
+  function onTurn() {
+    save.update({ turn: 'on' }); // 下次直向開啟時直接轉好
+    turn.use();
+  }
+  const screens = createScreens(ui, { i18n, save, send: press, onSetting: applySetting, fullscreen, thumbnail: () => picture, onTurn });
   ui.append(shade);
 
   let stage;
@@ -491,11 +497,11 @@ export function createApp({ canvas, ui, tools = false }) {
   // 要教的東西在畫面上的位置
   const PAD = 5;
   const around = (selector, round = 10) => () => {
-    const { left, top, width, height } = document.querySelector(selector).getBoundingClientRect();
+    const { left, top, width, height } = rectOf(document.querySelector(selector));
     return { x: left - PAD, y: top - PAD, width: width + 2 * PAD, height: height + 2 * PAD, round };
   };
   const stick = (side) => () => {
-    const { left, top } = document.querySelector(`.stick[data-side=${side}]`).getBoundingClientRect();
+    const { left, top } = rectOf(document.querySelector(`.stick[data-side=${side}]`));
     const r = TOUCH.radius + PAD;
     return { x: left - r, y: top - r, width: 2 * r, height: 2 * r, round: r };
   };
@@ -666,7 +672,6 @@ export function createApp({ canvas, ui, tools = false }) {
     document.documentElement.dataset.mode = input.mode;
     touchView.setVisible(flow.screen === 'playing' && input.mode === 'touch');
   };
-  const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
   const pause = () => flow.send('pause');
 
   const MUSIC = { title: 'menu', levels: 'menu', credits: 'menu', characters: 'select', weapons: 'select' }; // 其他畫面沒有音樂
@@ -703,7 +708,7 @@ export function createApp({ canvas, ui, tools = false }) {
     showTutorial();
     showMode();
     screens.show(screen, screen === 'downed' ? result : payload);
-    if (screen === 'playing' && portrait.matches) pause();
+    if (screen === 'playing' && turn.covered) pause();
   });
   input.onMode(showMode);
   input.onPause(pause);
@@ -731,7 +736,6 @@ export function createApp({ canvas, ui, tools = false }) {
     pause();
   });
   canvas.addEventListener('webglcontextrestored', () => setLost(false));
-  portrait.addEventListener('change', () => portrait.matches && pause());
   addEventListener('keydown', (event) => {
     if (event.code !== 'Escape' || event.repeat || picked) return;
     const action = escapeAction(flow.screen);

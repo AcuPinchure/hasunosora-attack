@@ -2,6 +2,7 @@
 import { CHARACTER_IDS, COLORS, WEAPON_IDS } from '../config.js';
 import { RESOLUTIONS } from '../save.js';
 import { statsOf } from '../sim/stats.js';
+import { rectOf, screenWidth } from '../turn.js';
 import { createGuard, onPress } from './press.js';
 import { LANGUAGES } from './strings.js';
 
@@ -16,8 +17,8 @@ const SUDDEN = { cleared: 500, downed: 500 };
 
 const KEYS = ['language', 'shake', 'resolution', 'shadow', 'impact', 'tutorial', 'character', 'weapon']; // 按下就套用的設定
 
-// onSetting(key, value)：KEYS、volume、music、fullscreen。thumbnail() 為試煉的縮圖網址
-export function createScreens(root, { i18n, save, send, onSetting, fullscreen, thumbnail }) {
+// onSetting(key, value)：KEYS、volume、music、fullscreen。thumbnail() 為試煉的縮圖網址，onTurn() 為直向時要求轉畫面
+export function createScreens(root, { i18n, save, send, onSetting, fullscreen, thumbnail, onTurn }) {
   const { t } = i18n;
   const element = document.createElement('div');
   element.className = 'screen';
@@ -97,11 +98,12 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
     element.dataset.screen = screen;
     element.innerHTML = SCREENS[screen]();
     parts().forEach((part, i) => part && (part.scrollTop = tops[i] ?? 0));
-    rotate.innerHTML = `<p>${t('rotate')}</p>`;
+    rotate.innerHTML = `<p>${t('rotate')}</p><small>${t('locked')}</small><button type="button" class="sign primary">${t('turn')}</button>`;
     document.title = t('title');
     document.documentElement.lang = i18n.language;
   }
 
+  onPress(rotate, onTurn);
   onPress(element, ({ dataset }) => {
     if (!guard.accepts()) return;
     if (dataset.action) return send(dataset.action);
@@ -142,8 +144,10 @@ export function createScreens(root, { i18n, save, send, onSetting, fullscreen, t
     },
     // 選角色與選武器時中間的空位，left、right 是佔畫面寬度的比例
     room() {
-      const box = element.querySelector('.space')?.getBoundingClientRect();
-      return box ? { left: box.left / innerWidth, right: box.right / innerWidth } : { left: 0, right: 1 };
+      const space = element.querySelector('.space');
+      if (!space) return { left: 0, right: 1 };
+      const { left, width } = rectOf(space);
+      return { left: left / screenWidth(), right: (left + width) / screenWidth() };
     },
     // 選定的動畫演完之前，整頁都不能按
     lock(on) {
