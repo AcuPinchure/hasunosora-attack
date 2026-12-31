@@ -6,11 +6,12 @@ import { faceAt as aiFace, handsAt, heartAt, smallAt, tipAt } from '../src/rende
 import { faceAt, pluckBun, slotOf } from '../src/render/cutin-ayumu.js';
 import { GAZE } from '../src/render/cutin-gaze.js';
 import { faceAt as kasumiFace, propAt } from '../src/render/cutin-kasumi.js';
+import { FACE, gearAt, smokeAt } from '../src/render/cutin-rina.js';
 import { faceAt as setsunaFace } from '../src/render/cutin-setsuna.js';
 import { faceAt as shizukuFace, waveAt, yawAt } from '../src/render/cutin-shizuku.js';
 import { load } from './real-mesh.mjs';
 
-test('步夢、雪菜、愛、霞與雫的動畫 2.5–3 秒，各段依分鏡的順序；其他人維持原本的長度', () => {
+test('步夢、雪菜、愛、霞、雫與璃奈的動畫 2.5–3 秒，各段依分鏡的順序；其他人維持原本的長度', () => {
   const { shut, open, row, pose, seconds } = timingOf('ayumu');
   assert.ok(seconds >= 2.5 && seconds <= 3, `${seconds}`);
   const order = [0, shut, open, row, pose, seconds];
@@ -25,7 +26,9 @@ test('步夢、雪菜、愛、霞與雫的動畫 2.5–3 秒，各段依分鏡�
   assert.deepEqual([sweet.raise, sweet.open, sweet.pop, sweet.grow, sweet.lift, sweet.pose, sweet.seconds], [0.45, 0.85, 1.2, 1.55, 2, 2.3, 3]); // 使用者確認過的分鏡
   const love = timingOf('ai');
   assert.deepEqual([love.open, love.half, love.done, love.love, love.send, love.pose, love.gone, love.seconds], [0.3, 1, 1.35, 1.7, 1.82, 2.3, 2.45, 3]); // 使用者確認過的分鏡
-  for (const { id } of NIJI) if (!['ayumu', 'setsuna', 'ai', 'kasumi', 'shizuku'].includes(id)) assert.equal(timingOf(id).seconds, CUTIN.seconds, id);
+  const robot = timingOf('rina');
+  assert.deepEqual([robot.open, robot.raise, robot.chest, robot.skirt, robot.sleeves, robot.legs, robot.guns, robot.angry, robot.aim, robot.spin, robot.pose, robot.seconds], [0.35, 0.88, 1.02, 1.13, 1.24, 1.35, 1.52, 1.72, 2.02, 2.2, 2.3, 3]); // 使用者確認過的分鏡
+  for (const { id } of NIJI) if (!['ayumu', 'setsuna', 'ai', 'kasumi', 'shizuku', 'rina'].includes(id)) assert.equal(timingOf(id).seconds, CUTIN.seconds, id);
 });
 
 test('步夢的表情：平靜 → 閉眼吸氣 → 自信的微笑，嘴巴閉著，維持到最後', () => {
@@ -104,11 +107,11 @@ async function playThrough(id, [width, height], each) {
 }
 
 test('有分鏡的動畫裡沒有圓圈與三角形，只有角色自己的圖案', { skip: !load && '沒有角色檔' }, async () => {
-  for (const id of ['ayumu', 'setsuna', 'ai', 'kasumi', 'shizuku']) {
+  for (const id of ['ayumu', 'setsuna', 'ai', 'kasumi', 'shizuku', 'rina']) {
     let seen = 0;
     await playThrough(id, [1280, 720], (cutin) => cutin.scene.traverse((node) => {
       if (!node.visible || !node.isMesh) return;
-      assert.notEqual(node.geometry.type, 'RingGeometry');
+      if (node.name !== '槍管的殘影') assert.notEqual(node.geometry.type, 'RingGeometry');
       if (node.isInstancedMesh) {
         assert.notEqual(node.geometry.attributes.position.count, 6, '三角形');
         seen++;
@@ -350,6 +353,45 @@ test('愛：畫的時候食指指尖一直在線的末端；比愛心時雙手�
         if (last[side]) assert.ok(at.distanceTo(last[side]) < 0.05, `${side} ${time.toFixed(2)}：${at.distanceTo(last[side]).toFixed(3)}`);
         last[side] = at;
       }
+    });
+  }
+});
+
+test('璃奈：板子、胸、裙、手臂、腿、機槍依序裝上，不會倒退；機槍裝好才換成生氣的臉', () => {
+  const { open, chest, skirt, sleeves, legs, guns, angry, seconds } = timingOf('rina');
+  assert.deepEqual([gearAt(open).mask, gearAt(0.9).step, gearAt(legs).gun], [0, 0, null]);
+  [chest, skirt, sleeves, legs].forEach((at, i) => assert.ok(Math.abs(gearAt(at).step - i - 1) < 1e-9, `${at}`));
+  for (let t = 0; t < seconds; t += 0.01) assert.ok(gearAt(t + 0.01).step >= gearAt(t).step, `${t}`);
+  assert.deepEqual(gearAt(guns).gun, { fold: 0, size: 1 });
+  assert.ok(gearAt(1.43).gun.fold > 1.2 && gearAt(1.43).gun.fold < 2.2);
+  assert.deepEqual([gearAt(angry - 0.01).face, gearAt(angry + 0.02).face, gearAt(angry + 0.06).face, gearAt(seconds).face], ['smile', 'blank', 'angry', 'angry']);
+  assert.ok(smokeAt(0.45).length > 0 && smokeAt(chest).length > 0 && smokeAt(0.8).length === 0 && smokeAt(1.4).length === 0);
+});
+
+test('璃奈：手的動作連續；全身入鏡時頭和腳都在黑邊以內；最後兩把機槍都正對鏡頭', { skip: !load && '沒有角色檔' }, async () => {
+  const { raise, legs, angry, aim, pose } = timingOf('rina');
+  for (const size of [[1280, 720], [844, 390], [1024, 768]]) {
+    const last = {};
+    await playThrough('rina', size, ({ time, camera, scene }) => {
+      const where = (name) => scene.getObjectByName(name).getWorldPosition(camera.position.clone());
+      assert.ok(Math.abs(camera.position.y - FACE) < 0.02); // 鏡頭和臉的中心同高
+      for (const side of ['右', '左']) {
+        assert.ok(Math.abs(scene.getObjectByName(`${side}腕`).scale.x - 1) < 1e-9);
+        const at = where(`${side}手首`);
+        if (last[side]) assert.ok(at.distanceTo(last[side]) < 0.06, `${side} ${time.toFixed(2)}：${at.distanceTo(last[side]).toFixed(3)}`);
+        last[side] = at;
+        if (time > raise + 0.02 && time < angry) assert.ok(Math.abs(at.y - where(`${side}腕`).y) < 0.03, `${time.toFixed(2)}`); // 平舉
+        if (time > aim + 0.02) {
+          const barrel = at.clone().sub(where(`${side}ひじ`)).normalize();
+          assert.ok(barrel.dot(camera.position.clone().sub(at).normalize()) > 0.99, `${side} ${time.toFixed(2)}`);
+        }
+      }
+      if (time > legs && time < angry) {
+        const foot = where('右足首').setY(0).project(camera).y;
+        const top = where('頭').setY(1.48).project(camera).y;
+        assert.ok(foot > -0.77 && top < 0.77, `${size} ${time.toFixed(2)}：${foot.toFixed(2)} ${top.toFixed(2)}`);
+      }
+      if (time > pose) for (const side of ['右', '左']) assert.ok(Math.abs(where(`${side}手首`).project(camera).y) < 0.77);
     });
   }
 });

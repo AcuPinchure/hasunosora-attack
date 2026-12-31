@@ -2,10 +2,10 @@
 import { createKit } from './kit.js';
 import { EFFECTS } from './effects.js';
 
-// mesh 為角色的模型，果林的分身使用
-export function createPowerEffects({ scene, camera, id, color, mesh }) {
+// hero 為場上的角色：璃奈換裝、果林的分身使用
+export function createPowerEffects({ scene, camera, id, color, hero }) {
   const kit = createKit(scene, camera, color);
-  const effect = EFFECTS[id](kit, { camera, mesh });
+  const effect = EFFECTS[id](kit, { camera, hero });
   const idle = () => !kit.alive() && !effect.alive?.();
   kit.group.visible = false;
 
@@ -31,6 +31,7 @@ export function createPowerEffects({ scene, camera, id, color, mesh }) {
     warm(render) {
       const seen = [];
       kit.group.visible = true;
+      effect.warm?.();
       kit.group.traverse((object) => {
         seen.push([object, object.visible, object.count]);
         object.visible = true;
@@ -42,6 +43,7 @@ export function createPowerEffects({ scene, camera, id, color, mesh }) {
         if (count !== undefined) object.count = count;
       }
       kit.group.visible = false;
+      effect.reset?.();
     },
     reset() {
       kit.reset();

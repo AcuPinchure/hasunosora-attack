@@ -9,7 +9,7 @@ import { createI18n } from '../ui/i18n.js';
 
 const FRAME = 1 / 60;
 const NAMES = { ayumu: '步夢', setsuna: '雪菜', ai: '愛', kasumi: '霞', shizuku: '雫', rina: '璃奈', kanata: '彼方', emma: '艾瑪', karin: '果林', shioriko: '栞子', mia: '米雅', lanzhu: '嵐珠' };
-const BEATS = { shut: '閉眼', raise: '舉手', pop: '冒出糖球', grow: '變大', lift: '舉過肩膀', reach: '伸手', open: '轉成彩色', back: '背對鏡頭', spread: '張開雙手', row: '髮髻散開', half: '畫到右半邊', done: '畫完', love: '比愛心', send: '往前推', gone: '飛出畫面', push: '右揮', sweep: '轉圈＋火浪', pose: '招式名' };
+const BEATS = { shut: '閉眼', raise: '舉手', pop: '冒出糖球', grow: '變大', lift: '舉過肩膀', reach: '伸手', open: '轉成彩色', back: '背對鏡頭', spread: '張開雙手', row: '髮髻散開', half: '畫到右半邊', done: '畫完', love: '比愛心', send: '往前推', gone: '飛出畫面', chest: '胸甲', skirt: '裙甲', sleeves: '手臂', legs: '腿', guns: '機槍', angry: '生氣臉', aim: '槍口朝前', spin: '轉動', push: '右揮', sweep: '轉圈＋火浪', pose: '招式名' };
 const SHAPES = { fill: '填滿視窗', '16/9': '電腦 16:9', '19.5/9': '手機 19.5:9', '4/3': 'iPad 4:3' };
 const SPEEDS = [0.1, 0.25, 0.5, 1];
 

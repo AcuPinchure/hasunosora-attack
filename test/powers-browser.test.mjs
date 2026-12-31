@@ -82,3 +82,35 @@ describe('大招期間一直攻擊，直到換回原本的武器，遊戲不會�
       assert.deepEqual(errors, []);
     });
 });
+
+test('璃奈：一發動就穿著機器人裝，結束時脫下；中途重新開始也會脫下', { skip }, async (t) => {
+  const { page, errors } = await play(t, { character: 'rina' });
+  const seen = await page.evaluate(() => {
+    const { stage, step, game, cutin, power } = window.__app;
+    stage.renderer.setAnimationLoop(null);
+    const still = { move: { x: 1, z: 0 }, aim: 0, presses: 0, auto: true };
+    const worn = () => {
+      let on = false;
+      stage.scene.traverseVisible((node) => (on ||= node.name === '璃奈板的臉'));
+      return on;
+    };
+    const start = () => {
+      game.charge = 1000;
+      step(1 / 60, { ...still, power: true });
+      cutin.stop();
+      step(1 / 60, still);
+      return worn();
+    };
+    const seen = [worn(), start()];
+    for (let i = 0; i < 60 * 10 && game.power; i++) {
+      game.player.hp = 100;
+      if (i === 120) seen.push(worn());
+      step(1 / 60, still);
+    }
+    seen.push(worn(), start());
+    power.reset();
+    return [...seen, worn()];
+  });
+  assert.deepEqual(seen, [false, true, true, false, true, false]);
+  assert.deepEqual(errors, []);
+});

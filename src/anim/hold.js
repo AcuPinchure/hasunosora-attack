@@ -11,7 +11,7 @@ export const CARRY = {
   rifle: { scale: 0.88, tilt: 0 },
   saber: { scale: 1, tilt: 0.7 },
   bat: { scale: 1, tilt: 0.7 },
-  minigun: { scale: 1, tilt: 0 },
+  minigun: { scale: 1, tilt: 0, low: 0.5 }, // low：往下移多少（骨頭的單位），槍管的軸心才會和前臂同一直線
 };
 
 export const DUAL = new Set(['pistol', 'minigun']); // 兩手各拿一把

@@ -34,12 +34,12 @@ const SIDES = { L: '左', R: '右' };
 function attach(mesh, side, id, color, big = 1) {
   const wrist = mesh.bones.get(`${side}手首`);
   const weapon = createWeaponModel(id, color);
-  const { scale, tilt } = CARRY[id];
+  const { scale, tilt, low = 0 } = CARRY[id];
   const barrel = wrist.position.clone().normalize(); // 相對於手肘，原始姿勢的骨頭都沒有旋轉
   const up = new THREE.Vector3(0, 0, 1).addScaledVector(barrel, -barrel.z).normalize();
   const across = new THREE.Vector3().crossVectors(up, barrel);
   weapon.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across, up, barrel)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-tilt, 0, 0)));
-  weapon.group.position.copy(barrel).multiplyScalar(PALM);
+  weapon.group.position.copy(barrel).multiplyScalar(PALM).addScaledVector(up, -low);
   // 放大的武器另外加粗，看起來才有份量
   weapon.group.scale.set(big > 1 ? FAT : 1, big > 1 ? FAT : 1, 1).multiplyScalar((scale * big) / mesh.group.scale.x);
   weapon.group.name = 'weapon';

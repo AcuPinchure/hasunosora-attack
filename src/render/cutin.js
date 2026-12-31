@@ -8,11 +8,12 @@ import { clamp01, lerp } from '../math.js';
 import * as ai from './cutin-ai.js';
 import * as ayumu from './cutin-ayumu.js';
 import * as kasumi from './cutin-kasumi.js';
+import * as rina from './cutin-rina.js';
 import * as setsuna from './cutin-setsuna.js';
 import * as shizuku from './cutin-shizuku.js';
 import { createWeaponModel } from './weapons.js';
 import { createKit } from './powers/kit.js';
-import { board, fan, goat, wings } from './powers/props.js';
+import { fan, goat, wings } from './powers/props.js';
 import { MOTIFS, SHAPES } from './powers/shapes.js';
 
 export const CUTIN = { open: 0.62, pose: 0.98, seconds: 2.25, skip: 0.5 }; // 睜眼、換到全身、結束、多久之後可以跳過
@@ -20,13 +21,14 @@ export const CUTIN = { open: 0.62, pose: 0.98, seconds: 2.25, skip: 0.5 }; // �
 const SCRIPTS = {
   ayumu: { timing: ayumu.TIMING, create: ayumu.createAyumu }, setsuna: { timing: setsuna.TIMING, create: setsuna.createSetsuna },
   ai: { timing: ai.TIMING, create: ai.createAi }, kasumi: { timing: kasumi.TIMING, create: kasumi.createKasumi }, shizuku: { timing: shizuku.TIMING, create: shizuku.createShizuku },
+  rina: { timing: rina.TIMING, create: rina.createRina },
 };
 export const timingOf = (id) => ({ ...CUTIN, ...SCRIPTS[id]?.timing });
 const UP = new THREE.Vector3(0, 1, 0);
 
 // 每位的姿勢停在施放動作的第幾秒，身體轉的角度（弧度），以及道具
 const SHOTS = {
-  rina: { at: 0.27, yaw: 0.15 }, kanata: { at: 0.3, yaw: -0.2 }, emma: { at: 0.6, yaw: 0.2 },
+  kanata: { at: 0.3, yaw: -0.2 }, emma: { at: 0.6, yaw: 0.2 },
   karin: { at: 0.55, yaw: 0.4 }, shioriko: { at: 2.37, yaw: -0.3 }, mia: { at: 0.44, yaw: -0.45 }, lanzhu: { at: 0.4, yaw: 0.2 },
 };
 
@@ -93,7 +95,7 @@ export function createCutin(renderer, mesh, { id, color }) {
   const motifs = kit.swarm(SHAPES[MOTIFS[id]](), 60, { order: -1 });
   const front = kit.swarm(SHAPES[MOTIFS[id]](), 16, { order: 6, depth: false });
   const NEON = ['#ff3da8', '#7a5cff', '#3fc6ff', '#ffffff'];
-  const motifColor = { rina: '#ff9fd2', mia: '#ffffff', kanata: '#ffd3f3', karin: '#c3ccff', lanzhu: '#ffc9cf' }[id] ?? color;
+  const motifColor = { mia: '#ffffff', kanata: '#ffd3f3', karin: '#c3ccff', lanzhu: '#ffc9cf' }[id] ?? color;
 
   // ---- 各自的道具 ----
   const held = HELD[id]?.();
@@ -103,19 +105,6 @@ export function createCutin(renderer, mesh, { id, color }) {
   const grip = new THREE.Quaternion();
   // 各自的演出：t 為動畫的秒數，pose 為姿勢進行了多少（0..1）
   const EXTRA = {
-    rina() {
-      const sign = kit.add(board(), 5);
-      return (t) => {
-        const lift = ease(0, 0.2, t);
-        sign.userData.set(t < CUTIN.open ? 'blank' : 'smile');
-        const pop = 1 + 0.25 * Math.max(0, 1 - Math.abs(t - CUTIN.open - 0.06) / 0.1);
-        // 特寫時擋住嘴，之後舉在胸前
-        const low = ease(CUTIN.pose - 0.1, CUTIN.pose + 0.15, t);
-        sign.position.copy(head()).addScaledVector(forward(), 0.42).add(new THREE.Vector3(0, lerp(0.0, -0.32, low) - 0.4 * (1 - lift), 0));
-        sign.rotation.y = hero.group.rotation.y;
-        sign.scale.setScalar(pop * lerp(0.62, 0.85, low));
-      };
-    },
     emma() {
       const pet = kit.add(goat(), 0);
       pet.position.set(0.95, -0.15, -1.1);

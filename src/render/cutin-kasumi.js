@@ -67,7 +67,7 @@ const DEEP = 0.02; // 棒子在指節後面多少，手指才包得住
 const APART = 0.075; // 兩個拳頭的距離
 
 // 卡通煙霧：外面一圈淺紫的邊
-function puff() {
+export function puff() {
   const lumps = [[0, 0, 0.62], ...[0, 1, 2, 3, 4, 5].map((i) => [Math.cos(i * 1.047) * 0.58, Math.sin(i * 1.047) * 0.5, i % 2 ? 0.38 : 0.45])];
   const layer = (wide, z, color) => lumps.map(([x, y, r]) => [new THREE.CircleGeometry(r + wide, 24).translate(x, y, z), color]);
   return merged([...layer(0.07, 0, '#a78bd0'), ...layer(0, 0.01, '#ffffff')]);

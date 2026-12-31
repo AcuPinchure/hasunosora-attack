@@ -278,7 +278,7 @@ export function createApp({ canvas, ui, tools = false }) {
   function rehearse() {
     if (power) return;
     const color = COLORS[character];
-    power = createPowerEffects({ scene: stage.scene, camera: stage.camera, id: character, color, mesh: models.get(character) });
+    power = createPowerEffects({ scene: stage.scene, camera: stage.camera, id: character, color, hero });
     power.warm(() => stage.render());
     cutin = createCutin(stage.renderer, models.get(character), { id: character, color });
     cutin.warm();

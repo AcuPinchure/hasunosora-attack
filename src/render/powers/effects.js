@@ -1,4 +1,4 @@
-// 12 招的特效。每一招是 (kit, { camera, mesh }) → { update(dt, now), on(event, now) }：
+// 12 招的特效。每一招是 (kit, { camera, hero }) → { update(dt, now), on(event, now) }：
 //   now 為 { view, hero, player, zombies }；view 是規則中的大招（power.js），結束後為 null，特效自己淡出。
 import * as THREE from 'three';
 import { ARENA, BUBBLE, POWERS } from '../../config.js';
@@ -8,6 +8,7 @@ import { createWeaponModel } from '../weapons.js';
 import { FAT, createHero } from '../../anim/hero.js';
 import { CARRY } from '../../anim/hold.js';
 import { ARC, createShocks, diskGeometry, wallGeometry } from './kit.js';
+import { createSuit } from '../rina-suit.js';
 import { bun, fan, goat, hammer, heart, wings } from './props.js';
 import { SHAPES } from './shapes.js';
 
@@ -325,47 +326,36 @@ export const EFFECTS = {
     };
   },
 
-  // 變身成機器人：耳朵裝上天線，腳下是數位方格
-  rina(kit) {
+  // 變身成機器人：一發動就換上機器人裝與璃奈板，腳下是數位方格
+  rina(kit, { hero }) {
     const REACH = 1.5;
     const grid = kit.add(new THREE.Mesh(diskGeometry(), kit.shader(`
       vec2 p = vAt.xz * ${REACH.toFixed(1)}; float r = length(p); vec2 cell = floor(p / 0.25); vec2 f = abs(fract(p / 0.25) - 0.5);
       float line = smoothstep(0.4, 0.48, max(f.x, f.y)); float lit = step(0.82, hash(cell + floor(time * 3.0)));
       vec3 neon = mix(vec3(1.0, 0.25, 0.62), vec3(0.2, 0.75, 1.0), 0.5 + 0.5 * sin(r * 3.0 - time * 3.0));
       c = vec4(mix(vec3(0.05, 0.03, 0.2), neon, clamp(line * 0.8 + lit * 0.6, 0.0, 1.0)), smoothstep(${REACH.toFixed(1)}, ${(REACH * 0.55).toFixed(2)}, r) * 0.7 * show);`)), 2);
-    const metal = new THREE.MeshToonMaterial({ color: '#f4f2f8' });
-    const neon = kit.glow({ color: '#ff5fb4', depthWrite: true });
-    const ears = [1, -1].map((side) => {
-      const ear = kit.add(new THREE.Group(), 0);
-      ear.add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 20).rotateZ(Math.PI / 2), metal));
-      ear.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.09, 20).rotateZ(Math.PI / 2), neon));
-      ear.add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.26, 8).translate(side * 0.02, 0.2, 0), metal));
-      ear.add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8).translate(side * 0.02, 0.34, 0), neon));
-      return ear;
-    });
+    const suit = createSuit(hero.mesh, { whole: true });
+    let worn = false;
+    const wear = (on) => {
+      if (on !== worn) suit.show(on);
+      worn = on;
+    };
     const pixels = kit.swarm(SHAPES.pixel(), 90);
     const shocks = createShocks(kit, 2);
-    const [show, up] = [kit.level(0.15, 0.4), kit.level(0.2, 0.15)];
+    const show = kit.level(0.15, 0.4);
     const rise = every(22);
     const tint = () => (Math.random() < 0.5 ? '#ff5fb4' : '#58d3ff');
     return {
-      update(dt, { view, player, hero }) {
+      update(dt, { view, player }) {
         shocks.update(dt);
+        if (worn && !view) pixels.burst(V(player.x, 0.7, player.z), 30, { out: 3.5, up: 3, drag: 2.5, size: 0.06, life: 0.6, color: '#58d3ff', turn: 0 }); // 卸下
+        wear(Boolean(view));
         const on = Boolean(view && view.left !== null);
         const level = show.to(on, dt);
         grid.visible = level > 0;
         grid.material.uniforms.show.value = level;
         grid.position.set(player.x, 0.04, player.z);
         grid.scale.setScalar(REACH);
-        const size = Math.max(0.001, ease(0, 1, up.to(Boolean(view), dt)));
-        for (const part of ears) part.visible = size > 0.01;
-        const head = hero.bone('頭');
-        const heading = hero.facing();
-        ears.forEach((ear, i) => {
-          ear.position.copy(head).add(ahead(heading, 0, i ? -0.37 : 0.37)).add(V(0, 0.24, 0));
-          ear.rotation.y = heading;
-          ear.scale.setScalar(size);
-        });
         if (on) rise(dt, () => pixels.add({ at: V(player.x + rand(-0.6, 0.6), 0.1, player.z + rand(-0.6, 0.6)), speed: V(0, rand(0.7, 1.4), 0), size: rand(0.025, 0.055), life: 0.8, color: tint(), turn: 0 }));
       },
       on({ type, x, z }) {
@@ -375,8 +365,13 @@ export const EFFECTS = {
         }
         if (type === 'hit') for (let i = 0; i < 2; i++) pixels.add({ at: V(x, 0.8, z), speed: V(rand(-2, 2), rand(1, 3), rand(-2, 2)), size: 0.05, life: 0.3, color: tint(), turn: 0 });
       },
-      alive: () => shocks.alive(),
-      reset: () => shocks.reset(),
+      alive: () => worn || shocks.alive(),
+      warm: () => wear(true),
+      reset() {
+        shocks.reset();
+        wear(false);
+      },
+      dispose: () => suit.dispose(),
     };
   },
 
@@ -510,7 +505,7 @@ export const EFFECTS = {
   },
 
   // 擺著姿勢的分身站在聚光燈下，最後變亮、炸開
-  karin(kit, { mesh }) {
+  karin(kit, { hero: { mesh } }) {
     const spec = POWERS.karin;
     const twin = createHero(mesh.clone(), { color: kit.color });
     const skin = twin.mesh;
