@@ -91,7 +91,7 @@ test('璃奈：一發動就穿著機器人裝，結束時脫下；中途重新�
     const still = { move: { x: 1, z: 0 }, aim: 0, presses: 0, auto: true };
     const worn = () => {
       let on = false;
-      stage.scene.traverseVisible((node) => (on ||= node.name === '璃奈板的臉'));
+      stage.scene.traverse((node) => (on ||= node.name === '璃奈板的臉' && node.visible)); // 只看裝甲本身：被打中時整個角色會閃爍
       return on;
     };
     const start = () => {

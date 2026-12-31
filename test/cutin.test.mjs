@@ -27,7 +27,7 @@ test('步夢、雪菜、愛、霞、雫與璃奈的動畫 2.5–3 秒，各段�
   const love = timingOf('ai');
   assert.deepEqual([love.open, love.half, love.done, love.love, love.send, love.pose, love.gone, love.seconds], [0.3, 1, 1.35, 1.7, 1.82, 2.3, 2.45, 3]); // 使用者確認過的分鏡
   const robot = timingOf('rina');
-  assert.deepEqual([robot.open, robot.raise, robot.chest, robot.skirt, robot.sleeves, robot.legs, robot.guns, robot.angry, robot.aim, robot.spin, robot.pose, robot.seconds], [0.35, 0.88, 1.02, 1.13, 1.24, 1.35, 1.52, 1.72, 2.02, 2.2, 2.3, 3]); // 使用者確認過的分鏡
+  assert.deepEqual([robot.open, robot.raise, robot.chest, robot.skirt, robot.sleeves, robot.legs, robot.guns, robot.angry, robot.aim, robot.spin, robot.pose, robot.seconds], [0.38, 0.32, 0.56, 0.82, 1.08, 1.34, 1.7, 1.84, 2.1, 2.26, 2.34, 3]); // 先舉手，再彈出板子與胸甲；每一段裝甲都看得清楚
   for (const { id } of NIJI) if (!['ayumu', 'setsuna', 'ai', 'kasumi', 'shizuku', 'rina'].includes(id)) assert.equal(timingOf(id).seconds, CUTIN.seconds, id);
 });
 
@@ -357,15 +357,16 @@ test('愛：畫的時候食指指尖一直在線的末端；比愛心時雙手�
   }
 });
 
-test('璃奈：板子、胸、裙、手臂、腿、機槍依序裝上，不會倒退；機槍裝好才換成生氣的臉', () => {
+test('璃奈：板子和胸甲同時彈出來，裙、手臂、腿、機槍依序裝上，不會倒退；機槍裝好才換成生氣的臉', () => {
   const { open, chest, skirt, sleeves, legs, guns, angry, seconds } = timingOf('rina');
-  assert.deepEqual([gearAt(open).mask, gearAt(0.9).step, gearAt(legs).gun], [0, 0, null]);
+  assert.deepEqual([gearAt(open).mask, gearAt(open).step, gearAt(legs).gun], [0, 0, null]);
+  for (let t = open; t < chest; t += 0.01) assert.equal(gearAt(t).chest, gearAt(t).mask);
   [chest, skirt, sleeves, legs].forEach((at, i) => assert.ok(Math.abs(gearAt(at).step - i - 1) < 1e-9, `${at}`));
   for (let t = 0; t < seconds; t += 0.01) assert.ok(gearAt(t + 0.01).step >= gearAt(t).step, `${t}`);
   assert.deepEqual(gearAt(guns).gun, { fold: 0, size: 1 });
-  assert.ok(gearAt(1.43).gun.fold > 1.2 && gearAt(1.43).gun.fold < 2.2);
+  assert.ok(gearAt(1.53).gun.fold > 1.2 && gearAt(1.53).gun.fold < 2.2);
   assert.deepEqual([gearAt(angry - 0.01).face, gearAt(angry + 0.02).face, gearAt(angry + 0.06).face, gearAt(seconds).face], ['smile', 'blank', 'angry', 'angry']);
-  assert.ok(smokeAt(0.45).length > 0 && smokeAt(chest).length > 0 && smokeAt(0.8).length === 0 && smokeAt(1.4).length === 0);
+  assert.ok(smokeAt(open).length === 0 && smokeAt(0.45).length > 0 && smokeAt(0.8).length === 0);
 });
 
 test('璃奈：手的動作連續；全身入鏡時頭和腳都在黑邊以內；最後兩把機槍都正對鏡頭', { skip: !load && '沒有角色檔' }, async () => {

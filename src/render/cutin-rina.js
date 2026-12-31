@@ -1,20 +1,19 @@
-// 璃奈的發動動畫，依照分鏡：平靜 → 璃奈板冒煙彈出來 → 雙手平舉 → 裝甲由胸口開始，裙、手臂、腿依序長出來 → 機槍由手臂下方甩出來 → 換成生氣的臉，槍口轉向鏡頭 → 槍管轉動。
+// 璃奈的發動動畫，依照分鏡：灰階時雙手平舉 → 璃奈板和胸甲一起冒煙彈出來 → 裙、手臂、腿的裝甲依序長出來 → 機槍由手臂下方甩出來 → 換成生氣的臉，槍口轉向鏡頭 → 槍管轉動。
 // 世界座標：+X 為畫面右邊、+Z 朝鏡頭，她的右手在畫面左邊。
 import * as THREE from 'three';
 import { PALM } from '../anim/arms.js';
 import { CARRY } from '../anim/hold.js';
 import { curve, ease } from '../anim/motion.js';
-import { clamp01, lerp } from '../math.js';
+import { lerp } from '../math.js';
 import { createArm, throwBack } from './cutin-arm.js';
 import { createGaze } from './cutin-gaze.js';
 import { puff } from './cutin-kasumi.js';
 import { createSuit } from './rina-suit.js';
 import { createWeaponModel } from './weapons.js';
 
-// 板子彈出來（同時轉成彩色）、雙手平舉、胸甲、裙甲、手臂、腿、機槍裝好、換表情並開始往前轉、槍口對準鏡頭、轉到看不清楚、招式名出現、結束
-export const TIMING = { open: 0.35, raise: 0.88, chest: 1.02, skirt: 1.13, sleeves: 1.24, legs: 1.35, guns: 1.52, angry: 1.72, aim: 2.02, spin: 2.2, pose: 2.3, seconds: 3, burst: 9 }; // burst：不用共用的飛散圖案
+// 雙手平舉、板子和胸甲彈出來（同時轉成彩色）、胸甲定位、裙甲、手臂、腿、機槍裝好、換表情並開始往前轉、槍口對準鏡頭、轉到看不清楚、招式名出現、結束
+export const TIMING = { raise: 0.32, open: 0.38, chest: 0.56, skirt: 0.82, sleeves: 1.08, legs: 1.34, guns: 1.7, angry: 1.84, aim: 2.1, spin: 2.26, pose: 2.34, seconds: 3, burst: 9 }; // burst：不用共用的飛散圖案
 const { open, raise, chest, skirt, sleeves, legs, guns: armed, angry, aim: aimed, spin, pose, seconds } = TIMING;
-const POP = chest - 0.06; // 胸甲開始彈出來
 const FOLD = legs + 0.02; // 機槍開始甩
 export const FACE = 1.035; // 臉部中心的高度。鏡頭一直在這個高度，前面的板子才不會看起來偏高
 
@@ -24,23 +23,22 @@ const track = (points) => {
   return (t) => parts.map((part) => part(t));
 };
 // 看向的高度、距離。裝甲往下長時跟著往後拉，看得到全身；槍口轉過來時再推近
-const LENS = track([[0, [1.035, 1.9]], [open - 0.03, [1.035, 1.86]], [0.42, [1.035, 2.05]], [raise, [1.035, 2.15]], [chest, [1, 2.35]], [skirt, [0.92, 2.75]], [legs, [0.735, 3.4]], [angry, [0.735, 3.36]], [aimed, [1, 2.5]], [seconds, [1, 2.36]]]);
-const BODY = track([[0, [0]], [raise, [0]], [POP, [0.03]], [chest, [-0.05]], [legs, [0]], [FOLD, [0.03]], [armed, [-0.04]], [angry, [0]], [aimed, [0.05]], [seconds, [0.04]]]); // 往前傾
-const NOD = track([[0, [0]], [open - 0.02, [0.06]], [open + 0.07, [-0.07]], [0.55, [0]], [angry, [0.02]], [aimed, [0.05]]]);
+const LENS = track([[0, [1.035, 1.9]], [raise, [1.035, 2.1]], [open, [1.035, 2.1]], [chest, [1, 2.35]], [skirt, [0.92, 2.75]], [legs, [0.735, 3.4]], [angry, [0.735, 3.36]], [aimed, [1, 2.5]], [seconds, [1, 2.36]]]);
+const BODY = track([[0, [0]], [open, [0.03]], [open + 0.09, [-0.05]], [skirt, [0]], [legs, [0]], [FOLD, [0.03]], [armed, [-0.04]], [angry, [0]], [aimed, [0.05]], [seconds, [0.04]]]); // 往前傾
+const NOD = track([[0, [0]], [open - 0.02, [0.06]], [open + 0.07, [-0.07]], [chest, [0]], [angry, [0.02]], [aimed, [0.05]]]);
 
 // 機槍甩了多少：先慢後快，甩過頭一點再回來
-const SWING = curve([[FOLD, 0], [1.43, 0.4], [1.495, 1.05], [armed, 1]]);
+const SWING = curve([[FOLD, 0], [1.53, 0.4], [1.65, 1.05], [armed, 1]]);
 // 彈出來：衝過頭一點再縮回來
 const spring = (from, to, t) => (t <= from ? 0 : t >= to ? 1 : throwBack((t - from) / (to - from)));
 // 每一刻裝甲穿到哪裡（胸 1、裙 2、手臂 3、腿 4）、板子與胸甲的大小、表情，以及機槍折起來的角度與大小
 export function gearAt(t) {
-  const part = (from, to) => clamp01((t - from) / (to - from));
   const swing = SWING(t);
   return {
     mask: spring(open, open + 0.16, t),
     face: t < angry ? 'smile' : t < angry + 0.05 ? 'blank' : 'angry',
-    step: t <= POP ? 0 : 1 + part(chest, skirt) + part(skirt, sleeves) + part(sleeves, legs),
-    chest: spring(POP, POP + 0.13, t),
+    step: t <= open ? 0 : 1 + ease(chest, skirt, t) + ease(skirt, sleeves, t) + ease(sleeves, legs, t),
+    chest: spring(open, open + 0.16, t),
     gun: swing > 0 ? { fold: 2.9 * (1 - swing), size: lerp(0.35, 1, Math.min(1, swing * 1.6)) } : null,
     blur: ease(spin - 0.1, spin, t),
   };
@@ -54,11 +52,11 @@ const ARMS = [
   { at: [0.31, 0.711, 0.2], up: [0.72, 0, 0.7], side: [0, 1, 0], upper: [1, 0, 0.25], fore: [0.72, 0, 0.7] },
   { at: [0.2, 0.711, 0.24], up: [0, 0, 1], side: [0, 1, 0], upper: [0.85, -0.05, 0.5], fore: [-0.085, 0.144, 1] }, // 槍口對準鏡頭
 ];
-const stage = (t) => 2 * ease(0.46, raise, t) + 2 * ease(angry, aimed, t); // 在第幾個姿勢
+const stage = (t) => 2 * ease(0.02, raise, t) + 2 * ease(angry, aimed, t); // 在第幾個姿勢
 
 const SMOKE = [ // 什麼時候、中心的高度、每一團的 [x, y, z, 大小]
   { from: open, middle: 1, puffs: [[-0.4, 1.2, 0.2, 0.12], [0.4, 1.2, 0.2, 0.12], [-0.47, 0.98, 0.15, 0.07], [0.46, 0.96, 0.15, 0.08], [-0.26, 0.77, 0.3, 0.06], [0.27, 0.76, 0.3, 0.05]] },
-  { from: POP, middle: 0.66, puffs: [[-0.2, 0.68, 0.18, 0.07], [0.21, 0.67, 0.18, 0.075], [0.11, 0.55, 0.2, 0.065], [-0.12, 0.56, 0.2, 0.045]] },
+  { from: open, middle: 0.66, puffs: [[-0.2, 0.68, 0.18, 0.07], [0.21, 0.67, 0.18, 0.075], [0.11, 0.55, 0.2, 0.065], [-0.12, 0.56, 0.2, 0.045]] },
 ];
 // 先冒出來，再一邊往外飄一邊縮小
 export const smokeAt = (t) => SMOKE.flatMap(({ from, middle, puffs }) => {
@@ -182,7 +180,7 @@ export function createRina({ camera, hero, mesh, kit, color }) {
     look(t, aspect) {
       const [height, distance] = LENS(t);
       const beat = (at, power) => (t < at ? 0 : power * Math.exp(-(t - at) * 14));
-      const kick = beat(open + 0.05, 0.012) + beat(chest - 0.02, 0.01) + beat(armed - 0.03, 0.016) + beat(aimed - 0.02, 0.014) + 0.0016 * ease(aimed, spin, t); // 每裝上一件震一下，槍管轉動時微微抖動
+      const kick = beat(open + 0.05, 0.015) + beat(armed - 0.03, 0.016) + beat(aimed - 0.02, 0.014) + 0.0016 * ease(aimed, spin, t); // 每裝上一件震一下，槍管轉動時微微抖動
       camera.position.set(kick * Math.sin(t * 83), FACE + kick * Math.cos(t * 71), distance);
       camera.lookAt(0, height, 0);
       camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(17)) * Math.max(1, 1.7 / aspect)));
